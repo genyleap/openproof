@@ -182,17 +182,27 @@ public:
         int peak = m_peak.load(std::memory_order_relaxed);
         while (active > peak && !m_peak.compare_exchange_weak(
             peak, active, std::memory_order_relaxed)) {}
-        asio::steady_timer timer{co_await asio::this_coro::executor};
+        auto executor = co_await asio::this_coro::executor;
+        using RequestStrand = asio::strand<asio::any_io_executor>;
+        const auto* strand = executor.target_type() == typeid(RequestStrand)
+            ? executor.target<RequestStrand>() : nullptr;
+        if (!strand || !strand->running_in_this_thread())
+            m_affinityFailures.fetch_add(1, std::memory_order_relaxed);
+        asio::steady_timer timer{executor};
         timer.expires_after(std::chrono::milliseconds{125});
         co_await timer.async_wait(asio::use_awaitable);
+        if (!strand || !strand->running_in_this_thread())
+            m_affinityFailures.fetch_add(1, std::memory_order_relaxed);
         m_active.fetch_sub(1, std::memory_order_relaxed);
         co_return gw::HttpResponse{200, {}, "async"};
     }
 
     [[nodiscard]] int peak() const noexcept { return m_peak.load(); }
+    [[nodiscard]] int affinityFailures() const noexcept { return m_affinityFailures.load(); }
 private:
     std::atomic<int> m_active{0};
     std::atomic<int> m_peak{0};
+    std::atomic<int> m_affinityFailures{0};
 };
 
 class DelegatingMetricsFacadeStub final : public gw::HttpHandler {
@@ -1016,6 +1026,7 @@ TEST(BeastHttpIntegrationTest, NativeHttpConcurrentResponsesUseIndependentStrand
         EXPECT_EQ(completed.load(std::memory_order_relaxed), 16);
     }
     EXPECT_GT(handler.peak(), 8);
+    EXPECT_EQ(handler.affinityFailures(), 0);
     server.stop();
 }
 

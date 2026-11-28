@@ -233,12 +233,12 @@ test("Beast sockets and post-dispatch responses stay on the same strand", () => 
     gateway.indexOf("asio::awaitable<beastHttp::response<beastHttp::string_body>> dispatchHandler("));
   assert.ok(readerBody.length > 0 && workerBody.length > 0);
   assert.doesNotMatch(readerBody, /asio::make_strand\(|requestStrand/);
-  assert.match(readerBody, /co_await asio::co_spawn\(m_owner->m_handlerPool\.get_executor\(\),\s*dispatchOnWorker\(std::move\(\*operation\), version, headRequest\),\s*asio::use_awaitable\)/);
-  assert.match(workerBody, /auto executor = co_await asio::this_coro::executor;/);
-  assert.match(workerBody, /auto requestStrand = asio::make_strand\(executor\);/);
-  assert.match(workerBody, /co_return co_await asio::co_spawn\(requestStrand,\s*dispatchHandler\(std::move\(operation\), version, headRequest\),\s*asio::use_awaitable\)/);
-  assert.doesNotMatch(workerBody, /m_stream|m_context|m_handlerPool/);
-  assert.ok(readerBody.indexOf("m_response.emplace(std::move(wire))") > readerBody.indexOf("co_await asio::co_spawn("));
+  assert.match(readerBody, /co_await dispatchOnWorker\(\s*std::move\(\*operation\), version, headRequest\)/);
+  assert.match(workerBody, /return asio::async_initiate<asio::use_awaitable_t<>,\s*void\(std::exception_ptr, WireResponse\)>/);
+  assert.match(workerBody, /\[this\]\(auto completion, HttpRequest request, unsigned int protocolVersion,\s*bool head\) \{\s*auto requestStrand = asio::make_strand\(\s*asio::any_io_executor\{m_owner->m_handlerPool\.get_executor\(\)\}\);/);
+  assert.match(workerBody, /asio::co_spawn\(requestStrand,\s*dispatchHandler\(std::move\(request\), protocolVersion, head\),\s*std::move\(completion\)\);/);
+  assert.doesNotMatch(workerBody, /m_stream|m_context|\bco_await\b|\bco_return\b/);
+  assert.ok(readerBody.indexOf("m_response.emplace(std::move(wire))") > readerBody.indexOf("co_await dispatchOnWorker("));
   assert.ok(readerBody.indexOf("co_await writeResponse(headRequest);") > readerBody.indexOf("m_response.emplace(std::move(wire))"));
   assert.doesNotMatch(gateway, /asio::post\(m_owner->m_context,/);
   const integration = read("tests/gateway/http_integration_test.cpp");

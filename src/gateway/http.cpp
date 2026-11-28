@@ -342,12 +342,8 @@ public:
                     wire = co_await dispatchHandler(
                         std::move(*operation), version, headRequest, true);
                 } else {
-                    // The reactor frame must never retain a strand owned by
-                    // the worker context: shutdown destroys that context
-                    // before the reactor discards suspended readRequest frames.
-                    wire = co_await asio::co_spawn(m_owner->m_handlerPool.get_executor(),
-                        dispatchOnWorker(std::move(*operation), version, headRequest),
-                        asio::use_awaitable);
+                    wire = co_await dispatchOnWorker(
+                        std::move(*operation), version, headRequest);
                 }
                 operation.reset();
                 if (!m_owner->m_running.load(std::memory_order_acquire)) co_return;
@@ -361,15 +357,25 @@ public:
         asio::awaitable<beastHttp::response<beastHttp::string_body>> dispatchOnWorker(
             HttpRequest operation, unsigned int version, bool headRequest)
         {
-            // Create and retain the per-request strand only in the worker
-            // coroutine. All child SQL/proxy tasks can still reuse it.
-            // The outer co_spawn crosses contexts using the plain pool
-            // executor, as before the shared-strand optimization.
-            auto executor = co_await asio::this_coro::executor;
-            auto requestStrand = asio::make_strand(executor);
-            co_return co_await asio::co_spawn(requestStrand,
-                dispatchHandler(std::move(operation), version, headRequest),
-                asio::use_awaitable);
+            // Initiate directly on a fresh worker strand. The initiation
+            // callable is synchronous: the strand exists only on its stack
+            // and inside the worker-side co_spawn operation, never as an
+            // executor stored in the suspended reactor awaitable. This is
+            // important because shutdown destroys the worker context first.
+            // Forward the actual completion handler to co_spawn so its
+            // associated executor and cancellation slot are preserved.
+            using WireResponse = beastHttp::response<beastHttp::string_body>;
+            asio::use_awaitable_t<> token;
+            return asio::async_initiate<asio::use_awaitable_t<>,
+                void(std::exception_ptr, WireResponse)>(
+                [this](auto completion, HttpRequest request, unsigned int protocolVersion,
+                       bool head) {
+                    auto requestStrand = asio::make_strand(
+                        asio::any_io_executor{m_owner->m_handlerPool.get_executor()});
+                    asio::co_spawn(requestStrand,
+                        dispatchHandler(std::move(request), protocolVersion, head),
+                        std::move(completion));
+                }, token, std::move(operation), version, headRequest);
         }
 
         asio::awaitable<beastHttp::response<beastHttp::string_body>> dispatchHandler(
