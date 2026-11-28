@@ -11,6 +11,26 @@ case "$mode" in
     BASE_DIR="${RUNNER_TEMP:?}/openproof-perf-baseline"
     loads=(1 8 32 128)
     ;;
+  postgres-cpu)
+    [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
+    BASE_SHA=ccb396182936d717960fdca319999baf2f580ff9
+    BASE_DIR="${RUNNER_TEMP:?}/openproof-perf-baseline"
+    loads=(1 32)
+    # Validate the local PostgreSQL 16 service against the running database
+    # on the exact benchmark port, not a parent slice or a PID from another
+    # cluster. The hosted runner has no concurrent E2E trial.
+    export OPENPROOF_E2E_PG_CPU_DIAGNOSTIC=1
+    export OPENPROOF_E2E_PG_CPU_PID="$(systemctl show -p MainPID --value postgresql@16-main.service)"
+    export OPENPROOF_E2E_PG_CPU_CGROUP="$(systemctl show -p ControlGroup --value postgresql@16-main.service)"
+    export OPENPROOF_E2E_CPU_CLK_TCK="$(getconf CLK_TCK)"
+    [[ "$OPENPROOF_E2E_PG_CPU_PID" =~ ^[1-9][0-9]+$ &&
+       "$OPENPROOF_E2E_CPU_CLK_TCK" =~ ^[1-9][0-9]*$ &&
+       "$OPENPROOF_E2E_PG_CPU_CGROUP" =~ ^/system\.slice/(system-postgresql\.slice/)?postgresql@16-main\.service$ ]] || exit 2
+    data_dir="$(sudo -u postgres psql -XAt -v ON_ERROR_STOP=1 -p 5432 -d postgres -c 'show data_directory')"
+    [[ "$data_dir" == /var/lib/postgresql/16/main ]] || exit 2
+    [[ "$(sudo -u postgres head -n 1 "$data_dir/postmaster.pid")" == "$OPENPROOF_E2E_PG_CPU_PID" ]] || exit 2
+    [[ -r "/sys/fs/cgroup$OPENPROOF_E2E_PG_CPU_CGROUP/cpu.stat" ]] || exit 2
+    ;;
   native-native)
     BASE_SHA=c18450e405aabe88abb41f9edf367b6dc8f669f1
     BASE_DIR="${RUNNER_TEMP:?}/openproof-postgres-inline-native-control"
@@ -35,11 +55,12 @@ BASE="$BASE_DIR/cmake-build-gcc-release/apps/opp/opp"
 CAND="$ROOT/cmake-build-gcc-release/apps/opp/opp"
 [[ -x "$BASE" && -x "$CAND" ]] || exit 2
 grep -qx 'OPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
-if [[ "$mode" == native-native ]]; then
+if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
     grep -qx 'OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
 fi
 OUT="$ROOT/integrated-native-matrix"
 if [[ "$mode" == native-native ]]; then OUT="$ROOT/bounded-access-planner-matrix"; fi
+if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/postgres-cpu-accounting-matrix"; fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"
 sha256sum "$BASE" "$CAND" >> "$OUT/provenance.txt"

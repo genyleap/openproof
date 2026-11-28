@@ -35,6 +35,21 @@ try {
   assert.equal(report.diagnosticMetrics.serverVoluntaryContextSwitchesDelta.pairedChangePct,-50);
   assert.equal(report.diagnosticMetrics.serverInvoluntaryContextSwitchesDelta.pairedChangePct,null);
   assert.equal(report.diagnosticMetrics.serverUserCpuTicksDelta.pairedChangePct,0);
+  const pgBaseline={...measuredBaseline,pgCpuUsec:100000,pgUserCpuUsec:80000,pgSystemCpuUsec:20000,
+    oppCpuClockTicksPerSecond:100,oppCpuUsec:100000,oppAndPostgresCpuUsec:200000};
+  const pgCandidate={...measuredCandidate,pgCpuUsec:80000,pgUserCpuUsec:60000,pgSystemCpuUsec:20000,
+    oppCpuClockTicksPerSecond:100,oppCpuUsec:100000,oppAndPostgresCpuUsec:180000};
+  for(let i=1;i<=5;i++){write("baseline",i,pgBaseline);write("candidate",i,pgCandidate);}
+  r=run();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.ok(Math.abs(report.diagnosticMetrics.pgCpuUsec.pairedChangePct+20)<1e-9);
+  assert.ok(Math.abs(report.diagnosticMetrics.oppAndPostgresCpuUsec.pairedChangePct+10)<1e-9);
+  for(const invalid of [measuredCandidate,{...pgCandidate,oppCpuClockTicksPerSecond:200},
+    {...pgCandidate,oppAndPostgresCpuUsec:179999},{...pgCandidate,pgCpuUsec:-1}]) {
+    write("candidate",3,invalid);
+    assert.notEqual(run().status,0,"Incomplete or inconsistent PG CPU must fail");
+  }
+  for(let i=1;i<=5;i++){write("baseline",i,measuredBaseline);write("candidate",i,measuredCandidate);}
   write("candidate",3,{...measuredCandidate,serverSystemCpuTicksDelta:4,serverStableThreadCount:0});
   r=run();assert.equal(r.status,0,r.stderr);
   report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));

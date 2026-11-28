@@ -89,6 +89,19 @@ if (records.every(r => schedulingKeys.every(k => validCounter(r[k])) &&
     r.serverStableThreadCount > 0)) {
   for (const key of schedulingKeys) diagnosticMetrics[key] = summarize(key);
 }
+// PostgreSQL CPU diagnostics are all-or-nothing; never treat absent
+// database CPU as zero or silently accept a partial measurement.
+const pgKeys = ["pgCpuUsec","pgUserCpuUsec","pgSystemCpuUsec","oppCpuUsec","oppAndPostgresCpuUsec"];
+if (process.env.OPENPROOF_E2E_PG_CPU_DIAGNOSTIC==="1" || records.some(r=>pgKeys.some(k=>k in r))) {
+  assert.ok(records.every(r=>pgKeys.every(k=>Number.isFinite(r[k])&&r[k]>=0) &&
+    ["pgCpuUsec","pgUserCpuUsec","pgSystemCpuUsec"].every(k=>validCounter(r[k])) &&
+    r.pgCpuUsec>0 && Number.isSafeInteger(r.oppCpuClockTicksPerSecond) &&
+    r.oppCpuClockTicksPerSecond>0 && r.oppCpuClockTicksPerSecond===records[0].oppCpuClockTicksPerSecond &&
+    r.oppCpuUsec===r.serverCpuTicksDelta*1_000_000/r.oppCpuClockTicksPerSecond &&
+    r.oppAndPostgresCpuUsec===r.oppCpuUsec+r.pgCpuUsec),
+    "Missing or inconsistent PostgreSQL CPU diagnostic");
+  for (const key of pgKeys) diagnosticMetrics[key]=summarize(key);
+}
 // Edge diagnostics have their own completeness contract. A zero duration
 // is valid at clock resolution, but a zero baseline has no percentage ratio.
 const edgePhases = ["edgeForwardSend", "edgeUpstreamResponseHeaders",
