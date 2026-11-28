@@ -15,6 +15,7 @@ import { startLocalDemoPortal } from "./local-demo-portal.mjs";
 import { startNativeLdapFixture } from "./ci/native-ldap-fixture.mjs";
 import { classifyStartupFailure, replaceFixturePort } from "./ci/e2e-startup-diagnostics.mjs";
 import { readOppUsage, oppUsageDelta } from "./ci/process-usage.mjs";
+import { pgCpuConfig, readPgCpu, pgCpuDelta } from "./ci/postgres-cpu-accounting.mjs";
 import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {createMixedReadValidator} from "./ci/mixed-read-correctness.mjs";
@@ -270,6 +271,7 @@ async function main() {
     "select count(*) from information_schema.tables where table_schema not in ('pg_catalog','information_schema')",
   ]).trim());
   if (tableCount !== 0) fail("the E2E database must contain zero user tables before the run");
+  const pgAccounting = pgCpuConfig(process.env, databaseName);
 
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openproof-e2e-"));
   fs.chmodSync(tempRoot, 0o700);
@@ -1780,18 +1782,34 @@ async function main() {
         body: introspectionForm.toString(),
       }) },
     ];
+    const isolatedRoute=process.env.OPENPROOF_E2E_ISOLATED_ROUTE;
+    let measuredOperations=mixedOperations;
+    if (isolatedRoute!==undefined) {
+      if (process.env.GITHUB_ACTIONS!=="true" || process.env.RUNNER_ENVIRONMENT!=="github-hosted"
+          || databaseAck!=="YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE"
+          || !/^opp_e2e_route_[0-9_]+(?:baseline|candidate)$/.test(databaseName)
+          || holdOpen || !metricsFile)
+        fail("Isolated route attribution requires an acknowledged disposable hosted CI fixture");
+      measuredOperations=mixedOperations.filter(operation=>operation.name===isolatedRoute);
+      assert.equal(measuredOperations.length,1,"Unknown isolated route");
+    }
     if (mixedLoadWarmup > 0)
-      await concurrentSmoke(mixedOperations, mixedLoadWarmup, mixedLoadConcurrency, validateMixedRead);
+      await concurrentSmoke(measuredOperations, mixedLoadWarmup, mixedLoadConcurrency, validateMixedRead);
     if (metricsFile && mixedLoadRequests <= 10000)
       edgePhaseCollector = createEdgePhaseMetrics(mixedLoadRequests);
     connections.begin();
     const beforeLoadUsage = readOppUsage(oppProcess?.pid);
-    loadResult = await concurrentSmoke(mixedOperations, mixedLoadRequests, mixedLoadConcurrency, validateMixedRead);
+    const beforePgCpu = pgAccounting && readPgCpu(pgAccounting);
+    loadResult = await concurrentSmoke(measuredOperations, mixedLoadRequests, mixedLoadConcurrency, validateMixedRead);
+    const afterPgCpu = pgAccounting && readPgCpu(pgAccounting);
     const afterLoadUsage = readOppUsage(oppProcess?.pid);
+    if (isolatedRoute!==undefined) loadResult.isolatedRoute=isolatedRoute;
     connectionMetrics = connections.finish(loadResult.requests);
     edgePhaseMetrics = edgePhaseCollector?.report();
     edgePhaseCollector = undefined;
     loadResourceMetrics = oppUsageDelta(beforeLoadUsage, afterLoadUsage);
+    if (pgAccounting) Object.assign(loadResourceMetrics,
+      pgCpuDelta(pgAccounting, beforePgCpu, afterPgCpu, loadResourceMetrics.serverCpuTicksDelta));
 
     const refreshForm = new URLSearchParams({
       grant_type: "refresh_token",
@@ -2033,7 +2051,7 @@ async function main() {
     if (metricsFile) {
       // Only non-sensitive aggregate metrics; no tokens, passwords or addresses.
       fs.writeFileSync(metricsFile, JSON.stringify({
-        benchmark: "openproof-isolated-e2e-mixed-read",
+        benchmark: loadResult.isolatedRoute ? "openproof-isolated-e2e-route-attribution" : "openproof-isolated-e2e-mixed-read",
         commit: process.env.OPENPROOF_E2E_COMMIT ?? process.env.GITHUB_SHA ?? "local",
         timestamp: new Date().toISOString(),
         ...loadResult,
