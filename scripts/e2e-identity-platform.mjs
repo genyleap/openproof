@@ -17,6 +17,7 @@ import { classifyStartupFailure, replaceFixturePort } from "./ci/e2e-startup-dia
 import { readOppUsage, oppUsageDelta } from "./ci/process-usage.mjs";
 import { pgCpuConfig, readPgCpu, pgCpuDelta } from "./ci/postgres-cpu-accounting.mjs";
 import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
+import {fixtureSnapshot,fixtureDelta} from "./ci/fixture-cpu-accounting.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {isDeepStrictEqual} from "node:util";
 import {createMixedReadValidator,mutationName,profileMutationPayload,validateProfileMutation} from "./ci/mixed-read-correctness.mjs";
@@ -35,6 +36,7 @@ const mixedLoadConcurrency = Number.parseInt(
 );
 const mixedLoadWarmup = Number(process.env.OPENPROOF_E2E_LOAD_WARMUP ?? "0");
 const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
+const fixtureDiagnostic=process.env.OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC==="1";
 const holdOpen = process.env.OPENPROOF_E2E_HOLD_OPEN === "1";
 const connectionFile = process.env.OPENPROOF_E2E_CONNECTION_FILE ?? "";
 const realAuthMode = holdOpen && process.env.OPENPROOF_E2E_REAL_AUTH === "1";
@@ -274,6 +276,8 @@ async function main() {
   ]).trim());
   if (tableCount !== 0) fail("the E2E database must contain zero user tables before the run");
   const pgAccounting = pgCpuConfig(process.env, databaseName);
+  if(fixtureDiagnostic && (!pgAccounting || mixedMutation || holdOpen || process.env.RUNNER_ENVIRONMENT!=="github-hosted" || !/^opp_e2e_int_[0-9]+_[0-9]+_(8|32)_[1-4]_(baseline|candidate)$/.test(databaseName)))
+    fail("Fixture CPU diagnostic requires an isolated historical CI matrix");
   if (mixedMutation && (!pgAccounting || process.env.RUNNER_ENVIRONMENT!=="github-hosted"
       || holdOpen || !/^opp_e2e_int_[0-9]+_[0-9]+_(1|32)_[1-4]_(baseline|candidate)$/.test(databaseName)))
     fail("Mixed mutation requires an isolated hosted CI matrix");
@@ -416,6 +420,7 @@ async function main() {
   let loadResourceMetrics = {};
   let edgePhaseCollector;
   let edgePhaseMetrics;
+  let fixtureCpuMetrics;
   const connections = createConnectionAccounting();
   let connectionMetrics;
   let nativeClientId = "";
@@ -1811,7 +1816,9 @@ async function main() {
     connections.begin();
     const beforeLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
     const beforePgCpu = pgAccounting && readPgCpu(pgAccounting);
+    const fixtureBefore=fixtureDiagnostic?fixtureSnapshot():null;
     loadResult = await concurrentSmoke(mixedOperations, mixedLoadRequests, mixedLoadConcurrency, validateMixedRead);
+    if(fixtureBefore) fixtureCpuMetrics=fixtureDelta(fixtureBefore,fixtureSnapshot(),loadResult.requests);
     const afterPgCpu = pgAccounting && readPgCpu(pgAccounting);
     const afterLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
     connectionMetrics = connections.finish(loadResult.requests);
@@ -2080,6 +2087,7 @@ async function main() {
         ...loadResult,
         ...loadResourceMetrics,
         ...(edgePhaseMetrics ? { edgePhaseMetrics } : {}),
+        ...(fixtureCpuMetrics ? {fixtureCpuMetrics} : {}),
         connectionMetrics,
         ...(mixedLoadWarmup > 0 ? { warmupRequests: mixedLoadWarmup } : {}),
         ...(executionProfile ? { executionProfile } : {}),

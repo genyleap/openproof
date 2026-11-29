@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connections.mjs";
 import {profiles} from "./ci/executor-profiles.mjs";
+import {validateFixtureMetrics} from "./ci/fixture-cpu-accounting.mjs";
 
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
@@ -141,11 +142,19 @@ const edgePhaseComparison = records.every(validEdge)
   ? Object.fromEntries(edgePhases.map(name => [name,Object.fromEntries(
       latencyKeys.map(k => [k,summarize(k,r=>r.edgePhaseMetrics.phases[name])]))]))
   : null;
+const fixtureDiagnostic=process.env.OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC==="1";
+let fixtureCpuComparison;
+if(fixtureDiagnostic || records.some(r=>r.fixtureCpuMetrics!==undefined)){
+  assert.ok(singleHistorical && ["8","32"].includes(load),"Fixture CPU data is diagnostic only");
+  for(const r of records) validateFixtureMetrics(r.fixtureCpuMetrics,requests);
+  fixtureCpuComparison=Object.fromEntries(["wallMs","userCpuUsec","systemCpuUsec","cpuUsec","loopActiveMs","loopIdleMs","loopUtilization"].map(k=>[k,summarize(k,r=>r.fixtureCpuMetrics)]));
+}
 const report={benchmark,baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
   ...(matrix ? {warmupRequests,comparison:singleMutation?"single-handler-native-mutation":singleHistorical?"single-handler-historical-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
+  ...(fixtureCpuComparison?{fixtureCpuComparison}:{}),
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
   ...(edgePhaseComparison ? {edgePhaseComparison} : {}),
   routes:Object.fromEntries(routes.map(name=>[name,Object.fromEntries(

@@ -160,6 +160,20 @@ try {
   write("candidate",3,singleCandidate);
   write("baseline",2,{...singleBaseline,executionProfile:{name:"auto",requestedOverrides:{OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:"1"}}});
   assert.notEqual(singleRun().status,0,"Historical control must remain auto");
+  const fixtureCpuMetrics={requests:6144,wallMs:1000,userCpuUsec:900000,systemCpuUsec:100000,
+    cpuUsec:1000000,loopActiveMs:900,loopIdleMs:100,loopUtilization:.9};
+  for(let i=1;i<=4;i++){
+    write("baseline",i,{...singleBaseline,fixtureCpuMetrics});
+    write("candidate",i,{...singleCandidate,fixtureCpuMetrics});
+  }
+  const fixtureRun=()=>spawnSync(process.execPath,[script,dir,a,b,"32","single-handler-historical-precision"],{
+    encoding:"utf8",timeout:10000,env:{...process.env,OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC:"1"}});
+  r=fixtureRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.fixtureCpuComparison.cpuUsec.pairedChangePct,0);
+  write("candidate",3,singleCandidate);
+  assert.notEqual(fixtureRun().status,0,"Partial fixture measurement must fail");
+  assert.notEqual(singleRun().status,0,"Unexpected partial fixture evidence must fail");
   const mutationRecord={...singleCandidate,benchmark:"openproof-isolated-e2e-mixed-mutation",
     routes:singleCandidate.routes.map(r=>r.name==="discovery"?{...r,name:"profile-mutation"}:r)};
   for(let i=1;i<=4;i++){write("baseline",i,{...mutationRecord,commit:a});write("candidate",i,mutationRecord);}
