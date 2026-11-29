@@ -18,7 +18,7 @@ import { readOppUsage, oppUsageDelta } from "./ci/process-usage.mjs";
 import { pgCpuConfig, readPgCpu, pgCpuDelta } from "./ci/postgres-cpu-accounting.mjs";
 import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
-import {createMixedReadValidator} from "./ci/mixed-read-correctness.mjs";
+import {createMixedReadValidator,mutationName,validateProfileMutation} from "./ci/mixed-read-correctness.mjs";
 import {createConnectionAccounting} from "./ci/mixed-read-connections.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -33,6 +33,7 @@ const mixedLoadConcurrency = Number.parseInt(
   process.env.OPENPROOF_E2E_LOAD_CONCURRENCY ?? "24", 10,
 );
 const mixedLoadWarmup = Number(process.env.OPENPROOF_E2E_LOAD_WARMUP ?? "0");
+const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
 const holdOpen = process.env.OPENPROOF_E2E_HOLD_OPEN === "1";
 const connectionFile = process.env.OPENPROOF_E2E_CONNECTION_FILE ?? "";
 const realAuthMode = holdOpen && process.env.OPENPROOF_E2E_REAL_AUTH === "1";
@@ -203,12 +204,12 @@ async function concurrentSmoke(operations, requestCount = 600, concurrency = 24,
       if (index >= requestCount) return;
       const requestStarted = performance.now();
       const operationIndex = index % operations.length;
-      const response = await operations[operationIndex].run();
+      const response = await operations[operationIndex].run(index);
       expectStatus(response, 200);
       const latency = performance.now() - requestStarted;
       // Validate each completed response after capturing request latency.
       // Throughput still includes client validation cost on both sides.
-      validate?.(operations[operationIndex].name, response);
+      validate?.(operations[operationIndex].name, response,index);
       latencies.push(latency);
       byRoute[operationIndex].latencies.push(latency);
     }
@@ -272,6 +273,9 @@ async function main() {
   ]).trim());
   if (tableCount !== 0) fail("the E2E database must contain zero user tables before the run");
   const pgAccounting = pgCpuConfig(process.env, databaseName);
+  if (mixedMutation && (!pgAccounting || process.env.RUNNER_ENVIRONMENT!=="github-hosted"
+      || holdOpen || !/^opp_e2e_int_[0-9]+_[0-9]+_(1|32)_[1-4]_(baseline|candidate)$/.test(databaseName)))
+    fail("Mixed mutation requires an isolated hosted CI matrix");
 
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openproof-e2e-"));
   fs.chmodSync(tempRoot, 0o700);
@@ -1761,7 +1765,7 @@ async function main() {
 
     // Keep diagnostics bounded and optional; the acceptance workload and
     // request mix are unchanged. Both sides use the same fixture.
-    const validateMixedRead = createMixedReadValidator({
+    const validateRead = createMixedReadValidator({
       readiness: jsonBody(ready), discovery, jwks: initialJwks,
       userinfo: jsonBody(userInfo), protectedProxy: jsonBody(protectedResponse),
       introspection: jsonBody(introspection),
@@ -1782,6 +1786,23 @@ async function main() {
         body: introspectionForm.toString(),
       }) },
     ];
+    let mutationReference;
+    if (mixedMutation) {
+      assert.ok(nativeAccountRuntime,"Mixed mutation requires native account operations");
+      const profile=await edgeRequest("/account/profile",{jar:consumerJarAfterReset});
+      expectStatus(profile,200);
+      mutationReference=jsonBody(profile);
+      assert.ok(typeof mutationReference.display_name==="string" &&
+        mutationReference.identity_id!==jsonBody(userInfo).sub &&
+        mutationReference.email==="consumer@e2e.invalid" && mutationReference.email_verified===true,
+        "Mixed mutation requires a separate fixture identity");
+      // Keep six equally weighted routes, replacing public discovery with
+      // a real authenticated write on a different identity from UserInfo.
+      mixedOperations[1]={name:"profile-mutation",run:index=>jsonRequest("/account/profile","PATCH",
+        {display_name:mutationName(index)},consumerJarAfterReset)};
+    }
+    const validateMixedRead=(route,response,index)=>route==="profile-mutation"
+      ?validateProfileMutation(mutationReference,response,index):validateRead(route,response);
     if (mixedLoadWarmup > 0)
       await concurrentSmoke(mixedOperations, mixedLoadWarmup, mixedLoadConcurrency, validateMixedRead);
     if (metricsFile && mixedLoadRequests <= 10000)
@@ -1798,6 +1819,17 @@ async function main() {
     loadResourceMetrics = oppUsageDelta(beforeLoadUsage, afterLoadUsage);
     if (pgAccounting) Object.assign(loadResourceMetrics,
       pgCpuDelta(pgAccounting, beforePgCpu, afterPgCpu, loadResourceMetrics.serverCpuTicksDelta));
+    if (mixedMutation) {
+      const finalProfile=await edgeRequest("/account/profile",{jar:consumerJarAfterReset});
+      expectStatus(finalProfile,200);
+      const finalName=jsonBody(finalProfile).display_name;
+      const match=/^Mixed mutation ([0-9]+)$/.exec(finalName);
+      assert.ok(match && Number(match[1])<mixedLoadRequests && Number(match[1])%6===1,
+        "No persisted mixed mutation");
+      validateProfileMutation(mutationReference,finalProfile,Number(match[1]));
+      expectStatus(await jsonRequest("/account/profile","PATCH",
+        {display_name:mutationReference.display_name},consumerJarAfterReset),200);
+    }
 
     const refreshForm = new URLSearchParams({
       grant_type: "refresh_token",
@@ -2039,7 +2071,7 @@ async function main() {
     if (metricsFile) {
       // Only non-sensitive aggregate metrics; no tokens, passwords or addresses.
       fs.writeFileSync(metricsFile, JSON.stringify({
-        benchmark: "openproof-isolated-e2e-mixed-read",
+        benchmark: mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
         commit: process.env.OPENPROOF_E2E_COMMIT ?? process.env.GITHUB_SHA ?? "local",
         timestamp: new Date().toISOString(),
         ...loadResult,

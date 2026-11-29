@@ -13,7 +13,8 @@ if (!baselinePath || !candidatePath) {
 
 function readMetrics(file) {
   const metrics = JSON.parse(fs.readFileSync(file, "utf8"));
-  assert.equal(metrics.benchmark, "openproof-isolated-e2e-mixed-read",
+  assert.equal(metrics.benchmark, process.env.OPENPROOF_E2E_MIXED_MUTATION==="1"
+    ?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
     "Unrecognized benchmark type");
   for (const field of ["requests", "concurrency", "requestsPerSecond",
                        "p50Ms", "p95Ms", "p99Ms"]) {

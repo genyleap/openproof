@@ -20,7 +20,10 @@ const warmupRequests = matrix ? 6 * Math.ceil(Math.max(24,2*concurrency)/6) : 0;
 assert.ok(dir, "Usage: summarize-mixed-read.mjs <directory> <baseline-sha> <candidate-sha>");
 for (const sha of [baselineCommit,candidateCommit]) assert.match(sha,/^[a-f0-9]{40}$/);
 assert.notEqual(baselineCommit,candidateCommit);
-const routes = ["readiness","discovery","jwks","userinfo","protected-proxy","introspection"];
+const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
+if (mixedMutation) assert.ok(comparison==="native-precision" && ["1","32"].includes(load));
+const benchmark=mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read";
+const routes = ["readiness",mixedMutation?"profile-mutation":"discovery","jwks","userinfo","protected-proxy","introspection"];
 const fields = ["requestsPerSecond","p50Ms","p95Ms","p99Ms","serverCpuTicksDelta","serverRssKiBEnd"];
 const files = fs.readdirSync(dir);
 for (const side of ["baseline","candidate"]) {
@@ -28,7 +31,7 @@ for (const side of ["baseline","candidate"]) {
     pairCount, "Exact matched trial count required on each side");
 }
 function validate(record, commit) {
-  assert.equal(record.benchmark,"openproof-isolated-e2e-mixed-read");
+  assert.equal(record.benchmark,benchmark);
   assert.equal(record.commit,commit,"Commit mismatch");
   assert.equal(record.requests,requests);
   assert.equal(record.concurrency,concurrency);
@@ -132,7 +135,7 @@ const edgePhaseComparison = records.every(validEdge)
   ? Object.fromEntries(edgePhases.map(name => [name,Object.fromEntries(
       latencyKeys.map(k => [k,summarize(k,r=>r.edgePhaseMetrics.phases[name])]))]))
   : null;
-const report={benchmark:"openproof-isolated-e2e-mixed-read",baselineCommit,candidateCommit,
+const report={benchmark,baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
   ...(matrix ? {warmupRequests,comparison:precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),

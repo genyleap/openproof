@@ -64,6 +64,11 @@ if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
 fi
 OUT="$ROOT/integrated-native-matrix"
 if [[ "$mode" == native-native ]]; then OUT="$ROOT/prepared-mode-affinity-matrix"; fi
+if [[ "${OPENPROOF_E2E_MIXED_MUTATION:-0}" == 1 ]]; then
+    [[ "$mode" == native-native ]] || exit 2
+    loads=(1 32)
+    OUT="$ROOT/prepared-mixed-mutation-matrix"
+fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/compact-grants-historical-efficiency-matrix"; fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"

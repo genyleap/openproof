@@ -146,5 +146,17 @@ try {
   assert.equal(report.comparison,"native-precision");
   write("baseline",2,precisionBaseline);
   assert.notEqual(nativePrecisionRun().status,0,"Native precision must reject historical profile");
+  const mutationRecord={...precisionRecord,benchmark:"openproof-isolated-e2e-mixed-mutation",
+    routes:precisionRecord.routes.map(r=>r.name==="discovery"?{...r,name:"profile-mutation"}:r)};
+  for(let i=1;i<=4;i++){write("baseline",i,mutationRecord);write("candidate",i,{...mutationRecord,commit:b});}
+  const mutationRun=()=>spawnSync(process.execPath,[script,dir,a,b,"32","native-precision"],{
+    encoding:"utf8",timeout:10000,env:{...process.env,OPENPROOF_E2E_MIXED_MUTATION:"1"}});
+  r=mutationRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.benchmark,"openproof-isolated-e2e-mixed-mutation");
+  assert.ok(report.routes["profile-mutation"]);
+  assert.notEqual(nativePrecisionRun().status,0,"Mixed mutation is not historical mixed-read evidence");
+  write("candidate",3,precisionCandidate);
+  assert.notEqual(mutationRun().status,0,"Different workload must fail");
   console.log("Mixed-read paired-report regression: PASSED");
 } finally {fs.rmSync(dir,{recursive:true,force:true});}
