@@ -2198,7 +2198,8 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
     pg::CoroutinePostgresSessionRepository sessionRepo{io.get_executor(),fnd::SecretString{*dsn},1U,500ms,1000ms,3000ms};
     fnd::ManualClockSource sharedClock{kNow};
     pg::CoroutineSessionAuthenticator sharedVerifier{sessionRepo,sharedClock,sessionKey.clone()};
-    const auto combined=[&](pg::CoroutinePostgresCanonicalFinalizer& store,std::string bearer) {
+    const auto combined=[&](pg::CoroutinePostgresCanonicalFinalizer& store,std::string bearer,
+        pg::CoroutineSessionAuthenticator* alternate=nullptr) {
         using ProtectedResult=fnd::Result<pg::CoroutinePostgresCanonicalFinalizer::ProtectedCredential>;
         std::optional<ProtectedResult> result;
         const auto capture=[](auto& adapter,auto& verifier,fnd::SecretString credential,
@@ -2206,7 +2207,7 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
             output.emplace(co_await adapter.verifyProtectedAccessAsync(verifier,std::move(credential),key,clock));
         };
         io.restart();
-        auto done=asio::co_spawn(io,capture(store,sharedVerifier,fnd::SecretString{std::move(bearer)},
+        auto done=asio::co_spawn(io,capture(store,alternate?*alternate:sharedVerifier,fnd::SecretString{std::move(bearer)},
             delegatedKey,sharedClock,result),asio::use_future);
         io.run(); done.get();
         return std::move(result.value());
@@ -2214,6 +2215,21 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
     auto delegatedOnly=combined(native,sharedBearer);
     ASSERT_TRUE(delegatedOnly && delegatedOnly->second);
     EXPECT_EQ(delegatedOnly->second->clientId(),client);
+    // Neither a different DSN nor a shorter first-party deadline may
+    // silently use the canonical pool. No connection to the alternate
+    // configuration is needed; the mismatch must fail before acquiring.
+    pg::CoroutinePostgresSessionRepository otherConfig{io.get_executor(),
+        fnd::SecretString{*dsn+" application_name=other-config"},1U,500ms,1000ms,3000ms};
+    pg::CoroutineSessionAuthenticator otherVerifier{otherConfig,sharedClock,sessionKey.clone()};
+    auto mismatched=combined(native,sharedBearer,&otherVerifier);
+    ASSERT_FALSE(mismatched);
+    EXPECT_EQ(mismatched.error().code(),fnd::ErrorCode::Unavailable);
+    pg::CoroutinePostgresSessionRepository shorterBudget{io.get_executor(),
+        fnd::SecretString{*dsn},1U,500ms,1000ms,2000ms};
+    pg::CoroutineSessionAuthenticator shorterVerifier{shorterBudget,sharedClock,sessionKey.clone()};
+    auto mismatchedBudget=combined(native,sharedBearer,&shorterVerifier);
+    ASSERT_FALSE(mismatchedBudget);
+    EXPECT_EQ(mismatchedBudget.error().code(),fnd::ErrorCode::Unavailable);
     EXPECT_FALSE(combined(foreign,sharedBearer));
     EXPECT_FALSE(combined(native,"unknown-"+seed.suffix));
     const auto firstPartyId=openproof::session::SessionId{"shared-session-"+seed.suffix};

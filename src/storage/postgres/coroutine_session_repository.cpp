@@ -152,6 +152,12 @@ CoroutinePostgresSessionRepository::CoroutinePostgresSessionRepository(
 
 CoroutinePostgresSessionRepository::~CoroutinePostgresSessionRepository() = default;
 
+bool CoroutinePostgresSessionRepository::permitsSharedLease(
+    const async_detail::AsyncConnectionPool& pool,foundation::Duration queryTimeout) const noexcept
+{
+    return m_impl->queryTimeout==queryTimeout && m_impl->pool.sameConnectionPolicy(pool);
+}
+
 asio::awaitable<foundation::Result<session::Session>>
 CoroutinePostgresSessionRepository::use(
     session::TokenDigest token, foundation::Instant now)

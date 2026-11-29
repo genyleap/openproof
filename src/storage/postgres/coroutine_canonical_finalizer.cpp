@@ -867,6 +867,12 @@ CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync(
 {
     using E=foundation::ErrorCode;
     if (!sessionDigest) co_return foundation::fail(sessionDigest.error());
+    // Never verify a first-party credential using an unrelated repository's
+    // database configuration or a different connection/deadline policy.
+    // Compare only immutable configuration, not network identity: deployment
+    // still owns DNS, failover and libpq environment consistency.
+    if (!verifier.m_repository->permitsSharedLease(m_impl->pool,m_impl->queryTimeout))
+        co_return foundation::fail(E::Unavailable);
     try {
         const Deadline deadline=Clock::now()+m_impl->queryTimeout;
         auto lease=co_await m_impl->pool.acquire(deadline);

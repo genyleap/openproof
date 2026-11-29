@@ -68,6 +68,14 @@ test("combined gateway verification retains first-party precedence and one reset
   const body=store.slice(store.indexOf("CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync("),
     store.indexOf("CoroutinePostgresCanonicalFinalizer::readDelegatedAccessAsync("));
   assert.equal([...body.matchAll(/pool.acquire\(deadline\)/g)].length,1);
+  const compatibility=body.indexOf("verifier.m_repository->permitsSharedLease(m_impl->pool,m_impl->queryTimeout)");
+  assert.ok(compatibility>=0 && compatibility<body.indexOf("pool.acquire(deadline)"));
+  assert.match(body,/if \(!verifier.m_repository->permitsSharedLease\(m_impl->pool,m_impl->queryTimeout\)\)\s*co_return foundation::fail\(E::Unavailable\)/);
+  const pool=read("src/storage/postgres/async_pool.cpp");
+  assert.match(pool,/m_state->connectionString==other.m_state->connectionString/);
+  assert.match(pool,/m_state->acquireTimeout==other.m_state->acquireTimeout/);
+  assert.match(pool,/m_state->connectTimeout==other.m_state->connectTimeout/);
+  assert.match(read("src/storage/postgres/coroutine_session_repository.cpp"),/m_impl->queryTimeout==queryTimeout && m_impl->pool.sameConnectionPolicy\(pool\)/);
   const first=body.indexOf("co_await verifier.verifyOnLease(lease.connection()");
   const accepted=body.indexOf("if (first) co_return ProtectedCredential");
   const denied=body.indexOf("if (first.error().code()!=E::AuthenticationFailed)");

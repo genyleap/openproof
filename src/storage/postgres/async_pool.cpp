@@ -352,6 +352,13 @@ asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquireImpl(
     co_return std::move(lease);
 }
 
+bool AsyncConnectionPool::sameConnectionPolicy(const AsyncConnectionPool& other) const noexcept
+{
+    return m_state->connectionString==other.m_state->connectionString
+        && m_state->acquireTimeout==other.m_state->acquireTimeout
+        && m_state->connectTimeout==other.m_state->connectTimeout;
+}
+
 std::size_t AsyncConnectionPool::capacity() const noexcept
 {
     return m_state->maximumConnections;

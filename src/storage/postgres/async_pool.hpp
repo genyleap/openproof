@@ -74,6 +74,11 @@ public:
 
     [[nodiscard]] std::size_t capacity() const noexcept;
 
+    // Conservative compatibility check for sharing an operation lease.
+    // Never expose connection credentials. Equivalent but differently
+    // spelled configurations deliberately do not qualify.
+    [[nodiscard]] bool sameConnectionPolicy(const AsyncConnectionPool& other) const noexcept;
+
 private:
     [[nodiscard]] boost::asio::awaitable<Lease> acquireImpl(
         std::optional<std::chrono::steady_clock::time_point> deadline);
