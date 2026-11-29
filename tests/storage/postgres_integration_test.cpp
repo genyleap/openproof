@@ -1406,8 +1406,9 @@ TEST_F(PostgresIntegrationTest, IdentityPlatformPersistenceAndOneTimeOAuthStateA
 
     execute("INSERT INTO openproof.identity_profiles(identity_id,email,email_verified,created_at_ms,updated_at_ms) "
         "VALUES('identity-1','rider@example.test',true,1770000000000,1770000000000)");
+    fnd::ManualClockSource profileClock{kNow};
     ASSERT_TRUE(run(native.updateProfileAsync(owner,std::string{"Rider One"},std::string{"rider-one"},
-        std::string{"fa-IR"},std::nullopt,std::nullopt,kNow)));
+        std::string{"fa-IR"},std::nullopt,std::nullopt,profileClock)));
     auto loadedProfile=run(native.readProfileAsync(owner));
     ASSERT_TRUE(loadedProfile && loadedProfile->email().has_value());
     EXPECT_EQ(loadedProfile->email().value(),"rider@example.test");
