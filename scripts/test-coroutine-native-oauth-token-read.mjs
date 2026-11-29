@@ -62,6 +62,14 @@ test("introspection requires confidential client and erases raw form credentials
     assert.ok(client.includes(term),term);
   assert.match(sql,/g.kind,g.value,f.issued_at_ms/);
   assert.match(sql,/WITH eligible_token AS MATERIALIZED/);
+  const accessRead=sql.slice(sql.indexOf("CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease("),
+    sql.indexOf("constexpr std::string_view grantProjection="));
+  for(const term of ["eligible_identity AS MATERIALIZED", "SELECT f.* FROM eligible_token f",
+    "JOIN openproof.identities i ON i.id=f.identity_id", "JOIN openproof.organizations o ON o.id=i.organization_id",
+    "WHERE i.status=0 AND o.state=0 AND i.organization_id=$3"])
+    assert.ok(accessRead.includes(term),term);
+  assert.match(sql,/FROM eligible_identity f "\s*"LEFT JOIN LATERAL/);
+  assert.match(sql,/LEFT JOIN openproof.identity_profiles p ON p.identity_id=f.identity_id/);
   assert.match(sql,/if \(issuedAt\) \*issuedAt=issued/);
   assert.match(read("tests/oauth_native_consent_test.cpp"),/ScopedUserInfoAndAuthenticatedIntrospectionNeverUseLegacy/);
   assert.match(read("tests/storage/postgres_async_canonical_test.cpp"),/authenticateClient\(foreign,clientProof\)/);

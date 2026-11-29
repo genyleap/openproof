@@ -888,7 +888,15 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
             "WHERE t.token_digest=decode($1,'hex') AND t.state=0 "
             "AND t.revoked_at_ms IS NULL AND t.issued_at_ms<=$2 AND t.expires_at_ms>$2 "
             "AND f.revoked_at_ms IS NULL AND f.authenticated_at_ms<=$2 "
-            "AND c.status=0 AND a.status=0 AND a.organization_id=$3) ";
+            "AND c.status=0 AND a.status=0 AND a.organization_id=$3), "
+            // Identity and organization have unique primary keys too. Keep
+            // their live lifecycle predicates inside a second bounded
+            // planning stage, before any lateral grant/profile expansion.
+            "eligible_identity AS MATERIALIZED ("
+            "SELECT f.* FROM eligible_token f "
+            "JOIN openproof.identities i ON i.id=f.identity_id "
+            "JOIN openproof.organizations o ON o.id=i.organization_id "
+            "WHERE i.status=0 AND o.state=0 AND i.organization_id=$3) ";
         constexpr std::string_view grantProjection=
             "SELECT f.identity_id,f.provider,f.assurance,f.factors,f.phishing_resistant,"
             "f.authenticated_at_ms,f.expires_at_ms,f.client_id,"
@@ -898,9 +906,7 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
             "p.phone_number,p.phone_number_verified,p.locale,p.picture_url,"
             "p.avatar_source,p.created_at_ms,p.updated_at_ms";
         constexpr std::string_view grantJoins=
-            " FROM eligible_token f "
-            "JOIN openproof.identities i ON i.id=f.identity_id "
-            "JOIN openproof.organizations o ON o.id=i.organization_id "
+            " FROM eligible_identity f "
             "LEFT JOIN LATERAL ("
             "SELECT 0 AS kind,s.scope AS value FROM openproof.oauth_token_family_scopes s WHERE s.family_id=f.id "
             "UNION ALL "
@@ -911,13 +917,12 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
         // Both constraint columns must be null: bound or malformed sender
         // state must never prefetch profile data before proof validation.
         constexpr std::string_view profileJoin=
-            "LEFT JOIN openproof.identity_profiles p ON p.identity_id=i.id "
+            "LEFT JOIN openproof.identity_profiles p ON p.identity_id=f.identity_id "
             "AND f.sender_constraint_kind IS NULL AND f.sender_constraint_value IS NULL "
             "AND g.kind=0 AND g.value='openid' "
             "AND EXISTS (SELECT 1 FROM openproof.oauth_token_family_scopes ps "
             "WHERE ps.family_id=f.id AND ps.scope IN ('profile','email')) ";
         constexpr std::string_view grantFilters=
-            "WHERE i.status=0 AND o.state=0 AND i.organization_id=$3 "
             "ORDER BY g.kind,g.value";
         std::string statement;
         statement.reserve(eligibleToken.size()+grantProjection.size()+grantJoins.size()+grantFilters.size()

@@ -2342,6 +2342,17 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
     EXPECT_TRUE(context->permitsAudience("https://gateway.example.test"));
     EXPECT_FALSE(context->permitsAudience("https://wrong.example.test"));
     EXPECT_FALSE(context->senderConstraint());
+    // A previously valid token must observe live identity and organization
+    // lifecycle changes before expanding grants or projecting claims.
+    ASSERT_NO_THROW(sql("UPDATE openproof.identities SET status=2 WHERE id=$1",{seed.owner}));
+    EXPECT_FALSE(readContext());
+    ASSERT_NO_THROW(sql("UPDATE openproof.identities SET status=0 WHERE id=$1",{seed.owner}));
+    ASSERT_TRUE(readContext());
+    ASSERT_NO_THROW(sql("UPDATE openproof.organizations SET state=1 WHERE id=$1",{seed.org}));
+    EXPECT_FALSE(readContext());
+    EXPECT_FALSE(userInfo(native,digest));
+    ASSERT_NO_THROW(sql("UPDATE openproof.organizations SET state=0 WHERE id=$1",{seed.org}));
+    ASSERT_TRUE(readContext());
     ASSERT_NO_THROW(sql("INSERT INTO openproof.oauth_token_family_scopes(family_id,scope)"
         " SELECT $1,'bounded-'||n FROM generate_series(1,257) n",{family}));
     EXPECT_FALSE(readContext());
