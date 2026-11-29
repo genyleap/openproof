@@ -160,5 +160,18 @@ try {
   write("candidate",3,singleCandidate);
   write("baseline",2,{...singleBaseline,executionProfile:{name:"auto",requestedOverrides:{OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:"1"}}});
   assert.notEqual(singleRun().status,0,"Historical control must remain auto");
+  const mutationRecord={...singleCandidate,benchmark:"openproof-isolated-e2e-mixed-mutation",
+    routes:singleCandidate.routes.map(r=>r.name==="discovery"?{...r,name:"profile-mutation"}:r)};
+  for(let i=1;i<=4;i++){write("baseline",i,{...mutationRecord,commit:a});write("candidate",i,mutationRecord);}
+  const mutationRun=()=>spawnSync(process.execPath,[script,dir,a,b,"32","single-handler-native-mutation"],{
+    encoding:"utf8",timeout:10000,env:{...process.env,OPENPROOF_E2E_MIXED_MUTATION:"1"}});
+  r=mutationRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.benchmark,"openproof-isolated-e2e-mixed-mutation");
+  assert.equal(report.comparison,"single-handler-native-mutation");
+  assert.ok(report.routes["profile-mutation"]);
+  assert.notEqual(singleRun().status,0,"Mutation cannot qualify historical read gate");
+  write("candidate",3,{...mutationRecord,executionProfile:{name:"single-handler",requestedOverrides:{}}});
+  assert.notEqual(mutationRun().status,0,"Exact profile required on both sides");
   console.log("Mixed-read paired-report regression: PASSED");
 } finally {fs.rmSync(dir,{recursive:true,force:true});}

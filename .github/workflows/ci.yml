@@ -75,6 +75,7 @@ jobs:
           node tests/scripts/process-usage-test.mjs
           node --test tests/scripts/postgres-cpu-accounting-test.mjs
           node tests/scripts/historical-efficiency-gate-test.mjs
+          node --test tests/scripts/consolidated-mutation-gate-test.mjs
           node --test tests/scripts/edge-phase-metrics-test.mjs
           node --test tests/scripts/mixed-read-correctness-test.mjs
           node --test tests/scripts/mixed-read-connections-test.mjs
@@ -531,21 +532,10 @@ jobs:
           retention-days: 14
 
       - name: Compare prepared operations against historical blocking with precision CPU accounting
+        id: historical_matrix
         if: github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
         timeout-minutes: 100
         run: bash scripts/ci/run-integrated-native-matrix.sh postgres-cpu
-      - name: Enforce historical efficiency objectives
-        if: github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
-        run: node scripts/ci/evaluate-historical-efficiency.mjs prepared-single-handler-historical-matrix "$GITHUB_SHA" single-handler-historical-precision
-      - name: Preserve historical prepared operation efficiency matrix
-        if: always() && (github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129')
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-prepared-single-handler-historical-matrix
-          path: prepared-single-handler-historical-matrix/
-          if-no-files-found: error
-          retention-days: 14
-
       - name: Qualify single-handler delayed TCP proxy
         if: github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
         timeout-minutes: 15
@@ -558,6 +548,35 @@ jobs:
           path: single-handler-delayed-gateway/
           if-no-files-found: error
           retention-days: 14
+      - name: Qualify combined mode-aware pool under authenticated mutations
+        if: github.head_ref == 'release/coroutine-consolidation-20261129'
+        timeout-minutes: 80
+        run: bash scripts/ci/run-integrated-native-matrix.sh native-mutation
+      - name: Enforce combined mixed mutation non-regression
+        if: github.head_ref == 'release/coroutine-consolidation-20261129'
+        run: node scripts/ci/evaluate-consolidated-mutation.mjs consolidated-mixed-mutation-matrix "$GITHUB_SHA"
+      - name: Preserve combined mixed mutation measurements
+        if: always() && github.head_ref == 'release/coroutine-consolidation-20261129'
+        uses: actions/upload-artifact@v4
+        with:
+          name: openproof-consolidated-mixed-mutation-matrix
+          path: consolidated-mixed-mutation-matrix/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Enforce historical efficiency objectives
+        if: ${{ !cancelled() && steps.historical_matrix.outcome == 'success' }}
+        run: node scripts/ci/evaluate-historical-efficiency.mjs prepared-single-handler-historical-matrix "$GITHUB_SHA" single-handler-historical-precision
+
+      - name: Preserve historical prepared operation efficiency matrix
+        if: always() && (github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129')
+        uses: actions/upload-artifact@v4
+        with:
+          name: openproof-prepared-single-handler-historical-matrix
+          path: prepared-single-handler-historical-matrix/
+          if-no-files-found: error
+          retention-days: 14
+
 
   dev-hardening:
     name: Development hardening (${{ matrix.preset }})

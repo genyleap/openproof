@@ -2,6 +2,23 @@
 // reference within the same fixture. Do not persist bodies, identities,
 // tokens or reference values. No raw values in validation errors.
 import {isDeepStrictEqual} from "node:util";
+// Distinct fixture identity, independent reference; check the complete
+// mutation response with only the intended display name replaced.
+export const mutationName=index=>`Mixed mutation ${index}`;
+// Profile PATCH follows replacement semantics for presentation fields.
+// Supply the existing values explicitly; omitted fields would be cleared.
+// Verified contacts and identity are never supplied as writable fields.
+export function profileMutationPayload(reference,displayName) {
+  return {display_name:displayName,preferred_username:reference.preferred_username??null,
+    locale:reference.locale??null,picture:reference.picture??null};
+}
+export function validateProfileMutation(reference,response,index) {
+  let body;
+  try { body=JSON.parse(response.body); }
+  catch { throw new Error("Mixed profile mutation response is not JSON"); }
+  if (response.status!==200 || !isDeepStrictEqual(body,{...reference,display_name:mutationName(index)}))
+    throw new Error("Mixed profile mutation response contract mismatch");
+}
 export function createMixedReadValidator(reference) {
   const expected = new Map([
     ["readiness", reference.readiness], ["discovery", reference.discovery],

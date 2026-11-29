@@ -39,6 +39,22 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
     using SlotChannel = asio::experimental::concurrent_channel<
         void(boost::system::error_code, SlotToken)>;
 
+    // Return tokens to the queue corresponding to the actual physical
+    // connection. Empty slots remain in the general queue. Both queues
+    // share the same fixed number of RAII permits, not separate budgets.
+    bool returnSlot(SlotToken& token) noexcept
+    {
+        const auto* slot=static_cast<const Slot*>(token.get());
+        if (!slot) std::terminate();
+        auto& queue=slot->connection && slot->connection->fixedMode()?fixedSlots:slots;
+        return queue.try_send(boost::system::error_code{},std::move(token));
+    }
+
+    [[nodiscard]] bool hasAvailableSlot() noexcept
+    {
+        return slots.ready() || fixedSlots.ready();
+    }
+
     // This deleter is also installed on a slot while it is in the channel.
     // Normal channel destruction occurs after the last State strong reference
     // is gone, so weak_ptr::lock fails and frees the slot. If a cancelled
@@ -53,8 +69,7 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
             return;
         }
         SlotToken recovered{raw, PoolPermitDeleter{&State::recoverSlot}};
-        if (!state->slots.try_send(boost::system::error_code{},
-                                    std::move(recovered))) {
+        if (!state->returnSlot(recovered)) {
             // A full channel here violates exclusive slot accounting.
             // Do not recurse through this token's recovery deleter.
             delete static_cast<Slot*>(recovered.release());
@@ -115,28 +130,36 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
             // Pass a still-available permit onward, including when this
             // waiter consumed a different permit just before selection.
             // Never circulate wakeups while the channel is exhausted.
-            if (selected && state.slots.ready()) state.notifyWaiter();
+            if (selected && state.hasAvailableSlot()) state.notifyWaiter();
         }
         Registration(const Registration&) = delete;
         Registration& operator=(const Registration&) = delete;
     };
 
-    SlotToken tryTake()
+    SlotToken tryTake(bool fixed)
     {
-        SlotToken permit;
-        boost::system::error_code channelError;
-        const bool received = slots.try_receive(
-            [&](boost::system::error_code error, SlotToken value) {
-                channelError = error;
-                permit = std::move(value);
-            });
-        if (received && (channelError || !permit))
-            throw std::runtime_error{"Async PostgreSQL pool returned an invalid permit"};
+        const auto take=[](SlotChannel& queue) {
+            SlotToken permit;
+            boost::system::error_code channelError;
+            const bool received=queue.try_receive(
+                [&](boost::system::error_code error,SlotToken value) {
+                    channelError=error;
+                    permit=std::move(value);
+                });
+            if (received && (channelError || !permit))
+                throw std::runtime_error{"Async PostgreSQL pool returned an invalid permit"};
+            return permit;
+        };
+        // Prefer an existing compatible physical connection. Fall back
+        // immediately to the other queue rather than reserving idle slots
+        // or waiting for a matching mode while capacity is available.
+        auto permit=take(fixed?fixedSlots:slots);
+        if (!permit) permit=take(fixed?slots:fixedSlots);
         return permit;
     }
 
     static asio::awaitable<SlotToken> waitForPermit(
-        std::shared_ptr<State> state, std::chrono::steady_clock::time_point deadline)
+        std::shared_ptr<State> state, std::chrono::steady_clock::time_point deadline,bool fixed)
     {
         auto executor = co_await asio::this_coro::executor;
         for (;;) {
@@ -148,7 +171,7 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
             // Register BEFORE checking availability a second time. A return
             // before registration is observed here; a later return posts a
             // wakeup on this same strand, after async_wait is initiated.
-            auto permit = state->tryTake();
+            auto permit = state->tryTake(fixed);
             if (permit) {
                 if (std::chrono::steady_clock::now() >= deadline)
                     throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
@@ -165,7 +188,7 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
                 throw std::runtime_error{"Async PostgreSQL pool acquisition cancelled"};
             // The notification does not own a permit. Try the channel
             // before deregistration; the guard forwards spare capacity.
-            permit = state->tryTake();
+            permit = state->tryTake(fixed);
             if (permit) {
                 if (std::chrono::steady_clock::now() >= deadline)
                     throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
@@ -177,7 +200,8 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
     State(asio::any_io_executor executor, std::string connectionStringValue,
           std::size_t capacity, std::chrono::milliseconds acquireTimeoutValue,
           std::chrono::milliseconds connectTimeoutValue)
-        : slots(std::move(executor), capacity),
+        : slots(executor,capacity),
+          fixedSlots(std::move(executor),capacity),
           connectionString(std::move(connectionStringValue)),
           maximumConnections(capacity),
           acquireTimeout(acquireTimeoutValue),
@@ -209,6 +233,7 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
     }
 
     SlotChannel slots;
+    SlotChannel fixedSlots;
     std::mutex waitersMutex;
     std::list<std::shared_ptr<Waiter>> waiters;
     // Required for lazy reconnection; never expose, emit to logs or serialize.
@@ -235,8 +260,7 @@ AsyncConnectionPool::Lease::~Lease() noexcept
     auto* slot = static_cast<State::Slot*>(m_permit.get());
     if (!slot) std::terminate();
     slot->connection = std::move(m_connection);
-    const bool returned = m_state->slots.try_send(
-        boost::system::error_code{}, std::move(m_permit));
+    const bool returned=m_state->returnSlot(m_permit);
     // If channel lifetime/slot accounting breaks, fail closed rather than
     // accidentally sharing the same physical connection with another lease.
     if (!returned) std::terminate();
@@ -322,11 +346,11 @@ asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquireImpl(
     // fast path allocates no waiter, strand or periodic polling timer.
     if (std::chrono::steady_clock::now() >= admissionDeadline)
         throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
-    auto permit = state->tryTake();
+    auto permit = state->tryTake(fixed);
     if (!permit) {
         auto executor = co_await asio::this_coro::executor;
         permit = co_await asio::co_spawn(asio::make_strand(executor),
-            State::waitForPermit(state, admissionDeadline), asio::use_awaitable);
+            State::waitForPermit(state, admissionDeadline,fixed), asio::use_awaitable);
     }
     if (!permit || std::chrono::steady_clock::now() >= admissionDeadline)
         throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};

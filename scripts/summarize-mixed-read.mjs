@@ -10,9 +10,14 @@ import {profiles} from "./ci/executor-profiles.mjs";
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
 const matrix = load !== undefined;
-assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","single-handler-historical-precision"].includes(comparison)), "Unsupported comparison");
+assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","single-handler-historical-precision","single-handler-native-mutation"].includes(comparison)), "Unsupported comparison");
 const singleHistorical=comparison==="single-handler-historical-precision";
-const precision = comparison === "scheduler-precision" || comparison === "native-precision" || singleHistorical;
+const singleMutation=comparison==="single-handler-native-mutation";
+const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
+assert.equal(mixedMutation,singleMutation,"Mutation workload requires its distinct comparison");
+if(singleMutation) assert.ok(["1","32"].includes(load));
+const benchmark=mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read";
+const precision = comparison === "scheduler-precision" || comparison === "native-precision" || singleHistorical || singleMutation;
 const nativePair = comparison === "native-native" || comparison === "native-precision";
 if (matrix) assert.ok(["1","8","32","128"].includes(load), "Unsupported matrix load");
 const concurrency = matrix ? Number(load) : 24;
@@ -22,7 +27,7 @@ const warmupRequests = matrix ? 6 * Math.ceil(Math.max(24,2*concurrency)/6) : 0;
 assert.ok(dir, "Usage: summarize-mixed-read.mjs <directory> <baseline-sha> <candidate-sha>");
 for (const sha of [baselineCommit,candidateCommit]) assert.match(sha,/^[a-f0-9]{40}$/);
 assert.notEqual(baselineCommit,candidateCommit);
-const routes = ["readiness","discovery","jwks","userinfo","protected-proxy","introspection"];
+const routes = ["readiness",mixedMutation?"profile-mutation":"discovery","jwks","userinfo","protected-proxy","introspection"];
 const fields = ["requestsPerSecond","p50Ms","p95Ms","p99Ms","serverCpuTicksDelta","serverRssKiBEnd"];
 const files = fs.readdirSync(dir);
 for (const side of ["baseline","candidate"]) {
@@ -30,7 +35,7 @@ for (const side of ["baseline","candidate"]) {
     pairCount, "Exact matched trial count required on each side");
 }
 function validate(record, commit) {
-  assert.equal(record.benchmark,"openproof-isolated-e2e-mixed-read");
+  assert.equal(record.benchmark,benchmark);
   assert.equal(record.commit,commit,"Commit mismatch");
   assert.equal(record.requests,requests);
   assert.equal(record.concurrency,concurrency);
@@ -38,9 +43,9 @@ function validate(record, commit) {
   if (matrix) {
     assert.equal(record.normalizedResponseChecks,requests,"Missing normalized response evidence");
     validateConnectionMetrics(record.connectionMetrics,requests);
-    const expectedProfile=singleHistorical && commit===candidateCommit?"single-handler":nativePair || commit===candidateCommit?"minimal":"auto";
+    const expectedProfile=singleMutation || (singleHistorical && commit===candidateCommit)?"single-handler":nativePair || commit===candidateCommit?"minimal":"auto";
     assert.equal(record.executionProfile?.name,expectedProfile,"Execution profile mismatch");
-    if(singleHistorical) assert.deepEqual(record.executionProfile,{name:expectedProfile,requestedOverrides:{...profiles[expectedProfile]}},"Execution profile override mismatch");
+    if(singleHistorical || singleMutation) assert.deepEqual(record.executionProfile,{name:expectedProfile,requestedOverrides:{...profiles[expectedProfile]}},"Execution profile override mismatch");
   }
   for (const key of fields) {
     assert.ok(Number.isFinite(record[key]) && (key==="serverCpuTicksDelta" ? record[key]>=0 : record[key]>0),
@@ -136,9 +141,9 @@ const edgePhaseComparison = records.every(validEdge)
   ? Object.fromEntries(edgePhases.map(name => [name,Object.fromEntries(
       latencyKeys.map(k => [k,summarize(k,r=>r.edgePhaseMetrics.phases[name])]))]))
   : null;
-const report={benchmark:"openproof-isolated-e2e-mixed-read",baselineCommit,candidateCommit,
+const report={benchmark,baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
-  ...(matrix ? {warmupRequests,comparison:singleHistorical?"single-handler-historical-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
+  ...(matrix ? {warmupRequests,comparison:singleMutation?"single-handler-native-mutation":singleHistorical?"single-handler-historical-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),

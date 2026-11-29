@@ -17,10 +17,12 @@ case "$mode" in
     BASE_DIR="${RUNNER_TEMP:?}/openproof-perf-baseline"
     loads=(1 8 32 128)
     ;;
-  native-native)
+  native-native|native-mutation)
     BASE_SHA=9b5045eda94240d5e76e64616888e945ac40cf49
+    if [[ "$mode" == native-mutation ]]; then BASE_SHA=ad6a8f0affd91749f6f5336f3079cd98f42924f2; fi
     BASE_DIR="${RUNNER_TEMP:?}/openproof-postgres-inline-native-control"
     loads=(1 8 32 128)
+    if [[ "$mode" == native-mutation ]]; then loads=(1 32); fi
     git -C "$ROOT" fetch --no-tags --depth=1 origin "$BASE_SHA"
     git -C "$ROOT" worktree add --detach "$BASE_DIR" "$BASE_SHA"
     (
@@ -36,7 +38,7 @@ case "$mode" in
     ;;
   *) exit 2 ;;
 esac
-if [[ "$mode" == postgres-cpu || "$mode" == native-native ]]; then
+if [[ "$mode" == postgres-cpu || "$mode" == native-native || "$mode" == native-mutation ]]; then
     [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
     requests=6144
     # Validate the local PostgreSQL 16 service against the running database
@@ -59,10 +61,11 @@ BASE="$BASE_DIR/cmake-build-gcc-release/apps/opp/opp"
 CAND="$ROOT/cmake-build-gcc-release/apps/opp/opp"
 [[ -x "$BASE" && -x "$CAND" ]] || exit 2
 grep -qx 'OPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
-if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
+if [[ "$mode" == native-native || "$mode" == postgres-cpu || "$mode" == native-mutation ]]; then
     grep -qx 'OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
 fi
 OUT="$ROOT/integrated-native-matrix"
+if [[ "$mode" == native-mutation ]]; then OUT="$ROOT/consolidated-mixed-mutation-matrix"; export OPENPROOF_E2E_MIXED_MUTATION=1; else unset OPENPROOF_E2E_MIXED_MUTATION; fi
 if [[ "$mode" == native-native ]]; then OUT="$ROOT/restricted-prepared-operations-matrix"; fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/prepared-single-handler-historical-matrix"; fi
 mkdir "$OUT"
@@ -74,7 +77,10 @@ run_trial() (
     case "$side" in
       baseline)
         binary="$BASE"; sha="$BASE_SHA"
-        if [[ "$mode" == native-native ]]; then
+        if [[ "$mode" == native-mutation ]]; then
+          legacy=0
+          overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
+        elif [[ "$mode" == native-native ]]; then
           legacy=0
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
         else
@@ -84,7 +90,7 @@ run_trial() (
         ;;
       candidate)
         binary="$CAND"; sha="$GITHUB_SHA"; legacy=0
-        if [[ "$mode" == postgres-cpu ]]; then
+        if [[ "$mode" == postgres-cpu || "$mode" == native-mutation ]]; then
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
         else
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
@@ -121,7 +127,9 @@ for concurrency in "${loads[@]}"; do
         fi
         node "$ROOT/scripts/compare-e2e-metrics.mjs" "$output/baseline-$trial.json" "$output/candidate-$trial.json"
     done
-    if [[ "$mode" == native-native ]]; then
+    if [[ "$mode" == native-mutation ]]; then
+        node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" single-handler-native-mutation
+    elif [[ "$mode" == native-native ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" native-precision
     elif [[ "$mode" == postgres-cpu ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" single-handler-historical-precision
