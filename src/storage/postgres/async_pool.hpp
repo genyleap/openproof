@@ -31,6 +31,8 @@ struct PoolPermitDeleter final {
 // exclusive connection slot, even when its physical PGconn must be replaced.
 // No condition_variable or blocking pool wait is permitted on the reactor.
 // Must outlive in-progress acquire() calls; leases can outlive the pool owner.
+// The pool execution context must outlive every lease and pool state. For
+// acquireFixed(), it must also be serviced while fixed SQL is in flight.
 class AsyncConnectionPool final {
     struct State;
 public:

@@ -130,9 +130,9 @@ int submitParameterized(PGconn* connection, const std::string& sql,
     return now + timeout;
 }
 
-// A query on an already-connected PGconn owns its readiness descriptor
-// for that operation only. Connect polling must not reuse it: libpq may
-// replace the physical socket while trying connection addresses.
+// General SQL owns its readiness descriptor for one operation. A
+// restricted fixed transport may retain it on its stable owner strand.
+// Connect polling never reuses it: libpq may replace the physical socket.
 struct QuerySocketReadiness final {
     std::optional<asio::posix::stream_descriptor> descriptor;
     int originalFd{-1};
@@ -192,8 +192,20 @@ asio::awaitable<void> waitForSocket(
 }
 } // namespace
 
+// Fixed connections belong to the pool's execution context, not the
+// transient request strand. The context must remain live until the last
+// pool/lease is destroyed. Member order releases the descriptor before
+// its strand, and the fixed transport before its underlying PGconn.
+struct FixedTransport final {
+    explicit FixedTransport(asio::any_io_executor executor)
+        : owner(asio::make_strand(std::move(executor))) {}
+    asio::strand<asio::any_io_executor> owner;
+    QuerySocketReadiness readiness;
+};
+
 struct AsyncConnection::Impl final {
     PgPointer connection;
+    std::unique_ptr<FixedTransport> fixedTransport;
     std::atomic<bool> busy{false};
     bool fixed=false;
     std::array<bool,static_cast<std::size_t>(FixedOperation::Count)> prepared{};
@@ -216,9 +228,10 @@ std::size_t AsyncConnection::preparedOperationCount() const noexcept
     return count;
 }
 
-void AsyncConnection::restrictToFixedOperations() noexcept
+void AsyncConnection::restrictToFixedOperations(asio::any_io_executor owner)
 {
-    // Only the pool can mark a newly opened physical connection.
+    // Only a fresh physical connection may enter the restricted mode.
+    m_impl->fixedTransport=std::make_unique<FixedTransport>(std::move(owner));
     m_impl->fixed=true;
 }
 
@@ -537,6 +550,15 @@ asio::awaitable<QueryRows> AsyncConnection::queryFixed(
         throw std::invalid_argument{"No fixed PostgreSQL operation selected"};
     const Deadline deadline=makeDeadline(timeout);
     auto executor=co_await asio::this_coro::executor;
+    if (m_impl->fixedTransport) {
+        const auto& owner=m_impl->fixedTransport->owner;
+        if (executor==asio::any_io_executor{owner} && owner.running_in_this_thread())
+            co_return co_await querySerialized({},std::move(params),deadline,false,operation);
+        // co_spawn owns the cross-executor completion and propagates
+        // cancellation. No detached task may retain a borrowed connection.
+        co_return co_await asio::co_spawn(owner,
+            querySerialized({},std::move(params),deadline,false,operation),asio::use_awaitable);
+    }
     using RequestStrand=asio::strand<asio::any_io_executor>;
     if (executor.target_type()==typeid(RequestStrand)) {
         const auto* strand=executor.target<RequestStrand>();
@@ -599,13 +621,15 @@ asio::awaitable<QueryRows> AsyncConnection::querySerialized(
         || sql.size()>16U*1024U*1024U))
         throw std::invalid_argument{"Invalid PostgreSQL migration script boundary"};
     try {
-        // Lazily register the socket once per query; destroy the duplicate
-        // before the catch handler discards a failed libpq connection.
+        // General SQL registers its socket lazily per query. Fixed SQL
+        // registers on the stable owner strand and retains the duplicate
+        // only while the physical connection remains healthy.
         QuerySocketReadiness querySocket;
         // The busy guard spans both prepare and execute; cache only a
         // fully drained successful prepare on this physical PGconn.
         const auto index=static_cast<std::size_t>(operation);
         const bool usePrepared=m_impl->fixed && spec;
+        auto& readiness=usePrepared?m_impl->fixedTransport->readiness:querySocket;
         for (;;) {
             const bool preparing=usePrepared && !m_impl->prepared.at(index);
             // Validation and parameter materialization consume the same absolute
@@ -649,7 +673,7 @@ asio::awaitable<QueryRows> AsyncConnection::querySerialized(
                     throw std::runtime_error{"PostgreSQL query flush failed"};
                 }
                 co_await waitForSocket(executor, connection,
-                    asio::posix::stream_descriptor::wait_write, deadline, &querySocket);
+                    asio::posix::stream_descriptor::wait_write, deadline, &readiness);
             }
 
             QueryRows output;
@@ -675,7 +699,7 @@ asio::awaitable<QueryRows> AsyncConnection::querySerialized(
                     }
                     if (PQisBusy(connection) != 0) {
                         co_await waitForSocket(executor, connection,
-                            asio::posix::stream_descriptor::wait_read, deadline, &querySocket);
+                            asio::posix::stream_descriptor::wait_read, deadline, &readiness);
                         needInput = true;
                         continue;
                     }
@@ -769,6 +793,8 @@ asio::awaitable<QueryRows> AsyncConnection::querySerialized(
     } catch (...) {
         // A lost or cancelled query may still be executing on the server.
         // Discard the connection instead of risking transaction/session reuse.
+        if (m_impl->fixedTransport)
+            m_impl->fixedTransport->readiness.descriptor.reset();
         m_impl->connection.reset();
         throw;
     }

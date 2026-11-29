@@ -105,7 +105,7 @@ test("prepared execution is a closed capability with physical connection isolati
   assert.match(fs.readFileSync(path.join(root,"tests/storage/postgres_async_canonical_test.cpp"),"utf8"),/RealDatabaseFixedPreparedLeaseIsolation/);
 });
 
-test("connected query reuses readiness ownership only within its own executor and lifetime", () => {
+test("fixed transport retains readiness only on its pool-owned serialized executor", () => {
   assert.match(source, /struct QuerySocketReadiness final\s*\{\s*std::optional<asio::posix::stream_descriptor> descriptor;/);
   assert.match(body, /QuerySocketReadiness\* querySocket = nullptr/);
   assert.match(body, /auto& slot = querySocket \? querySocket->descriptor : transient/);
@@ -116,10 +116,15 @@ test("connected query reuses readiness ownership only within its own executor an
   assert.doesNotMatch(connect, /QuerySocketReadiness|&querySocket/);
   const query = source.slice(source.indexOf("AsyncConnection::querySerialized("));
   assert.match(query, /try\s*\{\s*QuerySocketReadiness querySocket;/);
+  assert.match(source,/struct FixedTransport final[\s\S]*?owner\(asio::make_strand\(std::move\(executor\)\)\)[\s\S]*?QuerySocketReadiness readiness;/);
+  assert.match(source,/co_await asio::co_spawn\(owner,\s*querySerialized/);
+  assert.match(query,/auto& readiness=usePrepared\?m_impl->fixedTransport->readiness:querySocket;/);
   for (const direction of ["wait_read", "wait_write"]) {
-    assert.ok(query.includes("asio::posix::stream_descriptor::"+direction+", deadline, &querySocket)"));
+    assert.ok(query.includes("asio::posix::stream_descriptor::"+direction+", deadline, &readiness)"));
   }
-  assert.match(query, /catch\s*\(\.\.\.\)\s*\{\s*m_impl->connection.reset\(\);/);
+  assert.match(query, /catch\s*\(\.\.\.\)\s*\{\s*if \(m_impl->fixedTransport\)\s*m_impl->fixedTransport->readiness.descriptor.reset\(\);\s*m_impl->connection.reset\(\);/);
+  assert.match(fs.readFileSync(path.join(root,"src/storage/postgres/async_pool.cpp"),"utf8"),/restrictToFixedOperations\(state->slots.get_executor\(\)\)/);
+  assert.match(fs.readFileSync(path.join(root,"tests/storage/postgres_async_canonical_test.cpp"),"utf8"),/RealDatabaseFixedTransportSurvivesRequestExecutorDestruction/);
 });
 
 test("single-row results drain buffered input without an unconditional socket read per row", () => {
@@ -133,5 +138,5 @@ test("single-row results drain buffered input without an unconditional socket re
   assert.match(query, /co_await waitForSocket\([\s\S]*?needInput = true;\s*continue;/);
   assert.match(query, /needInput = false;\s*\}/);
   assert.match(query, /if \(!result\)\s*\{\s*if \(!finished\)/);
-  assert.match(query, /catch\s*\(\.\.\.\)\s*\{\s*m_impl->connection.reset\(\);/);
+  assert.match(query, /catch\s*\(\.\.\.\)\s*\{\s*if \(m_impl->fixedTransport\)\s*m_impl->fixedTransport->readiness.descriptor.reset\(\);\s*m_impl->connection.reset\(\);/);
 });

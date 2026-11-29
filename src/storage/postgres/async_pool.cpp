@@ -343,7 +343,7 @@ asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquireImpl(
         // the local lease reissues a null permit from its noexcept destructor.
         lease.m_connection = co_await AsyncConnection::connect(
             state->connectionString, bounded(state->connectTimeout));
-        if (fixed) lease.m_connection->restrictToFixedOperations();
+        if (fixed) lease.m_connection->restrictToFixedOperations(state->slots.get_executor());
     } else if (!fixed) {
         // PQTRANS_IDLE does not prove session isolation: SET ROLE, session
         // GUCs, temporary objects and advisory locks can outlive COMMIT.

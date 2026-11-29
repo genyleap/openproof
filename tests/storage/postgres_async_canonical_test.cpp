@@ -670,6 +670,79 @@ TEST(PostgresCanonicalCoroutineTest, RealDatabaseFixedPreparedLeaseIsolation)
     ASSERT_NO_THROW(done.get());
 }
 
+TEST(PostgresCanonicalCoroutineTest, RealDatabaseFixedTransportSurvivesRequestExecutorDestruction)
+{
+    const auto dsn=disposableDsn();
+    if (!dsn) {
+        if (std::getenv("OPENPROOF_TEST_POSTGRES_DOMAIN_ACK")!=nullptr)
+            FAIL()<<"Invalid disposable database DSN";
+        GTEST_SKIP()<<"Only an explicitly acknowledged disposable database may be used.";
+    }
+    using namespace std::chrono_literals;
+    namespace detail=pg::async_detail;
+    // The owner runs throughout the test and outlives every pool lease.
+    // Each request context, in contrast, is destroyed after its response.
+    asio::thread_pool owner{2U};
+    detail::AsyncConnectionPool pool{owner.get_executor(),*dsn,1U,500ms,1000ms};
+    auto read=[&](std::size_t expected)->asio::awaitable<void> {
+        auto lease=co_await pool.acquireFixed(std::chrono::steady_clock::now()+3s);
+        auto& conn=lease.connection();
+        EXPECT_EQ(conn.preparedOperationCount(),expected);
+        auto rows=co_await conn.queryFixed(detail::FixedOperation::Readiness,{},1s);
+        EXPECT_EQ(rows.rows.size(),1U);
+        if (rows.rows.size()!=1U || rows.rows.front().size()!=1U) {
+            ADD_FAILURE()<<"Invalid fixed readiness result";
+            co_return;
+        }
+        EXPECT_EQ(rows.rows.front().front(),"1");
+        EXPECT_TRUE(conn.reusable());
+        EXPECT_EQ(conn.preparedOperationCount(),1U);
+    };
+    for (std::size_t i=0;i<8U;++i) {
+        asio::io_context request;
+        auto done=asio::co_spawn(request,read(i==0U?0U:1U),asio::use_future);
+        request.run();
+        ASSERT_NO_THROW(done.get());
+    }
+    {
+        Conn blocker{PQconnectdb(dsn->c_str())};
+        ASSERT_TRUE(blocker && PQstatus(blocker.get())==CONNECTION_OK);
+        ASSERT_NO_THROW(static_cast<void>(execute(blocker.get(),"BEGIN",{})));
+        ASSERT_NO_THROW(static_cast<void>(execute(blocker.get(),
+            "LOCK TABLE openproof.oauth_access_tokens IN ACCESS EXCLUSIVE MODE",{})));
+        asio::io_context request;
+        auto timeout=[&]()->asio::awaitable<void> {
+            auto lease=co_await pool.acquireFixed(std::chrono::steady_clock::now()+3s);
+            auto& conn=lease.connection();
+            bool failed=false;
+            try {
+                std::vector<std::optional<std::string>> params{std::string(64U,'0'),"0","tenant"};
+                static_cast<void>(co_await conn.queryFixed(detail::FixedOperation::Access,std::move(params),100ms));
+            } catch (const std::runtime_error&) {failed=true;}
+            EXPECT_TRUE(failed);
+            EXPECT_FALSE(conn.reusable());
+        };
+        auto done=asio::co_spawn(request,timeout(),asio::use_future);
+        request.run();
+        ASSERT_NO_THROW(done.get());
+        ASSERT_NO_THROW(static_cast<void>(execute(blocker.get(),"ROLLBACK",{})));
+    }
+    // The old owner descriptor must have closed before PQfinish; a new
+    // physical connection starts with no prepared state, on the same pool.
+    {
+        asio::io_context request;
+        auto done=asio::co_spawn(request,read(0U),asio::use_future);
+        request.run();
+        ASSERT_NO_THROW(done.get());
+    }
+    {
+        asio::io_context request;
+        auto done=asio::co_spawn(request,read(1U),asio::use_future);
+        request.run();
+        ASSERT_NO_THROW(done.get());
+    }
+}
+
 TEST(PostgresCanonicalCoroutineTest, RealDatabaseNativeReadinessChecksActualPool)
 {
     const auto dsn=disposableDsn();

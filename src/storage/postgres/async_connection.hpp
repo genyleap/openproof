@@ -73,7 +73,7 @@ public:
 
 private:
     friend class AsyncConnectionPool;
-    void restrictToFixedOperations() noexcept;
+    void restrictToFixedOperations(boost::asio::any_io_executor owner);
     explicit AsyncConnection(pg_conn* handle);
     static boost::asio::awaitable<std::unique_ptr<AsyncConnection>> connectSerialized(
         std::string connectionString, std::chrono::steady_clock::time_point deadline);
