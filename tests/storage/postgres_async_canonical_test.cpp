@@ -670,6 +670,85 @@ TEST(PostgresCanonicalCoroutineTest, RealDatabaseFixedPreparedLeaseIsolation)
     ASSERT_NO_THROW(done.get());
 }
 
+TEST(PostgresCanonicalCoroutineTest, RealDatabaseModeAffinityPreservesCapacityAndPlans)
+{
+    const auto dsn=disposableDsn();
+    if (!dsn) {
+        if (std::getenv("OPENPROOF_TEST_POSTGRES_DOMAIN_ACK")!=nullptr)
+            FAIL()<<"Invalid disposable database DSN";
+        GTEST_SKIP()<<"Only an explicitly acknowledged disposable database may be used.";
+    }
+    using namespace std::chrono_literals;
+    namespace detail=pg::async_detail;
+    asio::io_context io;
+    detail::AsyncConnectionPool pool{io.get_executor(),*dsn,2U,500ms,1000ms};
+    auto run=[&]() -> asio::awaitable<void> {
+        const auto deadline=[] {return std::chrono::steady_clock::now()+3s;};
+        std::optional<std::string> genericBackend;
+        // Warm both modes, then alternate without converting either
+        // physical connection. A FIFO-only pool cannot preserve this.
+        {
+            auto fixed=co_await pool.acquireFixed(deadline());
+            static_cast<void>(co_await fixed.connection().queryFixed(detail::FixedOperation::Readiness,{},1s));
+            EXPECT_EQ(fixed.connection().preparedOperationCount(),1U);
+            auto general=co_await pool.acquire(deadline());
+            auto result=co_await general.connection().query("SELECT pg_backend_pid()::text",{},1s);
+            if (result.rows.size()!=1U || result.rows.front().size()!=1U) {
+                ADD_FAILURE()<<"Unexpected backend result shape";
+                co_return;
+            }
+            genericBackend=result.rows.front().front();
+            EXPECT_TRUE(genericBackend.has_value());
+        }
+        for (int round=0;round<16;++round) {
+            {
+                auto fixed=co_await pool.acquireFixed(deadline());
+                EXPECT_EQ(fixed.connection().preparedOperationCount(),1U);
+                auto result=co_await fixed.connection().queryFixed(detail::FixedOperation::Readiness,{},1s);
+                EXPECT_EQ(result.rows.size(),1U);
+            }
+            {
+                auto general=co_await pool.acquire(deadline());
+                auto result=co_await general.connection().query("SELECT pg_backend_pid()::text",{},1s);
+                if (result.rows.size()!=1U || result.rows.front().size()!=1U) {
+                    ADD_FAILURE()<<"Unexpected backend result shape";
+                    co_return;
+                }
+                EXPECT_EQ(result.rows.front().front(),genericBackend);
+            }
+        }
+        // Matching-mode preference must not become a fixed partition:
+        // both permits are usable by fixed work when general work is idle.
+        {
+            auto first=co_await pool.acquireFixed(deadline());
+            EXPECT_EQ(first.connection().preparedOperationCount(),1U);
+            auto second=co_await pool.acquireFixed(deadline());
+            EXPECT_TRUE(second.connection().fixedMode());
+            EXPECT_EQ(second.connection().preparedOperationCount(),0U);
+            static_cast<void>(co_await second.connection().queryFixed(detail::FixedOperation::Readiness,{},1s));
+            bool timedOut=false;
+            try {
+                auto extra=co_await pool.acquire(deadline());
+                static_cast<void>(extra);
+            } catch (const std::runtime_error&) {timedOut=true;}
+            EXPECT_TRUE(timedOut);
+        }
+        // The reverse fallback also works when both slots are fixed.
+        {
+            auto first=co_await pool.acquire(deadline());
+            auto second=co_await pool.acquire(deadline());
+            EXPECT_FALSE(first.connection().fixedMode());
+            EXPECT_FALSE(second.connection().fixedMode());
+            EXPECT_EQ(first.connection().preparedOperationCount(),0U);
+            EXPECT_EQ(second.connection().preparedOperationCount(),0U);
+        }
+    };
+    auto done=asio::co_spawn(io,run(),asio::use_future);
+    io.run();
+    ASSERT_NO_THROW(done.get());
+    EXPECT_EQ(pool.capacity(),2U);
+}
+
 TEST(PostgresCanonicalCoroutineTest, RealDatabaseNativeReadinessChecksActualPool)
 {
     const auto dsn=disposableDsn();
