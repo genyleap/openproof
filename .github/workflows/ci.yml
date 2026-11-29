@@ -545,7 +545,7 @@ jobs:
 
   dev-hardening:
     name: Development hardening (${{ matrix.preset }})
-    if: github.ref == 'refs/heads/dev' || github.head_ref == 'perf/integrated-native-candidate-20261128'
+    if: github.ref == 'refs/heads/dev' || github.head_ref == 'perf/integrated-native-candidate-20261128' || github.head_ref == 'perf/prepared-mixed-mutation-20261129'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
