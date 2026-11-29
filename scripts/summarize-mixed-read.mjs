@@ -9,8 +9,9 @@ import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connecti
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
 const matrix = load !== undefined;
-assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision"].includes(comparison)), "Unsupported comparison");
-const precision = comparison === "scheduler-precision" || comparison === "native-precision";
+assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","single-handler-precision"].includes(comparison)), "Unsupported comparison");
+const profilePair=comparison==="single-handler-precision";
+const precision = comparison === "scheduler-precision" || comparison === "native-precision" || profilePair;
 const nativePair = comparison === "native-native" || comparison === "native-precision";
 if (matrix) assert.ok(["1","8","32","128"].includes(load), "Unsupported matrix load");
 const concurrency = matrix ? Number(load) : 24;
@@ -19,7 +20,8 @@ const pairCount = matrix ? 4 : 5;
 const warmupRequests = matrix ? 6 * Math.ceil(Math.max(24,2*concurrency)/6) : 0;
 assert.ok(dir, "Usage: summarize-mixed-read.mjs <directory> <baseline-sha> <candidate-sha>");
 for (const sha of [baselineCommit,candidateCommit]) assert.match(sha,/^[a-f0-9]{40}$/);
-assert.notEqual(baselineCommit,candidateCommit);
+if(profilePair) assert.equal(baselineCommit,candidateCommit,"Same-binary profile comparison required");
+else assert.notEqual(baselineCommit,candidateCommit);
 const routes = ["readiness","discovery","jwks","userinfo","protected-proxy","introspection"];
 const fields = ["requestsPerSecond","p50Ms","p95Ms","p99Ms","serverCpuTicksDelta","serverRssKiBEnd"];
 const files = fs.readdirSync(dir);
@@ -27,7 +29,7 @@ for (const side of ["baseline","candidate"]) {
   assert.equal(files.filter(f => new RegExp("^"+side+"-[1-9][0-9]*\\.json$").test(f)).length,
     pairCount, "Exact matched trial count required on each side");
 }
-function validate(record, commit) {
+function validate(record, commit, side) {
   assert.equal(record.benchmark,"openproof-isolated-e2e-mixed-read");
   assert.equal(record.commit,commit,"Commit mismatch");
   assert.equal(record.requests,requests);
@@ -36,7 +38,13 @@ function validate(record, commit) {
   if (matrix) {
     assert.equal(record.normalizedResponseChecks,requests,"Missing normalized response evidence");
     validateConnectionMetrics(record.connectionMetrics,requests);
-    assert.equal(record.executionProfile?.name,nativePair || commit===candidateCommit?"minimal":"auto","Execution profile mismatch");
+    assert.equal(record.executionProfile?.name,profilePair
+      ? (side==="baseline"?"minimal":"single-handler")
+      : nativePair || commit===candidateCommit?"minimal":"auto","Execution profile mismatch");
+    if(profilePair) assert.deepEqual(record.executionProfile.requestedOverrides,{
+      OPENPROOF_EXPERIMENTAL_REACTOR_THREADS:"1",
+      OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:side==="baseline"?"2":"1",
+      OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS:"1"},"Profile override mismatch");
   }
   for (const key of fields) {
     assert.ok(Number.isFinite(record[key]) && (key==="serverCpuTicksDelta" ? record[key]>=0 : record[key]>0),
@@ -58,7 +66,7 @@ function validate(record, commit) {
   return record;
 }
 const pairs=Array.from({length:pairCount},(_,i)=>{
-  const read=(side,sha)=>validate(JSON.parse(fs.readFileSync(path.join(dir,side+"-"+(i+1)+".json"),"utf8")),sha);
+  const read=(side,sha)=>validate(JSON.parse(fs.readFileSync(path.join(dir,side+"-"+(i+1)+".json"),"utf8")),sha,side);
   return {baseline:read("baseline",baselineCommit),candidate:read("candidate",candidateCommit)};
 });
 function median(values) {
@@ -134,7 +142,7 @@ const edgePhaseComparison = records.every(validEdge)
   : null;
 const report={benchmark:"openproof-isolated-e2e-mixed-read",baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
-  ...(matrix ? {warmupRequests,comparison:precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
+  ...(matrix ? {warmupRequests,comparison:profilePair?"single-handler-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),

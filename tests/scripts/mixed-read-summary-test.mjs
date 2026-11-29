@@ -146,5 +146,20 @@ try {
   assert.equal(report.comparison,"native-precision");
   write("baseline",2,precisionBaseline);
   assert.notEqual(nativePrecisionRun().status,0,"Native precision must reject historical profile");
+  const profileRecord=(side)=>({...precisionRecord,executionProfile:{
+    name:side==="baseline"?"minimal":"single-handler",requestedOverrides:{
+      OPENPROOF_EXPERIMENTAL_REACTOR_THREADS:"1",
+      OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:side==="baseline"?"2":"1",
+      OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS:"1"}}});
+  for(let i=1;i<=4;i++){write("baseline",i,profileRecord("baseline"));write("candidate",i,profileRecord("candidate"));}
+  const profileRun=(sha=a)=>spawnSync(process.execPath,[script,dir,a,sha,"32","single-handler-precision"],{encoding:"utf8",timeout:10000});
+  r=profileRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.comparison,"single-handler-precision");
+  assert.notEqual(profileRun(b).status,0,"Same binary required");
+  write("candidate",3,profileRecord("baseline"));
+  assert.notEqual(profileRun().status,0,"Wrong profile must fail");
+  write("candidate",3,{...profileRecord("candidate"),executionProfile:{name:"single-handler",requestedOverrides:{}}});
+  assert.notEqual(profileRun().status,0,"Wrong overrides must fail");
   console.log("Mixed-read paired-report regression: PASSED");
 } finally {fs.rmSync(dir,{recursive:true,force:true});}

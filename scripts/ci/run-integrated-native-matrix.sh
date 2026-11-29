@@ -34,9 +34,14 @@ case "$mode" in
     grep -qx 'OPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING:BOOL=ON' "$BASE_DIR/cmake-build-gcc-release/CMakeCache.txt"
     grep -qx 'OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING:BOOL=ON' "$BASE_DIR/cmake-build-gcc-release/CMakeCache.txt"
     ;;
+  single-handler)
+    BASE_SHA="$GITHUB_SHA"
+    BASE_DIR="$ROOT"
+    loads=(1 8 32 128)
+    ;;
   *) exit 2 ;;
 esac
-if [[ "$mode" == postgres-cpu || "$mode" == native-native ]]; then
+if [[ "$mode" == postgres-cpu || "$mode" == native-native || "$mode" == single-handler ]]; then
     [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
     requests=6144
     # Validate the local PostgreSQL 16 service against the running database
@@ -59,12 +64,16 @@ BASE="$BASE_DIR/cmake-build-gcc-release/apps/opp/opp"
 CAND="$ROOT/cmake-build-gcc-release/apps/opp/opp"
 [[ -x "$BASE" && -x "$CAND" ]] || exit 2
 grep -qx 'OPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
-if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
+if [[ "$mode" == native-native || "$mode" == postgres-cpu || "$mode" == single-handler ]]; then
     grep -qx 'OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
 fi
 OUT="$ROOT/integrated-native-matrix"
 if [[ "$mode" == native-native ]]; then OUT="$ROOT/restricted-prepared-operations-matrix"; fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/compact-grants-historical-efficiency-matrix"; fi
+if [[ "$mode" == single-handler ]]; then
+    OUT="$ROOT/prepared-single-handler-matrix"
+    [[ "$BASE" == "$CAND" ]] || exit 2
+fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"
 sha256sum "$BASE" "$CAND" >> "$OUT/provenance.txt"
@@ -74,7 +83,7 @@ run_trial() (
     case "$side" in
       baseline)
         binary="$BASE"; sha="$BASE_SHA"
-        if [[ "$mode" == native-native ]]; then
+        if [[ "$mode" == native-native || "$mode" == single-handler ]]; then
           legacy=0
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
         else
@@ -85,6 +94,9 @@ run_trial() (
       candidate) binary="$CAND"; sha="$GITHUB_SHA"; legacy=0; overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1) ;;
       *) exit 2 ;;
     esac
+    if [[ "$mode" == single-handler && "$side" == candidate ]]; then
+        overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
+    fi
     db="opp_e2e_int_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_${concurrency}_${trial}_${side}"
     [[ ${#db} -le 63 ]] || exit 2
     sudo -u postgres createdb -O openproof_ci "$db"
@@ -114,7 +126,9 @@ for concurrency in "${loads[@]}"; do
         fi
         node "$ROOT/scripts/compare-e2e-metrics.mjs" "$output/baseline-$trial.json" "$output/candidate-$trial.json"
     done
-    if [[ "$mode" == native-native ]]; then
+    if [[ "$mode" == single-handler ]]; then
+        node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" single-handler-precision
+    elif [[ "$mode" == native-native ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" native-precision
     elif [[ "$mode" == postgres-cpu ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" scheduler-precision

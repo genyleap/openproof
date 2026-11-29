@@ -20,6 +20,7 @@ run_trial() {
         budget) override=(OPENPROOF_EXPERIMENTAL_CPU_BUDGET=1) ;;
         compact) override=(OPENPROOF_EXPERIMENTAL_CPU_BUDGET=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1) ;;
         minimal) override=(OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1) ;;
+        single-handler) override=(OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1) ;;
         *) return 2 ;;
     esac
     db="openproof_e2e_pool_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_${trial}_${profile}"
@@ -36,7 +37,7 @@ run_trial() {
         node "$ROOT/scripts/e2e-identity-platform.mjs"
     [[ -s "$output/$profile-$trial.json" ]]
 }
-profiles=(auto two reactor budget compact minimal)
+profiles=(auto two reactor budget compact minimal single-handler)
 for profile in "${profiles[@]}"; do run_trial "$profile" 1; done
 # Reverse the entire order so both composite profiles share the same
 # same-binary control and symmetric position as the individual overrides.
@@ -49,7 +50,7 @@ for trial in 1 2; do
     echo "Exploratory same-binary reactor public-read comparison: pair $trial (auto vs reactor)"
     node "$ROOT/scripts/compare-e2e-metrics.mjs" \
         "$output/auto-$trial.json" "$output/reactor-$trial.json"
-    for profile in budget compact minimal; do
+    for profile in budget compact minimal single-handler; do
         echo "Exploratory same-binary execution profile: pair $trial (auto vs $profile)"
         node "$ROOT/scripts/compare-e2e-metrics.mjs" \
             "$output/auto-$trial.json" "$output/$profile-$trial.json"
