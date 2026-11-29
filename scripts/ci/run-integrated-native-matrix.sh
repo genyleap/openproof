@@ -36,7 +36,10 @@ case "$mode" in
     ;;
   *) exit 2 ;;
 esac
-if [[ "$mode" == postgres-cpu || "$mode" == native-native ]]; then
+if [[ "${OPENPROOF_E2E_STATEMENT_PROBE:-0}" == 1 ]]; then
+    [[ "$mode" == native-native && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
+    loads=(1 32)
+elif [[ "$mode" == postgres-cpu || "$mode" == native-native ]]; then
     [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
     requests=6144
     # Validate the local PostgreSQL 16 service against the running database
@@ -63,7 +66,7 @@ if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
     grep -qx 'OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
 fi
 OUT="$ROOT/integrated-native-matrix"
-if [[ "$mode" == native-native ]]; then OUT="$ROOT/restricted-prepared-operations-matrix"; fi
+if [[ "$mode" == native-native ]]; then OUT="$ROOT/prepared-planning-attribution-matrix"; fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/compact-grants-historical-efficiency-matrix"; fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"
@@ -114,7 +117,9 @@ for concurrency in "${loads[@]}"; do
         fi
         node "$ROOT/scripts/compare-e2e-metrics.mjs" "$output/baseline-$trial.json" "$output/candidate-$trial.json"
     done
-    if [[ "$mode" == native-native ]]; then
+    if [[ "${OPENPROOF_E2E_STATEMENT_PROBE:-0}" == 1 ]]; then
+        node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" native-native
+    elif [[ "$mode" == native-native ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" native-precision
     elif [[ "$mode" == postgres-cpu ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" scheduler-precision

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connections.mjs";
+import {fields as statementFields,validateSnapshot as validateStatementMetrics} from "./ci/postgres-statement-metrics.mjs";
 
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
@@ -132,11 +133,29 @@ const edgePhaseComparison = records.every(validEdge)
   ? Object.fromEntries(edgePhases.map(name => [name,Object.fromEntries(
       latencyKeys.map(k => [k,summarize(k,r=>r.edgePhaseMetrics.phases[name])]))]))
   : null;
+const statementRecords=records.filter(r=>r.postgresStatementMetrics!==undefined);
+if(process.env.OPENPROOF_E2E_STATEMENT_PROBE==="1" || statementRecords.length>0) {
+  assert.equal(statementRecords.length,records.length,"Missing paired PostgreSQL statement evidence");
+  for(const r of records) {
+    const m=validateStatementMetrics(r.postgresStatementMetrics);
+    assert.ok(m.calls>0);
+    assert.equal(m.accessReadCalls,requests/2,"Expected one access read per protected route");
+    // A fully warmed prepared plan can legitimately have zero new plans.
+    // Baseline must have actual planning evidence, not missing counters.
+    if(r.commit===baselineCommit) {
+      assert.ok(m.plans>0 && m.planningMs>0 && m.accessReadPlans>0 && m.accessReadPlanningMs>0);
+    }
+  }
+}
+const postgresStatementComparison=statementRecords.length===records.length
+  ? Object.fromEntries(statementFields.map(k=>[k,summarize(k,r=>r.postgresStatementMetrics)]))
+  : null;
 const report={benchmark:"openproof-isolated-e2e-mixed-read",baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
   ...(matrix ? {warmupRequests,comparison:precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
+  ...(postgresStatementComparison?{postgresStatementComparison}:{}),
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
   ...(edgePhaseComparison ? {edgePhaseComparison} : {}),
   routes:Object.fromEntries(routes.map(name=>[name,Object.fromEntries(
@@ -146,7 +165,7 @@ fs.writeFileSync(path.join(dir,"summary.json"),JSON.stringify(report,null,2)+"\n
 console.log(`# Matched mixed-read: ${pairCount} alternating pairs, ${requests} requests / concurrency ${concurrency}; warmup ${warmupRequests}`);
 console.log("| Metric | Baseline median | Candidate median | Median paired change | Range |");
 console.log("|---|---:|---:|---:|---:|");
-for (const [k,v] of Object.entries({...report.metrics,...report.diagnosticMetrics})) {
+for (const [k,v] of Object.entries({...report.metrics,...report.diagnosticMetrics,...(postgresStatementComparison??{})})) {
   const fmt=x=>x===null?"n/a":x.toFixed(2)+"%";
   console.log("| "+k+" | "+v.baselineMedian.toFixed(2)+" | "+v.candidateMedian.toFixed(2)+" | "+
     fmt(v.pairedChangePct)+" | "+(v.pairedRangePct?v.pairedRangePct.map(fmt).join(" to "):"n/a")+" |");

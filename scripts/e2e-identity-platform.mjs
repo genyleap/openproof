@@ -16,6 +16,7 @@ import { startNativeLdapFixture } from "./ci/native-ldap-fixture.mjs";
 import { classifyStartupFailure, replaceFixturePort } from "./ci/e2e-startup-diagnostics.mjs";
 import { readOppUsage, oppUsageDelta } from "./ci/process-usage.mjs";
 import { pgCpuConfig, readPgCpu, pgCpuDelta } from "./ci/postgres-cpu-accounting.mjs";
+import {snapshotSql,statementDelta} from "./ci/postgres-statement-metrics.mjs";
 import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {createMixedReadValidator} from "./ci/mixed-read-correctness.mjs";
@@ -1786,12 +1787,26 @@ async function main() {
       await concurrentSmoke(mixedOperations, mixedLoadWarmup, mixedLoadConcurrency, validateMixedRead);
     if (metricsFile && mixedLoadRequests <= 10000)
       edgePhaseCollector = createEdgePhaseMetrics(mixedLoadRequests);
+    const statementProbe=process.env.OPENPROOF_E2E_STATEMENT_PROBE==="1";
+    const snapshotStatements=()=>{
+      if (process.env.GITHUB_ACTIONS!=="true" || process.env.RUNNER_ENVIRONMENT!=="github-hosted"
+          || databaseAck!=="YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE"
+          || !/^opp_e2e_int_[0-9]+_[0-9]+_(1|32)_[1-4]_(baseline|candidate)$/.test(databaseName)
+          || new URL(databaseUrl).hostname!=="127.0.0.1" || new URL(databaseUrl).port!=="5432")
+        fail("Statement probe requires a disposable hosted CI matrix database");
+      return JSON.parse(command("sudo",["-u","postgres","psql","-p","5432","-d","postgres",
+        "-AtX","-v","ON_ERROR_STOP=1","-v",`fixture_database=${databaseName}`],
+        {input:snapshotSql+";\n",stdio:["pipe","pipe","pipe"]}));
+    };
+    const statementBefore=statementProbe?snapshotStatements():undefined;
     connections.begin();
     const beforeLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
     const beforePgCpu = pgAccounting && readPgCpu(pgAccounting);
     loadResult = await concurrentSmoke(mixedOperations, mixedLoadRequests, mixedLoadConcurrency, validateMixedRead);
     const afterPgCpu = pgAccounting && readPgCpu(pgAccounting);
     const afterLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
+    const postgresStatementMetrics=statementProbe?statementDelta(statementBefore,snapshotStatements()):undefined;
+    if (postgresStatementMetrics) assert.ok(postgresStatementMetrics.calls>0,"No fixture SQL observed");
     connectionMetrics = connections.finish(loadResult.requests);
     edgePhaseMetrics = edgePhaseCollector?.report();
     edgePhaseCollector = undefined;
@@ -2044,6 +2059,7 @@ async function main() {
         timestamp: new Date().toISOString(),
         ...loadResult,
         ...loadResourceMetrics,
+        ...(postgresStatementMetrics?{postgresStatementMetrics}:{}),
         ...(edgePhaseMetrics ? { edgePhaseMetrics } : {}),
         connectionMetrics,
         ...(mixedLoadWarmup > 0 ? { warmupRequests: mixedLoadWarmup } : {}),

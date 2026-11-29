@@ -118,6 +118,22 @@ try {
   write("baseline",2,matrixRecord);
   assert.notEqual(spawnSync(process.execPath,[script,dir,a,b,"128"],{encoding:"utf8",timeout:10000}).status,0,
     "Historical pair must still require the historical auto profile");
+  const statementBaseline={calls:3328,executionMs:80,rows:4608,sharedHits:18432,sharedReads:0,
+    resetCalls:1536,resetExecutionMs:12,plans:1792,planningMs:300,
+    accessReadCalls:768,accessReadPlans:768,accessReadPlanningMs:200,accessReadExecutionMs:25};
+  const statementCandidate={...statementBaseline,calls:1792,resetCalls:0,resetExecutionMs:0,
+    plans:0,planningMs:0,accessReadPlans:0,accessReadPlanningMs:0};
+  for(let i=1;i<=4;i++){
+    write("baseline",i,{...matrixRecord,postgresStatementMetrics:statementBaseline});
+    write("candidate",i,{...matrixRecord,commit:b,postgresStatementMetrics:statementCandidate});
+  }
+  r=nativeRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.postgresStatementComparison.accessReadPlans.pairedChangePct,-100);
+  write("candidate",3,{...matrixRecord,commit:b});
+  assert.notEqual(nativeRun().status,0,"Missing paired statement evidence must fail");
+  write("candidate",3,{...matrixRecord,commit:b,postgresStatementMetrics:{...statementCandidate,accessReadCalls:767}});
+  assert.notEqual(nativeRun().status,0,"Incomplete protected-route SQL evidence must fail");
   const precisionRecord={...matrixRecord,requests:6144,normalizedResponseChecks:6144,concurrency:32,warmupRequests:66,
     routes:source.routes.map(route=>({...route,requests:1024})),
     connectionMetrics:Object.fromEntries(["clientToEdge","edgeToOpp"].map(leg=>[
