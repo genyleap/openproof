@@ -136,8 +136,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install fixture dependencies
         run: |
-          sudo apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ldap-utils openssl
+          sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=15 -o Acquire::https::Timeout=15 install -y --no-install-recommends ldap-utils openssl
       - name: Build isolated LDAP fixture image
         run: docker build --tag openproof-ldap-fixture:ci --file scripts/ci/native-ldap-fixture.Dockerfile scripts/ci
       - name: Verify real LDAPS fixture without building opp

@@ -223,6 +223,7 @@ target_compile_definitions(openproof_postgres_async_canonical PRIVATE
     BOOST_HAS_LONG_LONG=1)
 target_link_libraries(openproof_postgres_async_canonical PUBLIC
     openproof_postgres_async_io openproof_authentication
+    openproof_postgres_async_repository
     openproof_identity_core openproof_identity_provider
     openproof_identity_profile openproof_organization openproof_policy openproof_session
     openproof_administration openproof_audit openproof_security openproof_credentials_async

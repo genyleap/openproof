@@ -2199,8 +2199,8 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
     fnd::ManualClockSource sharedClock{kNow};
     pg::CoroutineSessionAuthenticator sharedVerifier{sessionRepo,sharedClock,sessionKey.clone()};
     const auto combined=[&](pg::CoroutinePostgresCanonicalFinalizer& store,std::string bearer) {
-        using Result=fnd::Result<pg::CoroutinePostgresCanonicalFinalizer::ProtectedCredential>;
-        std::optional<Result> result;
+        using ProtectedResult=fnd::Result<pg::CoroutinePostgresCanonicalFinalizer::ProtectedCredential>;
+        std::optional<ProtectedResult> result;
         const auto capture=[](auto& adapter,auto& verifier,fnd::SecretString credential,
             const auto& key,const auto& clock,auto& output)->asio::awaitable<void> {
             output.emplace(co_await adapter.verifyProtectedAccessAsync(verifier,std::move(credential),key,clock));
