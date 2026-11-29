@@ -18,7 +18,7 @@ case "$mode" in
     loads=(1 8 32 128)
     ;;
   native-native)
-    BASE_SHA=f6bfcfbe1b1878f7db792990378945c930e8697d
+    BASE_SHA=5b7b17f356f1eaa2c86e6b815d8059cc7fe85cda
     BASE_DIR="${RUNNER_TEMP:?}/openproof-postgres-inline-native-control"
     loads=(1 8 32 128)
     git -C "$ROOT" fetch --no-tags --depth=1 origin "$BASE_SHA"
