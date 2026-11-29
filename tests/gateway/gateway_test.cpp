@@ -317,6 +317,46 @@ TEST(HttpResponseTest, TerminalTransportTakesOwnedPayloadWithoutChangingMetadata
     EXPECT_EQ(response.repeatedHeaders().size(), 1U);
 }
 
+TEST(HttpResponseTest, OwnedHeaderMutationPreservesRepeatedFieldOrder)
+{
+    gw::HttpResponse response{200, {}, {}};
+    response.addHeader("Set-Cookie", "first=test");
+    response.addHeader("sEt-CoOkIe", "second=test");
+    response.addHeader("X-Long-Response-Header", "one");
+    response.addHeader("X-LONG-RESPONSE-HEADER", "two");
+    ASSERT_EQ(response.repeatedHeaders().size(), 2U);
+    EXPECT_EQ(response.headers().at("set-cookie"), "first=test");
+    EXPECT_EQ(response.repeatedHeaders()[0].second, "second=test");
+    EXPECT_EQ(response.repeatedHeaders()[1].second, "two");
+    response.setHeader("SET-COOKIE", "replacement=test");
+    EXPECT_EQ(response.headers().at("set-cookie"), "replacement=test");
+    ASSERT_EQ(response.repeatedHeaders().size(), 1U);
+    EXPECT_EQ(response.repeatedHeaders()[0].first, "x-long-response-header");
+    // The view may refer to an entry that eraseHeader destroys.
+    response.eraseHeader(response.repeatedHeaders()[0].first);
+    EXPECT_FALSE(response.headers().contains("x-long-response-header"));
+    EXPECT_TRUE(response.repeatedHeaders().empty());
+}
+
+TEST(HttpRequestTest, OwnedHeaderMutationPreservesMixedCaseAndBorrowedKeyErasure)
+{
+    auto request = gw::HttpRequest::create(gw::HttpMethod::Get, "/case",
+        {{"X-Long-Request-Header", "one"}, {"X-Stable", "stable"}},
+        {}, "127.0.0.1", fnd::CorrelationId{"header-mutation"});
+    ASSERT_TRUE(request);
+    request->setHeader("X-LONG-REQUEST-HEADER", "two");
+    EXPECT_EQ(request->header("x-long-request-header"), "two");
+    request->eraseHeader("X-LONG-REQUEST-HEADER");
+    EXPECT_FALSE(request->header("x-long-request-header"));
+    request->setHeader("X-Long-Request-Header", "three");
+    const auto borrowed = request->headers().find("x-long-request-header");
+    ASSERT_NE(borrowed, request->headers().end());
+    request->eraseHeader(borrowed->first);
+    request->eraseHeader("X-Missing");
+    EXPECT_FALSE(request->header("x-long-request-header"));
+    EXPECT_EQ(request->header("x-stable"), "stable");
+}
+
 TEST(HttpRequestTest, RejectsAbsoluteFormControlCharactersAndAmbiguousFraming)
 {
     EXPECT_FALSE(gw::HttpRequest::create(gw::HttpMethod::Get, "http://evil/", {}, "",

@@ -259,7 +259,7 @@ public:
                                         incoming.version()));
                     co_return;
                 }
-                std::string remoteAddress = remote.address().to_string();
+                std::string remoteAddress;
                 if (m_owner->m_config.trustProxyClientIp()) {
                     boost::system::error_code forwardedError;
                     if (!forwardedClientIp.has_value()
@@ -281,6 +281,8 @@ public:
                         co_return;
                     }
                     remoteAddress = forwarded.to_string();
+                } else {
+                    remoteAddress = remote.address().to_string();
                 }
                 auto request = HttpRequest::create(
                     method.value(), std::string{incoming.target()}, std::move(headers),

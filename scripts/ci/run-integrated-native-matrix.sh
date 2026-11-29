@@ -18,7 +18,7 @@ case "$mode" in
     loads=(1 8 32 128)
     ;;
   native-native)
-    BASE_SHA=9b5045eda94240d5e76e64616888e945ac40cf49
+    BASE_SHA=51a7a69cc789fd5bdf807a78706616b112a95975
     BASE_DIR="${RUNNER_TEMP:?}/openproof-postgres-inline-native-control"
     loads=(1 8 32 128)
     git -C "$ROOT" fetch --no-tags --depth=1 origin "$BASE_SHA"
@@ -63,7 +63,7 @@ if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
     grep -qx 'OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
 fi
 OUT="$ROOT/integrated-native-matrix"
-if [[ "$mode" == native-native ]]; then OUT="$ROOT/restricted-prepared-operations-matrix"; fi
+if [[ "$mode" == native-native ]]; then OUT="$ROOT/gateway-header-mutation-matrix"; fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/compact-grants-historical-efficiency-matrix"; fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"

@@ -22,6 +22,14 @@ import openproof.security;
 namespace openproof::gateway {
 namespace {
 
+void normalizeOwnedHeaderName(std::string& name) noexcept
+{
+    for (char& symbol : name) {
+        if (symbol >= 'A' && symbol <= 'Z')
+            symbol = static_cast<char>(symbol - 'A' + 'a');
+    }
+}
+
 [[nodiscard]] std::string lowercase(std::string_view text)
 {
     std::string result;
@@ -299,9 +307,21 @@ std::optional<std::string_view> HttpRequest::header(std::string_view name) const
 }
 void HttpRequest::setHeader(std::string name, std::string value)
 {
-    m_headers.insert_or_assign(lowercase(name), std::move(value));
+    normalizeOwnedHeaderName(name);
+    m_headers.insert_or_assign(std::move(name), std::move(value));
 }
-void HttpRequest::eraseHeader(std::string_view name) { m_headers.erase(lowercase(name)); }
+void HttpRequest::eraseHeader(std::string_view name)
+{
+    // Request keys are canonical lowercase. A borrowed key may alias a
+    // map entry, so never access the view after erasing that entry.
+    auto found = m_headers.find(name);
+    if (found == m_headers.end() && std::ranges::any_of(name, [](char symbol) {
+            return symbol >= 'A' && symbol <= 'Z';
+        })) {
+        found = m_headers.find(lowercase(name));
+    }
+    if (found != m_headers.end()) m_headers.erase(found);
+}
 
 HttpResponse::HttpResponse(int status, Headers headers, std::string body)
     : m_status(status), m_headers(std::move(headers)), m_body(std::move(body))
@@ -318,16 +338,15 @@ std::string_view HttpResponse::body() const noexcept { return m_body; }
 std::string HttpResponse::takeBody() && noexcept { return std::move(m_body); }
 void HttpResponse::addHeader(std::string name, std::string value)
 {
-    name = lowercase(name);
-    if (m_headers.contains(name)) {
+    normalizeOwnedHeaderName(name);
+    // try_emplace leaves both owned arguments intact on a key collision.
+    // Repeated fields still preserve their original insertion order.
+    if (!m_headers.try_emplace(std::move(name), std::move(value)).second)
         m_repeatedHeaders.emplace_back(std::move(name), std::move(value));
-        return;
-    }
-    m_headers.emplace(std::move(name), std::move(value));
 }
 void HttpResponse::setHeader(std::string name, std::string value)
 {
-    name = lowercase(name);
+    normalizeOwnedHeaderName(name);
     std::erase_if(m_repeatedHeaders, [&name](const auto& header) {
         return header.first == name;
     });

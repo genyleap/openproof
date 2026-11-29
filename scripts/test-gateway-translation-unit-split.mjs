@@ -196,3 +196,16 @@ test("CPU-budget qualification remains startup-only and opt-in",()=>{
   assert.match(capacity,/current \/ "cpu\.max"/);
   assert.match(capacity,/part == "\.\."/);
 });
+
+test("owned header mutations preserve collision and borrowed-key safety",()=>{
+  const gateway=read("src/gateway/gateway.cpp");
+  const request=gateway.slice(gateway.indexOf("void HttpRequest::setHeader"),gateway.indexOf("HttpResponse::HttpResponse"));
+  const response=gateway.slice(gateway.indexOf("void HttpResponse::addHeader"),gateway.indexOf("foundation::Result<std::optional<foundation::SecretString>>"));
+  assert.ok(request.includes("normalizeOwnedHeaderName(name);"));
+  assert.ok(request.includes("m_headers.insert_or_assign(std::move(name), std::move(value));"));
+  assert.ok(request.includes("m_headers.find(name)"));
+  assert.ok(request.includes("m_headers.erase(found)"));
+  assert.ok(response.includes("if (!m_headers.try_emplace(std::move(name), std::move(value)).second)"));
+  assert.ok(response.includes("m_repeatedHeaders.emplace_back(std::move(name), std::move(value))"));
+  assert.ok(response.includes("const auto normalized = lowercase(name);"));
+});
