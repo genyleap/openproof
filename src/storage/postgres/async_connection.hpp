@@ -4,6 +4,7 @@
 #include <boost/asio/any_io_executor.hpp>
 
 #include <chrono>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <string>
@@ -15,6 +16,10 @@
 struct pg_conn;
 
 namespace openproof::storage::postgres::async_detail {
+
+// A closed set of SQL operations is the only capability on a fixed-mode
+// connection. No request-derived SQL, session commands or migration scripts.
+enum class FixedOperation { None, Access, UserInfo, Client, Membership, SessionUse, Readiness, Count };
 
 struct QueryRows final {
     // SQL NULL is semantically distinct from an empty string.
@@ -44,6 +49,15 @@ public:
         std::string sql, std::vector<std::optional<std::string>> params,
         std::chrono::milliseconds timeout);
 
+    // Fixed-mode operation: statement identity and parameter count are
+    // selected internally. Only values are supplied by repository callers.
+    boost::asio::awaitable<QueryRows> queryFixed(
+        FixedOperation operation, std::vector<std::optional<std::string>> params,
+        std::chrono::milliseconds timeout);
+    [[nodiscard]] bool fixedMode() const noexcept;
+    // Internal diagnostics, valid only while owning the exclusive lease.
+    [[nodiscard]] std::size_t preparedOperationCount() const noexcept;
+
     // Startup-only trusted migration artifacts. Request data must always use
     // the single-statement parameterized query API above. The caller must
     // own an open transaction and check the final COMMIT command tag.
@@ -58,12 +72,15 @@ public:
     [[nodiscard]] bool reusable() const noexcept;
 
 private:
+    friend class AsyncConnectionPool;
+    void restrictToFixedOperations() noexcept;
     explicit AsyncConnection(pg_conn* handle);
     static boost::asio::awaitable<std::unique_ptr<AsyncConnection>> connectSerialized(
         std::string connectionString, std::chrono::steady_clock::time_point deadline);
     boost::asio::awaitable<QueryRows> querySerialized(
         std::string sql, std::vector<std::optional<std::string>> params,
-        std::chrono::steady_clock::time_point deadline,bool migrationScript=false);
+        std::chrono::steady_clock::time_point deadline,bool migrationScript=false,
+        FixedOperation operation=FixedOperation::None);
     struct Impl;
     std::unique_ptr<Impl> m_impl;
 };

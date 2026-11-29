@@ -431,7 +431,7 @@ CoroutinePostgresCanonicalFinalizer::readBearerUserInfoAsync(std::string digestH
     })) co_return foundation::fail(E::AuthenticationFailed);
     try {
         const Deadline deadline=Clock::now()+m_impl->queryTimeout;
-        auto lease=co_await m_impl->pool.acquire(deadline);
+        auto lease=co_await m_impl->pool.acquireFixed(deadline);
         std::optional<profile::IdentityProfile> selected;
         // Grant and permitted unbound profile use one MVCC statement
         // snapshot. Sender-bound grants carry no profile projection and
@@ -637,23 +637,13 @@ CoroutinePostgresCanonicalFinalizer::readAuthorizationMembershipAsync(
         co_return foundation::fail(foundation::ErrorCode::PermissionDenied);
     try {
         const Deadline deadline = Clock::now() + m_impl->queryTimeout;
-        auto lease = co_await m_impl->pool.acquire(deadline);
+        auto lease = co_await m_impl->pool.acquireFixed(deadline);
         Params params{std::string{subject.value()}, std::string{tenant.value()}};
         // Keep identity, organization, membership lifecycle and assigned
         // roles in the SAME statement snapshot. Do not infer membership
         // from the identity's existence or reuse previously cached roles.
-        const auto rows = co_await lease.connection().query(
-            "SELECT m.identity_id,m.organization_id,m.invited_at_ms,r.role "
-            "FROM openproof.memberships m "
-            "JOIN openproof.identities i ON i.id=m.identity_id "
-            "AND i.organization_id=m.organization_id "
-            "JOIN openproof.organizations o ON o.id=m.organization_id "
-            "LEFT JOIN openproof.membership_roles r ON r.organization_id=m.organization_id "
-            "AND r.identity_id=m.identity_id "
-            "WHERE m.identity_id=$1 AND m.organization_id=$2 "
-            "AND m.state=1 AND i.status=0 AND o.state=0 "
-            "ORDER BY r.role COLLATE \"C\" NULLS FIRST LIMIT 257",
-            std::move(params), remaining(deadline));
+        const auto rows = co_await lease.connection().queryFixed(
+            async_detail::FixedOperation::Membership,std::move(params), remaining(deadline));
         if (rows.rows.empty())
             co_return foundation::fail(foundation::ErrorCode::PermissionDenied);
         if (rows.rows.size() > maxRoles || rows.rows.front().size() != 4U)
@@ -867,9 +857,13 @@ CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync(
 {
     using E=foundation::ErrorCode;
     if (!sessionDigest) co_return foundation::fail(sessionDigest.error());
+    // Require the same immutable connection and deadline policy before
+    // borrowing the canonical pool for first-party authentication.
+    if (!verifier.m_repository->permitsSharedLease(m_impl->pool,m_impl->queryTimeout))
+        co_return foundation::fail(E::Unavailable);
     try {
         const Deadline deadline=Clock::now()+m_impl->queryTimeout;
-        auto lease=co_await m_impl->pool.acquire(deadline);
+        auto lease=co_await m_impl->pool.acquireFixed(deadline);
         auto first=co_await verifier.verifyOnLease(lease.connection(),
             std::move(sessionDigest).value(),now,remaining(deadline));
         if (first) co_return ProtectedCredential{std::move(first).value(),std::nullopt};
@@ -895,7 +889,7 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessAsync(
     })) co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
     try {
         const Deadline deadline=Clock::now()+m_impl->queryTimeout;
-        auto lease=co_await m_impl->pool.acquire(deadline);
+        auto lease=co_await m_impl->pool.acquireFixed(deadline);
         co_return co_await readDelegatedAccessOnLease(lease.connection(),std::move(digestHex),
             now,issuedAt,deadline);
     } catch (const std::exception&) {
@@ -922,63 +916,8 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
         // The token digest and all joined lifecycle keys are unique. Fence
         // this at-most-one-row lookup from grant/profile join enumeration.
         // MATERIALIZED changes planning boundaries, not the MVCC snapshot.
-        constexpr std::string_view eligibleToken=
-            "WITH eligible_token AS MATERIALIZED ("
-            "SELECT f.id,f.identity_id,f.provider,f.assurance,f.factors,f.phishing_resistant,"
-            "f.authenticated_at_ms,t.expires_at_ms,c.id AS client_id,"
-            "f.sender_constraint_kind,f.sender_constraint_value,t.issued_at_ms "
-            "FROM openproof.oauth_access_tokens t "
-            "JOIN openproof.oauth_token_families f ON f.id=t.family_id "
-            "JOIN openproof.oauth_clients c ON c.id=f.client_id "
-            "JOIN openproof.applications a ON a.id=c.application_id "
-            "WHERE t.token_digest=decode($1,'hex') AND t.state=0 "
-            "AND t.revoked_at_ms IS NULL AND t.issued_at_ms<=$2 AND t.expires_at_ms>$2 "
-            "AND f.revoked_at_ms IS NULL AND f.authenticated_at_ms<=$2 "
-            "AND c.status=0 AND a.status=0 AND a.organization_id=$3) ";
-        constexpr std::string_view grantProjection=
-            "SELECT f.identity_id,f.provider,f.assurance,f.factors,f.phishing_resistant,"
-            "f.authenticated_at_ms,f.expires_at_ms,f.client_id,"
-            "f.sender_constraint_kind,f.sender_constraint_value,"
-            // ASCII US separates grants; replace embedded US with RS so
-            // corrupt values remain invalid, never become separate grants.
-            // Both controls are forbidden by the existing grant validator.
-            // NULL aggregate means no grants, not an empty grant.
-            "(SELECT string_agg(replace(b.scope,chr(31),chr(30)),chr(31)) FROM "
-            "(SELECT s.scope FROM openproof.oauth_token_family_scopes s WHERE s.family_id=f.id LIMIT 257) b),"
-            "(SELECT string_agg(replace(b.audience,chr(31),chr(30)),chr(31)) FROM "
-            "(SELECT u.audience FROM openproof.oauth_token_family_audiences u WHERE u.family_id=f.id LIMIT 257) b),"
-            "f.issued_at_ms";
-        constexpr std::string_view profileProjection=
-            ",p.identity_id,p.display_name,p.preferred_username,p.email,p.email_verified,"
-            "p.phone_number,p.phone_number_verified,p.locale,p.picture_url,"
-            "p.avatar_source,p.created_at_ms,p.updated_at_ms";
-        constexpr std::string_view grantJoins=
-            " FROM eligible_token f "
-            "JOIN openproof.identities i ON i.id=f.identity_id "
-            "JOIN openproof.organizations o ON o.id=i.organization_id ";
-        // Project at most one profile for the unique eligible token.
-        // Require the same live grants independently of compact decoding.
-        // Both constraint columns must be null: bound or malformed sender
-        // state must never prefetch profile data before proof validation.
-        constexpr std::string_view profileJoin=
-            "LEFT JOIN openproof.identity_profiles p ON p.identity_id=i.id "
-            "AND f.sender_constraint_kind IS NULL AND f.sender_constraint_value IS NULL "
-            "AND EXISTS (SELECT 1 FROM openproof.oauth_token_family_scopes os "
-            "WHERE os.family_id=f.id AND os.scope='openid') "
-            "AND EXISTS (SELECT 1 FROM openproof.oauth_token_family_scopes ps "
-            "WHERE ps.family_id=f.id AND ps.scope IN ('profile','email')) ";
-        constexpr std::string_view grantFilters=
-            "WHERE i.status=0 AND o.state=0 AND i.organization_id=$3";
-        std::string statement;
-        statement.reserve(eligibleToken.size()+grantProjection.size()+grantJoins.size()+grantFilters.size()
-            +(selectedProfile?profileProjection.size()+profileJoin.size():0U));
-        statement.append(eligibleToken);
-        statement.append(grantProjection);
-        if (selectedProfile) statement.append(profileProjection);
-        statement.append(grantJoins);
-        if (selectedProfile) statement.append(profileJoin);
-        statement.append(grantFilters);
-        const auto result=co_await connection.query(std::move(statement),
+        const auto result=co_await connection.queryFixed(
+            selectedProfile?async_detail::FixedOperation::UserInfo:async_detail::FixedOperation::Access,
             std::move(params),remaining(deadline));
         if (result.rows.empty())
             co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
@@ -1380,7 +1319,7 @@ CoroutinePostgresCanonicalFinalizer::authenticateConfidentialClientAsync(
     if (!presented || presented->size()!=32U) co_return foundation::fail(E::AuthenticationFailed);
     try {
         const auto deadline=Clock::now()+m_impl->queryTimeout;
-        auto lease=co_await m_impl->pool.acquire(deadline);
+        auto lease=co_await m_impl->pool.acquireFixed(deadline);
         co_return co_await authenticateConfidentialClientOnLease(lease.connection(),
             std::move(clientId),std::move(digestHex),deadline);
     } catch (const std::exception&) {
@@ -1400,13 +1339,8 @@ CoroutinePostgresCanonicalFinalizer::authenticateConfidentialClientOnLease(
     if (!presented || presented->size()!=32U) co_return foundation::fail(E::AuthenticationFailed);
     try {
         Params params{std::move(clientId),std::string{m_impl->organization.value()}};
-        const auto result=co_await connection.query(
-            "SELECT encode(c.secret_digest,'hex') FROM openproof.oauth_clients c "
-            "JOIN openproof.applications a ON a.id=c.application_id "
-            "JOIN openproof.organizations o ON o.id=a.organization_id "
-            "WHERE c.id=$1 AND a.organization_id=$2 AND o.state=0 "
-            "AND c.status=0 AND a.status=0 AND c.kind IN (0,3) LIMIT 2",
-            std::move(params),remaining(deadline));
+        const auto result=co_await connection.queryFixed(
+            async_detail::FixedOperation::Client,std::move(params),remaining(deadline));
         if (result.rows.empty()) co_return foundation::fail(E::AuthenticationFailed);
         if (result.rows.size()!=1U || result.rows.front().size()!=1U)
             co_return foundation::fail(E::Unavailable);
@@ -1434,7 +1368,7 @@ CoroutinePostgresCanonicalFinalizer::introspectAccessAsync(std::string clientId,
         // Authenticate before touching token state, using one exclusive lease
         // and one absolute deadline. No cached credentials or authorization.
         const Deadline deadline=Clock::now()+m_impl->queryTimeout;
-        auto lease=co_await m_impl->pool.acquire(deadline);
+        auto lease=co_await m_impl->pool.acquireFixed(deadline);
         auto caller=co_await authenticateConfidentialClientOnLease(lease.connection(),
             std::move(clientId),std::move(clientDigest),deadline);
         if (!caller) co_return foundation::fail(caller.error());
@@ -2920,8 +2854,8 @@ CoroutinePostgresCanonicalFinalizer::healthCheckAsync()
 {
     try {
         const auto deadline=Clock::now()+m_impl->queryTimeout;
-        auto lease=co_await m_impl->pool.acquire(deadline);
-        auto rows=co_await lease.connection().query("SELECT 1",{},remaining(deadline));
+        auto lease=co_await m_impl->pool.acquireFixed(deadline);
+        auto rows=co_await lease.connection().queryFixed(async_detail::FixedOperation::Readiness,{},remaining(deadline));
         if (rows.rows.size()!=1U || rows.rows.front().size()!=1U
             || rows.rows.front().front()!=std::optional<std::string>{"1"})
             co_return foundation::fail(foundation::ErrorCode::Unavailable);

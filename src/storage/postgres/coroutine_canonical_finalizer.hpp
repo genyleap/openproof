@@ -178,6 +178,8 @@ public:
 
     // Protected gateway only: preserve first-party verification precedence
     // and use a single exclusive lease for an authoritative OAuth fallback.
+    // Both repositories must have identical configured connection parameters
+    // and timeout policy; mismatches fail closed before pool acquisition.
     // The raw bearer is fingerprinted before any coroutine suspension.
     using ProtectedCredential=std::pair<session::AuthenticatedSession,
         std::optional<session::DelegatedAccess>>;

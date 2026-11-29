@@ -1101,7 +1101,10 @@ const checked = segments.map(([name, relative]) => {
         source.indexOf("AsyncSessionSql::rotateToken("));
     const rotation=source.slice(source.indexOf("AsyncSessionSql::rotateToken("),
         source.indexOf("AsyncSessionSql::revoke("));
-    if (!current.includes("GREATEST(last_seen_at_ms,$2::bigint)")
+    const fixedCatalog=fs.readFileSync(path.join(root,"src/storage/postgres/async_fixed_catalog.hpp"),"utf8");
+    if (!current.includes("queryFixed(FixedOperation::SessionUse")
+        || !current.includes("sessionUseSql(tableName(m_table))")
+        || !fixedCatalog.includes("GREATEST(last_seen_at_ms,$2::bigint)")
         || !rotation.includes("GREATEST(last_seen_at_ms,$4::bigint)")) {
       issues.push({line:0,kind:"native session idle clock can regress",
         expression:"GREATEST(last_seen_at_ms, request timestamp) on use and rotate"});

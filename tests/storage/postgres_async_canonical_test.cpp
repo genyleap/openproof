@@ -581,6 +581,95 @@ TEST(PostgresCanonicalCoroutineTest, RealDatabaseTimeoutDropsPoisonedConnection)
     EXPECT_TRUE(recovered);
 }
 
+TEST(PostgresCanonicalCoroutineTest, RealDatabaseFixedPreparedLeaseIsolation)
+{
+    const auto dsn=disposableDsn();
+    if (!dsn) {
+        if (std::getenv("OPENPROOF_TEST_POSTGRES_DOMAIN_ACK")!=nullptr)
+            FAIL()<<"Invalid disposable database DSN";
+        GTEST_SKIP()<<"Only an explicitly acknowledged disposable database may be used.";
+    }
+    using namespace std::chrono_literals;
+    namespace detail=pg::async_detail;
+    asio::io_context io;
+    detail::AsyncConnectionPool pool{io.get_executor(),*dsn,1U,500ms,1000ms};
+    auto run=[&]() -> asio::awaitable<void> {
+        const auto deadline=[] {return std::chrono::steady_clock::now()+3s;};
+        {
+            auto lease=co_await pool.acquire(deadline());
+            auto& conn=lease.connection();
+            static_cast<void>(co_await conn.query("SET application_name='prior-tenant'",{},1s));
+            static_cast<void>(co_await conn.query("CREATE TEMP TABLE fixed_probe(i int)",{},1s));
+        }
+        {
+            auto lease=co_await pool.acquireFixed(deadline());
+            auto& conn=lease.connection();
+            EXPECT_TRUE(conn.fixedMode());
+            EXPECT_EQ(conn.preparedOperationCount(),0U);
+            auto rows=co_await conn.queryFixed(detail::FixedOperation::Readiness,{},1s);
+            EXPECT_EQ(rows.rows.size(),1U);
+            if (rows.rows.size()!=1U || rows.rows.front().size()!=1U) co_return;
+            EXPECT_EQ(rows.rows.front().front(),"1");
+            EXPECT_EQ(conn.preparedOperationCount(),1U);
+            bool denied=false;
+            try {
+                static_cast<void>(co_await conn.query("SET ROLE NONE",{},1s));
+            } catch (const std::invalid_argument&) {denied=true;}
+            EXPECT_TRUE(denied);
+            EXPECT_TRUE(conn.reusable());
+            denied=false;
+            try {
+                static_cast<void>(co_await conn.executeMigrationScript("SELECT 1",1s));
+            } catch (const std::invalid_argument&) {denied=true;}
+            EXPECT_TRUE(denied);
+            EXPECT_TRUE(conn.reusable());
+        }
+        {
+            auto lease=co_await pool.acquireFixed(deadline());
+            auto& conn=lease.connection();
+            EXPECT_EQ(conn.preparedOperationCount(),1U);
+            auto rows=co_await conn.queryFixed(detail::FixedOperation::Readiness,{},1s);
+            EXPECT_EQ(rows.rows.size(),1U);
+            if (rows.rows.size()!=1U || rows.rows.front().size()!=1U) co_return;
+            EXPECT_EQ(rows.rows.front().front(),"1");
+            EXPECT_EQ(conn.preparedOperationCount(),1U);
+            // Invalid bigint poisons the physical connection, including
+            // its prepared-state bookkeeping. No silent retry of writes.
+            bool failed=false;
+            std::vector<std::optional<std::string>> params{std::string(64U,'0'),"invalid-bigint","tenant"};
+            try {
+                static_cast<void>(co_await conn.queryFixed(detail::FixedOperation::Access,std::move(params),1s));
+            } catch (const std::runtime_error&) {failed=true;}
+            EXPECT_TRUE(failed);
+            EXPECT_FALSE(conn.reusable());
+        }
+        {
+            auto lease=co_await pool.acquireFixed(deadline());
+            EXPECT_EQ(lease.connection().preparedOperationCount(),0U);
+            static_cast<void>(co_await lease.connection().queryFixed(detail::FixedOperation::Readiness,{},1s));
+        }
+        {
+            auto lease=co_await pool.acquire(deadline());
+            auto& conn=lease.connection();
+            EXPECT_FALSE(conn.fixedMode());
+            auto rows=co_await conn.query(
+                "SELECT count(*)::text FROM pg_prepared_statements",{},1s);
+            EXPECT_EQ(rows.rows.size(),1U);
+            if (rows.rows.size()!=1U || rows.rows.front().size()!=1U) co_return;
+            EXPECT_EQ(rows.rows.front().front(),"0");
+            auto clean=co_await conn.query(
+                "SELECT (current_setting('application_name')<>'prior-tenant' AND to_regclass('pg_temp.fixed_probe') IS NULL)::text",{},1s);
+            EXPECT_EQ(clean.rows.size(),1U);
+            if (clean.rows.size()!=1U || clean.rows.front().size()!=1U) co_return;
+            EXPECT_EQ(clean.rows.front().front(),"true");
+        }
+        co_return;
+    };
+    auto done=asio::co_spawn(io,run(),asio::use_future);
+    io.run();
+    ASSERT_NO_THROW(done.get());
+}
+
 TEST(PostgresCanonicalCoroutineTest, RealDatabaseNativeReadinessChecksActualPool)
 {
     const auto dsn=disposableDsn();
@@ -2198,7 +2287,8 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
     pg::CoroutinePostgresSessionRepository sessionRepo{io.get_executor(),fnd::SecretString{*dsn},1U,500ms,1000ms,3000ms};
     fnd::ManualClockSource sharedClock{kNow};
     pg::CoroutineSessionAuthenticator sharedVerifier{sessionRepo,sharedClock,sessionKey.clone()};
-    const auto combined=[&](pg::CoroutinePostgresCanonicalFinalizer& store,std::string bearer) {
+    const auto combined=[&](pg::CoroutinePostgresCanonicalFinalizer& store,std::string bearer,
+        pg::CoroutineSessionAuthenticator* alternate=nullptr) {
         using ProtectedResult=fnd::Result<pg::CoroutinePostgresCanonicalFinalizer::ProtectedCredential>;
         std::optional<ProtectedResult> result;
         const auto capture=[](auto& adapter,auto& verifier,fnd::SecretString credential,
@@ -2206,7 +2296,7 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
             output.emplace(co_await adapter.verifyProtectedAccessAsync(verifier,std::move(credential),key,clock));
         };
         io.restart();
-        auto done=asio::co_spawn(io,capture(store,sharedVerifier,fnd::SecretString{std::move(bearer)},
+        auto done=asio::co_spawn(io,capture(store,alternate?*alternate:sharedVerifier,fnd::SecretString{std::move(bearer)},
             delegatedKey,sharedClock,result),asio::use_future);
         io.run(); done.get();
         return std::move(result.value());
@@ -2214,6 +2304,18 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
     auto delegatedOnly=combined(native,sharedBearer);
     ASSERT_TRUE(delegatedOnly && delegatedOnly->second);
     EXPECT_EQ(delegatedOnly->second->clientId(),client);
+    pg::CoroutinePostgresSessionRepository otherConfig{io.get_executor(),
+        fnd::SecretString{*dsn+" application_name=other-config"},1U,500ms,1000ms,3000ms};
+    pg::CoroutineSessionAuthenticator otherVerifier{otherConfig,sharedClock,sessionKey.clone()};
+    auto mismatched=combined(native,sharedBearer,&otherVerifier);
+    ASSERT_FALSE(mismatched);
+    EXPECT_EQ(mismatched.error().code(),fnd::ErrorCode::Unavailable);
+    pg::CoroutinePostgresSessionRepository shorterBudget{io.get_executor(),
+        fnd::SecretString{*dsn},1U,500ms,1000ms,2000ms};
+    pg::CoroutineSessionAuthenticator shorterVerifier{shorterBudget,sharedClock,sessionKey.clone()};
+    auto mismatchedBudget=combined(native,sharedBearer,&shorterVerifier);
+    ASSERT_FALSE(mismatchedBudget);
+    EXPECT_EQ(mismatchedBudget.error().code(),fnd::ErrorCode::Unavailable);
     EXPECT_FALSE(combined(foreign,sharedBearer));
     EXPECT_FALSE(combined(native,"unknown-"+seed.suffix));
     const auto firstPartyId=openproof::session::SessionId{"shared-session-"+seed.suffix};

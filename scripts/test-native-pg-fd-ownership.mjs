@@ -90,6 +90,21 @@ test("timed PostgreSQL operations are serialized on their current executor", () 
   assert.match(testSource, /queryOnNextExecutor\(std::move\(connection\)\)/);
 });
 
+test("prepared execution is a closed capability with physical connection isolation", () => {
+  const pool=fs.readFileSync(path.join(root,"src/storage/postgres/async_pool.cpp"),"utf8");
+  const catalog=fs.readFileSync(path.join(root,"src/storage/postgres/async_fixed_catalog.hpp"),"utf8");
+  assert.match(source,/if \(m_impl->fixed && !spec\)\s*throw std::invalid_argument/);
+  assert.match(source,/PQsendPrepare\(connection,spec->name,spec->sql.c_str\(\)/);
+  assert.match(source,/PQsendQueryPrepared\(connection,preparedName/);
+  assert.match(source,/if \(!migrationScript && !preparing && PQsetSingleRowMode\(connection\) != 1\)/);
+  assert.match(source,/if \(usePrepared && \(!healthy\(\) \|\| PQtransactionStatus\(connection\)!=PQTRANS_IDLE\)\)/);
+  assert.match(pool,/if \(lease.m_connection && lease.m_connection->fixedMode\(\)!=fixed\)\s*lease.m_connection.reset\(\)/);
+  assert.match(pool,/else if \(!fixed\) \{[\s\S]*?"DISCARD ALL"/);
+  assert.equal([...catalog.matchAll(/case FixedOperation::/g)].length,6);
+  assert.match(catalog,/default: throw std::invalid_argument/);
+  assert.match(fs.readFileSync(path.join(root,"tests/storage/postgres_async_canonical_test.cpp"),"utf8"),/RealDatabaseFixedPreparedLeaseIsolation/);
+});
+
 test("connected query reuses readiness ownership only within its own executor and lifetime", () => {
   assert.match(source, /struct QuerySocketReadiness final\s*\{\s*std::optional<asio::posix::stream_descriptor> descriptor;/);
   assert.match(body, /QuerySocketReadiness\* querySocket = nullptr/);

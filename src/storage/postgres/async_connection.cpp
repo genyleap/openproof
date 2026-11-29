@@ -1,5 +1,6 @@
 #include "../../gateway/asio_service_ids_extern.hpp"
 #include "async_connection.hpp"
+#include "async_fixed_catalog.hpp"
 
 #include <boost/asio.hpp>
 #include <boost/asio/cancel_after.hpp>
@@ -96,7 +97,7 @@ using ResultPointer = std::unique_ptr<PGresult, ResultDeleter>;
 // with an owned heap fallback for arbitrary larger parameter counts.
 // The caller validates count and NUL boundaries before entering this helper.
 int submitParameterized(PGconn* connection, const std::string& sql,
-    const std::vector<std::optional<std::string>>& params)
+    const std::vector<std::optional<std::string>>& params,const char* preparedName=nullptr)
 {
     constexpr std::size_t inlineCapacity = 16U;
     std::array<const char*, inlineCapacity> local{};
@@ -108,6 +109,9 @@ int submitParameterized(PGconn* connection, const std::string& sql,
     }
     for (std::size_t i = 0; i < params.size(); ++i)
         values[i] = params[i] ? params[i]->c_str() : nullptr;
+    if (preparedName)
+        return PQsendQueryPrepared(connection,preparedName,static_cast<int>(params.size()),
+            params.empty()?nullptr:values,nullptr,nullptr,0);
     return PQsendQueryParams(connection,sql.c_str(),static_cast<int>(params.size()),nullptr,
         params.empty()?nullptr:values,nullptr,nullptr,0);
 }
@@ -191,6 +195,8 @@ asio::awaitable<void> waitForSocket(
 struct AsyncConnection::Impl final {
     PgPointer connection;
     std::atomic<bool> busy{false};
+    bool fixed=false;
+    std::array<bool,static_cast<std::size_t>(FixedOperation::Count)> prepared{};
 
     explicit Impl(PGconn* handle) : connection(handle) {}
 };
@@ -199,6 +205,22 @@ AsyncConnection::AsyncConnection(pg_conn* handle)
     : m_impl(std::make_unique<Impl>(handle)) {}
 
 AsyncConnection::~AsyncConnection() = default;
+
+bool AsyncConnection::fixedMode() const noexcept { return m_impl->fixed; }
+
+std::size_t AsyncConnection::preparedOperationCount() const noexcept
+{
+    std::size_t count=0;
+    for (const bool prepared:m_impl->prepared)
+        if (prepared) ++count;
+    return count;
+}
+
+void AsyncConnection::restrictToFixedOperations() noexcept
+{
+    // Only the pool can mark a newly opened physical connection.
+    m_impl->fixed=true;
+}
 
 bool AsyncConnection::healthy() const noexcept
 {
@@ -507,6 +529,24 @@ asio::awaitable<QueryRows> AsyncConnection::query(
         asio::use_awaitable);
 }
 
+asio::awaitable<QueryRows> AsyncConnection::queryFixed(
+    FixedOperation operation,std::vector<std::optional<std::string>> params,
+    std::chrono::milliseconds timeout)
+{
+    if (operation==FixedOperation::None)
+        throw std::invalid_argument{"No fixed PostgreSQL operation selected"};
+    const Deadline deadline=makeDeadline(timeout);
+    auto executor=co_await asio::this_coro::executor;
+    using RequestStrand=asio::strand<asio::any_io_executor>;
+    if (executor.target_type()==typeid(RequestStrand)) {
+        const auto* strand=executor.target<RequestStrand>();
+        if (strand && strand->running_in_this_thread())
+            co_return co_await querySerialized({},std::move(params),deadline,false,operation);
+    }
+    co_return co_await asio::co_spawn(asio::make_strand(executor),
+        querySerialized({},std::move(params),deadline,false,operation),asio::use_awaitable);
+}
+
 asio::awaitable<void> AsyncConnection::executeMigrationScript(
     std::string sql,std::chrono::milliseconds timeout)
 {
@@ -518,7 +558,7 @@ asio::awaitable<void> AsyncConnection::executeMigrationScript(
 
 asio::awaitable<QueryRows> AsyncConnection::querySerialized(
     std::string sql, std::vector<std::optional<std::string>> params,
-    Deadline deadline,bool migrationScript)
+    Deadline deadline,bool migrationScript,FixedOperation operation)
 {
     auto executor = co_await asio::this_coro::executor;
     if (m_impl->busy.exchange(true, std::memory_order_acq_rel)) {
@@ -546,6 +586,14 @@ asio::awaitable<QueryRows> AsyncConnection::querySerialized(
     if (params.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
         throw std::invalid_argument{"PostgreSQL parameter count exceeds libpq bounds"};
     }
+    const FixedSpec* spec=nullptr;
+    if (operation!=FixedOperation::None) {
+        spec=&fixedSpec(operation);
+        if (params.size()!=spec->params || migrationScript || !sql.empty())
+            throw std::invalid_argument{"Invalid fixed PostgreSQL operation parameters"};
+    }
+    if (m_impl->fixed && !spec)
+        throw std::invalid_argument{"General SQL forbidden on fixed PostgreSQL connection"};
     PGconn* connection = m_impl->connection.get();
     if (migrationScript && (!params.empty() || !inTransaction() || sql.empty()
         || sql.size()>16U*1024U*1024U))
@@ -554,153 +602,170 @@ asio::awaitable<QueryRows> AsyncConnection::querySerialized(
         // Lazily register the socket once per query; destroy the duplicate
         // before the catch handler discards a failed libpq connection.
         QuerySocketReadiness querySocket;
-        // Validation and parameter materialization consume the same absolute
-        // deadline as libpq I/O; never submit an already-expired operation.
-        if (Clock::now() >= deadline) {
-            throw std::runtime_error{"PostgreSQL operation timed out"};
-        }
-        const int submitted=migrationScript?PQsendQuery(connection,sql.c_str()):
-            submitParameterized(connection,sql,params);
-        if (submitted==0) {
-            throw std::runtime_error{"PostgreSQL query could not be submitted"};
-        }
-        // PQsendQueryParams may itself take time on the calling thread.
-        // Do not accept a late send as permission to continue the query.
-        if (Clock::now() >= deadline) {
-            throw std::runtime_error{"PostgreSQL operation timed out"};
-        }
-        // Enable libpq's row-at-a-time protocol immediately after send.
-        // Without this, libpq buffers an entire PGresult before our own
-        // result-copy limit can reject oversized queries.
-        // Multi-command startup artifacts may return complete tuple results
-        // (for example pg_dump's set_config). No request data uses this path.
-        if (!migrationScript && PQsetSingleRowMode(connection) != 1) {
-            throw std::runtime_error{"PostgreSQL single-row mode unavailable"};
-        }
-
+        // The busy guard spans both prepare and execute; cache only a
+        // fully drained successful prepare on this physical PGconn.
+        const auto index=static_cast<std::size_t>(operation);
+        const bool usePrepared=m_impl->fixed && spec;
         for (;;) {
+            const bool preparing=usePrepared && !m_impl->prepared.at(index);
+            // Validation and parameter materialization consume the same absolute
+            // deadline as libpq I/O; never submit an already-expired operation.
             if (Clock::now() >= deadline) {
                 throw std::runtime_error{"PostgreSQL operation timed out"};
             }
-            const int flushStatus = PQflush(connection);
-            // A synchronous libpq flush can cross the deadline even when
-            // the preceding check passed. Never accept a late completion.
+            const int submitted=preparing
+                ? PQsendPrepare(connection,spec->name,spec->sql.c_str(),static_cast<int>(spec->params),nullptr)
+                : migrationScript?PQsendQuery(connection,sql.c_str()):
+                submitParameterized(connection,spec?spec->sql:sql,params,usePrepared?spec->name:nullptr);
+            if (submitted==0) {
+                throw std::runtime_error{"PostgreSQL query could not be submitted"};
+            }
+            // PQsendQueryParams may itself take time on the calling thread.
+            // Do not accept a late send as permission to continue the query.
             if (Clock::now() >= deadline) {
                 throw std::runtime_error{"PostgreSQL operation timed out"};
             }
-            if (flushStatus == 0) break;
-            if (flushStatus < 0) {
-                throw std::runtime_error{"PostgreSQL query flush failed"};
+            // Enable libpq's row-at-a-time protocol immediately after send.
+            // Without this, libpq buffers an entire PGresult before our own
+            // result-copy limit can reject oversized queries.
+            // Multi-command startup artifacts may return complete tuple results
+            // (for example pg_dump's set_config). No request data uses this path.
+            if (!migrationScript && !preparing && PQsetSingleRowMode(connection) != 1) {
+                throw std::runtime_error{"PostgreSQL single-row mode unavailable"};
             }
-            co_await waitForSocket(executor, connection,
-                asio::posix::stream_descriptor::wait_write, deadline, &querySocket);
-        }
 
-        QueryRows output;
-        std::size_t copiedBytes = 0U;
-        std::size_t copiedCells = 0U;
-        bool finished = false;
-        bool needInput = true;
-        for (;;) {
-            if (Clock::now() >= deadline) {
-                throw std::runtime_error{"PostgreSQL operation timed out"};
-            }
-            // Drain complete results already buffered by libpq before
-            // attempting another socket read. Single-row mode may expose
-            // many rows from one receive, including the terminal result.
-            // Always consume input initially and after a readiness wait;
-            // PQisBusy alone cannot fetch new data from the server.
-            if (needInput || PQisBusy(connection) != 0) {
-                if (PQconsumeInput(connection) == 0) {
-                    throw std::runtime_error{"PostgreSQL query read failed"};
-                }
+            for (;;) {
                 if (Clock::now() >= deadline) {
                     throw std::runtime_error{"PostgreSQL operation timed out"};
                 }
-                if (PQisBusy(connection) != 0) {
-                    co_await waitForSocket(executor, connection,
-                        asio::posix::stream_descriptor::wait_read, deadline, &querySocket);
-                    needInput = true;
+                const int flushStatus = PQflush(connection);
+                // A synchronous libpq flush can cross the deadline even when
+                // the preceding check passed. Never accept a late completion.
+                if (Clock::now() >= deadline) {
+                    throw std::runtime_error{"PostgreSQL operation timed out"};
+                }
+                if (flushStatus == 0) break;
+                if (flushStatus < 0) {
+                    throw std::runtime_error{"PostgreSQL query flush failed"};
+                }
+                co_await waitForSocket(executor, connection,
+                    asio::posix::stream_descriptor::wait_write, deadline, &querySocket);
+            }
+
+            QueryRows output;
+            std::size_t copiedBytes = 0U;
+            std::size_t copiedCells = 0U;
+            bool finished = false;
+            bool needInput = true;
+            for (;;) {
+                if (Clock::now() >= deadline) {
+                    throw std::runtime_error{"PostgreSQL operation timed out"};
+                }
+                // Drain complete results already buffered by libpq before
+                // attempting another socket read. Single-row mode may expose
+                // many rows from one receive, including the terminal result.
+                // Always consume input initially and after a readiness wait;
+                // PQisBusy alone cannot fetch new data from the server.
+                if (needInput || PQisBusy(connection) != 0) {
+                    if (PQconsumeInput(connection) == 0) {
+                        throw std::runtime_error{"PostgreSQL query read failed"};
+                    }
+                    if (Clock::now() >= deadline) {
+                        throw std::runtime_error{"PostgreSQL operation timed out"};
+                    }
+                    if (PQisBusy(connection) != 0) {
+                        co_await waitForSocket(executor, connection,
+                            asio::posix::stream_descriptor::wait_read, deadline, &querySocket);
+                        needInput = true;
+                        continue;
+                    }
+                    needInput = false;
+                }
+                // Parsing buffered input can also consume the operation budget.
+                if (Clock::now() >= deadline) {
+                    throw std::runtime_error{"PostgreSQL operation timed out"};
+                }
+                ResultPointer result{PQgetResult(connection)};
+                if (!result) {
+                    if (!finished) {
+                        throw std::runtime_error{"PostgreSQL returned no complete result"};
+                    }
+                    break;
+                }
+                const ExecStatusType status = PQresultStatus(result.get());
+                if (preparing && status!=PGRES_COMMAND_OK)
+                    throw std::runtime_error{"PostgreSQL prepare returned an error"};
+                if (status == PGRES_COMMAND_OK || status == PGRES_TUPLES_OK) {
+                    if (migrationScript) {
+                        const int count=PQntuples(result.get()),fields=PQnfields(result.get());
+                        if (count<0 || fields<0 || static_cast<std::uint64_t>(count)*static_cast<std::uint64_t>(fields)>kMaximumResultCells-copiedCells)
+                            throw std::runtime_error{"PostgreSQL migration result limit exceeded"};
+                        copiedCells+=static_cast<std::size_t>(count)*static_cast<std::size_t>(fields);
+                    } else if (finished || PQntuples(result.get()) != 0) {
+                        throw std::runtime_error{"Unexpected PostgreSQL result completion"};
+                    }
+                    output.commandTag=PQcmdStatus(result.get());
+                    if (migrationScript && (output.commandTag=="COMMIT" || output.commandTag=="ROLLBACK"
+                        || output.commandTag=="BEGIN" || output.commandTag=="PREPARE TRANSACTION"))
+                        throw std::runtime_error{"PostgreSQL migration changed transaction boundary"};
+                    finished = true;
                     continue;
                 }
-                needInput = false;
+                if (status != PGRES_SINGLE_TUPLE || (!migrationScript && finished)) {
+                    // An error after partial rows discards both the rows and the
+                    // connection; nothing escapes before the terminal result.
+                    throw std::runtime_error{"PostgreSQL query returned an error"};
+                }
+                finished=false;
+                const int rowCount = PQntuples(result.get());
+                const int fieldCount = PQnfields(result.get());
+                if (rowCount < 0 || fieldCount < 0
+                    || static_cast<std::uint64_t>(rowCount)
+                        * static_cast<std::uint64_t>(fieldCount)
+                        > kMaximumResultCells - copiedCells) {
+                    throw std::runtime_error{"PostgreSQL result cell limit exceeded"};
+                }
+                for (int row = 0; row < rowCount; ++row) {
+                    if (Clock::now() >= deadline) {
+                        throw std::runtime_error{"PostgreSQL operation timed out"};
+                    }
+                    std::vector<std::optional<std::string>> fields;
+                    fields.reserve(static_cast<std::size_t>(fieldCount));
+                    for (int column = 0; column < fieldCount; ++column) {
+                        ++copiedCells;
+                        if (PQgetisnull(result.get(), row, column)) {
+                            fields.emplace_back(std::nullopt);
+                        } else {
+                            const int length = PQgetlength(result.get(), row, column);
+                            if (length < 0
+                                || static_cast<std::size_t>(length)
+                                    > kMaximumCopiedResultBytes - copiedBytes) {
+                                throw std::runtime_error{"PostgreSQL result size limit exceeded"};
+                            }
+                            copiedBytes += static_cast<std::size_t>(length);
+                            fields.emplace_back(std::string{
+                                PQgetvalue(result.get(), row, column),
+                                static_cast<std::size_t>(length)});
+                        }
+                    }
+                    if (!migrationScript) output.rows.push_back(std::move(fields));
+                }
             }
-            // Parsing buffered input can also consume the operation budget.
+            // Result extraction may complete after the final pre-read deadline
+            // check. Never report a late query as successful or reuse its socket.
             if (Clock::now() >= deadline) {
                 throw std::runtime_error{"PostgreSQL operation timed out"};
             }
-            ResultPointer result{PQgetResult(connection)};
-            if (!result) {
-                if (!finished) {
-                    throw std::runtime_error{"PostgreSQL returned no complete result"};
-                }
-                break;
-            }
-            const ExecStatusType status = PQresultStatus(result.get());
-            if (status == PGRES_COMMAND_OK || status == PGRES_TUPLES_OK) {
-                if (migrationScript) {
-                    const int count=PQntuples(result.get()),fields=PQnfields(result.get());
-                    if (count<0 || fields<0 || static_cast<std::uint64_t>(count)*static_cast<std::uint64_t>(fields)>kMaximumResultCells-copiedCells)
-                        throw std::runtime_error{"PostgreSQL migration result limit exceeded"};
-                    copiedCells+=static_cast<std::size_t>(count)*static_cast<std::size_t>(fields);
-                } else if (finished || PQntuples(result.get()) != 0) {
-                    throw std::runtime_error{"Unexpected PostgreSQL result completion"};
-                }
-                output.commandTag=PQcmdStatus(result.get());
-                if (migrationScript && (output.commandTag=="COMMIT" || output.commandTag=="ROLLBACK"
-                    || output.commandTag=="BEGIN" || output.commandTag=="PREPARE TRANSACTION"))
-                    throw std::runtime_error{"PostgreSQL migration changed transaction boundary"};
-                finished = true;
+            if (migrationScript && !inTransaction())
+                throw std::runtime_error{"PostgreSQL migration did not preserve transaction"};
+            if (usePrepared && (!healthy() || PQtransactionStatus(connection)!=PQTRANS_IDLE))
+                throw std::runtime_error{"Fixed PostgreSQL operation did not preserve idle state"};
+            if (preparing) {
+                m_impl->prepared.at(index)=true;
                 continue;
             }
-            if (status != PGRES_SINGLE_TUPLE || (!migrationScript && finished)) {
-                // An error after partial rows discards both the rows and the
-                // connection; nothing escapes before the terminal result.
-                throw std::runtime_error{"PostgreSQL query returned an error"};
-            }
-            finished=false;
-            const int rowCount = PQntuples(result.get());
-            const int fieldCount = PQnfields(result.get());
-            if (rowCount < 0 || fieldCount < 0
-                || static_cast<std::uint64_t>(rowCount)
-                    * static_cast<std::uint64_t>(fieldCount)
-                    > kMaximumResultCells - copiedCells) {
-                throw std::runtime_error{"PostgreSQL result cell limit exceeded"};
-            }
-            for (int row = 0; row < rowCount; ++row) {
-                if (Clock::now() >= deadline) {
-                    throw std::runtime_error{"PostgreSQL operation timed out"};
-                }
-                std::vector<std::optional<std::string>> fields;
-                fields.reserve(static_cast<std::size_t>(fieldCount));
-                for (int column = 0; column < fieldCount; ++column) {
-                    ++copiedCells;
-                    if (PQgetisnull(result.get(), row, column)) {
-                        fields.emplace_back(std::nullopt);
-                    } else {
-                        const int length = PQgetlength(result.get(), row, column);
-                        if (length < 0
-                            || static_cast<std::size_t>(length)
-                                > kMaximumCopiedResultBytes - copiedBytes) {
-                            throw std::runtime_error{"PostgreSQL result size limit exceeded"};
-                        }
-                        copiedBytes += static_cast<std::size_t>(length);
-                        fields.emplace_back(std::string{
-                            PQgetvalue(result.get(), row, column),
-                            static_cast<std::size_t>(length)});
-                    }
-                }
-                if (!migrationScript) output.rows.push_back(std::move(fields));
-            }
+            co_return output;
         }
-        // Result extraction may complete after the final pre-read deadline
-        // check. Never report a late query as successful or reuse its socket.
-        if (Clock::now() >= deadline) {
-            throw std::runtime_error{"PostgreSQL operation timed out"};
-        }
-        if (migrationScript && !inTransaction())
-            throw std::runtime_error{"PostgreSQL migration did not preserve transaction"};
-        co_return output;
     } catch (...) {
         // A lost or cancelled query may still be executing on the server.
         // Discard the connection instead of risking transaction/session reuse.

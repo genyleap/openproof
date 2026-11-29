@@ -146,13 +146,17 @@ test("delegated account authorization uses one native SQL snapshot and preserves
   const sql=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
   const body=sql.slice(sql.indexOf("CoroutinePostgresCanonicalFinalizer::authorizeDelegatedAccountAsync("),
     sql.indexOf("CoroutinePostgresCanonicalFinalizer::consumeSenderReplayAsync("));
+  const catalog=read("src/storage/postgres/async_fixed_catalog.hpp");
+  const accessSql=catalog.slice(catalog.indexOf("inline std::string accessSql("),catalog.indexOf("struct FixedSpec"));
   for (const required of ["t.state=0","t.expires_at_ms>$2","f.revoked_at_ms IS NULL",
     "f.sender_constraint_kind,f.sender_constraint_value",
     "c.status=0","a.status=0","i.status=0","o.state=0","i.organization_id=$3",
-    "a.organization_id=$3",'access->permits("account")',"access->senderConstraint()",
-    "AuthenticatedSession::fromDelegatedAccess"])
+    "a.organization_id=$3"])
+    assert.ok(accessSql.includes(required),required);
+  for (const required of ['access->permits("account")',"access->senderConstraint()",
+    "AuthenticatedSession::fromDelegatedAccess","FixedOperation::Access"])
     assert.ok(body.includes(required),required);
-  assert.doesNotMatch(body,/\b(?:INSERT|UPDATE|DELETE)\b/);
+  assert.doesNotMatch(accessSql,/\b(?:INSERT|UPDATE|DELETE)\b/);
   assert.match(app,/security::hmacSha256\(\*nativeWeb3DelegatedKey,credential.expose\(\)\)/);
   assert.match(app,/nativeCanonical->authorizeDelegatedAccountAsync\(/);
   assert.match(app,/openproof\/oauth-token-key\/v1/);
@@ -162,18 +166,21 @@ test("native delegated context is snapshot-consistent, bounded and preserves sen
   const source=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
   const start=source.indexOf("CoroutinePostgresCanonicalFinalizer::readDelegatedAccessAsync(");
   const body=source.slice(start,source.indexOf("CoroutinePostgresCanonicalFinalizer::consumeSenderReplayAsync(",start));
-  assert.equal([...body.matchAll(/co_await connection\.query\(/g)].length,1);
+  const catalog=read("src/storage/postgres/async_fixed_catalog.hpp");
+  const accessSql=catalog.slice(catalog.indexOf("inline std::string accessSql("),catalog.indexOf("struct FixedSpec"));
+  assert.equal([...body.matchAll(/co_await connection\.queryFixed\(/g)].length,1);
+  assert.match(body,/selectedProfile\?async_detail::FixedOperation::UserInfo:async_detail::FixedOperation::Access/);
   assert.match(body,/co_return co_await readDelegatedAccessOnLease\(lease.connection\(\),std::move\(digestHex\),\s*now,issuedAt,deadline\)/);
-  assert.doesNotMatch(body,/LEFT JOIN LATERAL|UNION ALL/);
-  assert.match(body,/oauth_token_family_audiences/);
-  assert.equal([...body.matchAll(/LIMIT 257/g)].length,2);
+  assert.doesNotMatch(accessSql,/LEFT JOIN LATERAL|UNION ALL/);
+  assert.match(accessSql,/oauth_token_family_audiences/);
+  assert.equal([...accessSql.matchAll(/LIMIT 257/g)].length,2);
   assert.match(body,/maximumGrants=256U/);
   assert.match(body,/result.rows.size\(\)!=1U/);
   assert.match(body,/\+\+grantCount>maximumGrants/);
   assert.match(body,/decodeGrants\(row\[10\],scopes,true\) \|\| !decodeGrants\(row\[11\],audiences,false\)/);
-  assert.match(body,/replace\(b.scope,chr\(31\),chr\(30\)\)/);
-  assert.match(body,/replace\(b.audience,chr\(31\),chr\(30\)\)/);
-  assert.match(body,/os.scope='openid'/);
+  assert.match(accessSql,/replace\(b.scope,chr\(31\),chr\(30\)\)/);
+  assert.match(accessSql,/replace\(b.audience,chr\(31\),chr\(30\)\)/);
+  assert.match(accessSql,/os.scope='openid'/);
   assert.match(body,/std::move\(scopes\),std::move\(audiences\),std::move\(sender\)/);
   const account=source.slice(source.indexOf("CoroutinePostgresCanonicalFinalizer::authorizeDelegatedAccountAsync("),start);
   assert.match(account,/if \(access->senderConstraint\(\)\)/);

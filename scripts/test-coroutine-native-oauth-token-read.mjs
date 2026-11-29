@@ -7,6 +7,7 @@ const root=path.resolve(import.meta.dirname,"..");
 const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 const http=read("src/oauth/http/coroutine_token_read_http.cpp");
 const sql=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
+const catalog=read("src/storage/postgres/async_fixed_catalog.hpp");
 const app=read("apps/opp/main.cpp");
 test("OIDC token reads are strict native and use durable sender replay",()=>{
   for(const route of ["/oauth/userinfo","/oauth/introspect","/oauth/revoke"])
@@ -47,7 +48,7 @@ test("introspection requires confidential client and erases raw form credentials
   assert.match(body,/if \(m_introspectAccess\) \{[\s\S]*?co_await m_introspectAccess[\s\S]*?if \(!checked\) co_return fail\(checked.error\(\).code\(\),r\)/);
   assert.ok(body.indexOf("input->token=foundation::SecretString{}") < body.indexOf("co_await m_introspectAccess("));
   const shared=sql.slice(sql.indexOf("CoroutinePostgresCanonicalFinalizer::introspectAccessAsync("),sql.indexOf("CoroutinePostgresCanonicalFinalizer::revokeOAuthTokenAsync("));
-  assert.equal([...shared.matchAll(/co_await m_impl->pool.acquire\(deadline\)/g)].length,1);
+  assert.equal([...shared.matchAll(/co_await m_impl->pool.acquireFixed\(deadline\)/g)].length,1);
   const auth=shared.indexOf("co_await authenticateConfidentialClientOnLease("), denied=shared.indexOf("if (!caller)"), token=shared.indexOf("co_await readDelegatedAccessOnLease(");
   assert.ok(auth>=0 && denied>auth && token>denied);
   assert.match(shared,/readDelegatedAccessOnLease\(lease.connection\(\),\s*std::move\(tokenDigest\),clock.now\(\),issuedAt,deadline\)/);
@@ -57,13 +58,15 @@ test("introspection requires confidential client and erases raw form credentials
   assert.match(body,/body.add\("active",false\)/);
   assert.match(body,/\.add\("iat",seconds\(issued\)\)/);
   const client=sql.slice(sql.indexOf("CoroutinePostgresCanonicalFinalizer::authenticateConfidentialClientAsync("));
-  for(const term of ["co_await m_impl->pool.acquire","a.organization_id=$2","o.state=0",
-    "c.status=0 AND a.status=0 AND c.kind IN (0,3)","security::constantTimeEquals"])
+  for(const term of ["co_await m_impl->pool.acquireFixed","FixedOperation::Client","security::constantTimeEquals"])
     assert.ok(client.includes(term),term);
-  assert.match(sql,/string_agg\(replace\(b.scope,chr\(31\),chr\(30\)\),chr\(31\)\)/);
-  assert.match(sql,/string_agg\(replace\(b.audience,chr\(31\),chr\(30\)\),chr\(31\)\)/);
-  assert.match(sql,/"f.issued_at_ms";/);
-  assert.match(sql,/WITH eligible_token AS MATERIALIZED/);
+  const clientSpec=catalog.slice(catalog.indexOf('static const FixedSpec client{'),catalog.indexOf('static const FixedSpec sessionUse{'));
+  for(const term of ["a.organization_id=$2","o.state=0","c.status=0 AND a.status=0 AND c.kind IN (0,3)"])
+    assert.ok(clientSpec.includes(term),term);
+  assert.match(catalog,/string_agg\(replace\(b.scope,chr\(31\),chr\(30\)\),chr\(31\)\)/);
+  assert.match(catalog,/string_agg\(replace\(b.audience,chr\(31\),chr\(30\)\),chr\(31\)\)/);
+  assert.match(catalog,/"f.issued_at_ms";/);
+  assert.match(catalog,/WITH eligible_token AS MATERIALIZED/);
   assert.match(sql,/if \(issuedAt\) \*issuedAt=issued/);
   assert.match(read("tests/oauth_native_consent_test.cpp"),/ScopedUserInfoAndAuthenticatedIntrospectionNeverUseLegacy/);
   assert.match(read("tests/storage/postgres_async_canonical_test.cpp"),/authenticateClient\(foreign,clientProof\)/);

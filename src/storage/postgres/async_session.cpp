@@ -1,4 +1,5 @@
 #include "async_session.hpp"
+#include "async_fixed_catalog.hpp"
 
 #include <boost/asio/awaitable.hpp>
 
@@ -19,11 +20,7 @@ namespace openproof::storage::postgres::async_detail {
 namespace asio = boost::asio;
 namespace {
 
-constexpr std::string_view kSessionFields =
-    "id, identity_id, provider, assurance, factors, phishing_resistant, state, "
-    "encode(token_digest, 'hex'), authenticated_at_ms, issued_at_ms, "
-    "last_seen_at_ms, absolute_expires_at_ms, idle_timeout_ms, revoked_at_ms, "
-    "user_agent, remote_address";
+constexpr std::string_view kSessionFields = sessionFields;
 
 [[nodiscard]] bool validDigest(std::string_view digest) noexcept
 {
@@ -255,17 +252,12 @@ AsyncSessionSql::useToken(AsyncConnection& connection, std::string digestHex,
     // One atomic UPDATE protects the expiry check and last-seen update.
     // A concurrent request can carry an earlier captured timestamp: never
     // roll the durable activity clock backward or shorten the idle window.
-    const std::string sql =
-        "UPDATE " + tableName(m_table) + " SET "
-        "state=CASE WHEN $2::bigint>=absolute_expires_at_ms OR "
-        "$2::bigint>=last_seen_at_ms+idle_timeout_ms THEN 2 ELSE state END, "
-        "last_seen_at_ms=CASE WHEN $2::bigint<absolute_expires_at_ms AND "
-        "$2::bigint<last_seen_at_ms+idle_timeout_ms THEN "
-        "GREATEST(last_seen_at_ms,$2::bigint) ELSE last_seen_at_ms END "
-        "WHERE token_digest=decode($1,'hex') AND state=0 RETURNING "
-        + std::string{kSessionFields};
-    auto rows = co_await connection.query(
-        sql, {std::move(digestHex), std::to_string(nowMilliseconds)}, deadline);
+    std::vector<std::optional<std::string>> params{std::move(digestHex),std::to_string(nowMilliseconds)};
+    QueryRows rows;
+    if (m_table==Table::Production)
+        rows=co_await connection.queryFixed(FixedOperation::SessionUse,std::move(params),deadline);
+    else
+        rows=co_await connection.query(sessionUseSql(tableName(m_table)),std::move(params),deadline);
     auto session = singleSession(std::move(rows));
     if (session.has_value()
         && session->at(6U) != std::optional<std::string>{"0"}) {

@@ -278,8 +278,14 @@ asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquire(
     return acquireImpl(deadline);
 }
 
+asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquireFixed(
+    std::chrono::steady_clock::time_point deadline)
+{
+    return acquireImpl(deadline,true);
+}
+
 asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquireImpl(
-    std::optional<std::chrono::steady_clock::time_point> deadline)
+    std::optional<std::chrono::steady_clock::time_point> deadline,bool fixed)
 {
     auto state = m_state;
     // A caller-level deadline must never be restarted between different
@@ -327,12 +333,18 @@ asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquireImpl(
     auto* slot = static_cast<State::Slot*>(permit.get());
     auto connection = std::move(slot->connection);
     Lease lease{state, std::move(permit), std::move(connection)};
+    // A general SQL lease may have changed arbitrary session state.
+    // Never promote it to fixed mode, and never expose prepared-mode
+    // connection state to general SQL. The same permit owns replacement.
+    if (lease.m_connection && lease.m_connection->fixedMode()!=fixed)
+        lease.m_connection.reset();
     if (!lease.m_connection) {
         // A failed or cancelled connection attempt is also slot-safe:
         // the local lease reissues a null permit from its noexcept destructor.
         lease.m_connection = co_await AsyncConnection::connect(
             state->connectionString, bounded(state->connectTimeout));
-    } else {
+        if (fixed) lease.m_connection->restrictToFixedOperations();
+    } else if (!fixed) {
         // PQTRANS_IDLE does not prove session isolation: SET ROLE, session
         // GUCs, temporary objects and advisory locks can outlive COMMIT.
         // Reset every recycled connection *before* returning it to a new
@@ -350,6 +362,13 @@ asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquireImpl(
     // PGconn), so a timeout cannot leak pool capacity.
     static_cast<void>(bounded(state->connectTimeout));
     co_return std::move(lease);
+}
+
+bool AsyncConnectionPool::sameConnectionPolicy(const AsyncConnectionPool& other) const noexcept
+{
+    return m_state->connectionString==other.m_state->connectionString
+        && m_state->acquireTimeout==other.m_state->acquireTimeout
+        && m_state->connectTimeout==other.m_state->connectTimeout;
 }
 
 std::size_t AsyncConnectionPool::capacity() const noexcept

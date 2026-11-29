@@ -17,6 +17,8 @@ import openproof.identity.provider;
 import openproof.session;
 
 namespace openproof::storage::postgres {
+namespace async_detail { class AsyncConnectionPool; }
+class CoroutinePostgresCanonicalFinalizer;
 
 /**
  * Validate and restore the actual Session domain object from libpq-owned
@@ -107,6 +109,9 @@ public:
     size();
 
 private:
+    friend class CoroutinePostgresCanonicalFinalizer;
+    [[nodiscard]] bool permitsSharedLease(const async_detail::AsyncConnectionPool& pool,
+        foundation::Duration queryTimeout) const noexcept;
     class Impl;
     std::unique_ptr<Impl> m_impl;
 };

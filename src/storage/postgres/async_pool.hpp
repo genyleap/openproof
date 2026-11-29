@@ -72,11 +72,17 @@ public:
     [[nodiscard]] boost::asio::awaitable<Lease> acquire(
         std::chrono::steady_clock::time_point deadline);
 
+    // Same bounded slots; fixed mode is isolated from general SQL by
+    // replacing the physical connection on a mode transition.
+    [[nodiscard]] boost::asio::awaitable<Lease> acquireFixed(
+        std::chrono::steady_clock::time_point deadline);
     [[nodiscard]] std::size_t capacity() const noexcept;
+    [[nodiscard]] bool sameConnectionPolicy(const AsyncConnectionPool& other) const noexcept;
 
 private:
     [[nodiscard]] boost::asio::awaitable<Lease> acquireImpl(
-        std::optional<std::chrono::steady_clock::time_point> deadline);
+        std::optional<std::chrono::steady_clock::time_point> deadline,
+        bool fixed=false);
     std::shared_ptr<State> m_state;
 };
 
