@@ -130,9 +130,27 @@ int submitParameterized(PGconn* connection, const std::string& sql,
 // for that operation only. Connect polling must not reuse it: libpq may
 // replace the physical socket while trying connection addresses.
 struct QuerySocketReadiness final {
-    std::optional<asio::posix::stream_descriptor> descriptor;
+    std::shared_ptr<asio::posix::stream_descriptor> descriptor;
+    std::optional<asio::steady_timer> timer;
     int originalFd{-1};
 };
+
+// The timer observes only this query's duplicate, not the PGconn or lease.
+// Its weak reference cannot keep a descriptor/executor alive after the
+// query completes or its suspended frame is destroyed during shutdown.
+void armQueryDeadline(QuerySocketReadiness& querySocket,
+                      asio::any_io_executor executor, Deadline deadline)
+{
+    querySocket.timer.emplace(executor, deadline);
+    querySocket.timer->async_wait(
+        [weak = std::weak_ptr{querySocket.descriptor}](boost::system::error_code error) {
+            if (error == asio::error::operation_aborted) return;
+            if (auto descriptor = weak.lock()) {
+                boost::system::error_code ignored;
+                descriptor->cancel(ignored);
+            }
+        });
+}
 
 asio::awaitable<void> waitForSocket(
     asio::any_io_executor executor, PGconn* connection,
@@ -148,8 +166,7 @@ asio::awaitable<void> waitForSocket(
         throw std::runtime_error{"PostgreSQL socket is unavailable"};
     }
     std::optional<asio::posix::stream_descriptor> transient;
-    auto& slot = querySocket ? querySocket->descriptor : transient;
-    if (slot.has_value()) {
+    if (querySocket && querySocket->descriptor) {
         // A connected query cannot switch sockets. Fail closed instead of
         // waiting on stale readiness or attempting a transparent reconnect.
         if (querySocket->originalFd != originalFd) {
@@ -157,8 +174,13 @@ asio::awaitable<void> waitForSocket(
         }
     } else {
         // Construct the Asio wrapper before duplicating the libpq descriptor.
-        slot.emplace(executor);
-        auto& descriptor = *slot;
+        if (querySocket) {
+            querySocket->descriptor =
+                std::make_shared<asio::posix::stream_descriptor>(executor);
+        } else {
+            transient.emplace(executor);
+        }
+        auto& descriptor = querySocket ? *querySocket->descriptor : *transient;
         const int fd = ::dup(originalFd);
         if (fd < 0) {
             throw std::runtime_error{"Unable to duplicate PostgreSQL socket"};
@@ -169,16 +191,26 @@ asio::awaitable<void> waitForSocket(
             (void)::close(fd);
             throw std::runtime_error{"Unable to adopt PostgreSQL socket"};
         }
-        if (querySocket) querySocket->originalFd = originalFd;
+        if (querySocket) {
+            querySocket->originalFd = originalFd;
+            armQueryDeadline(*querySocket, executor, deadline);
+        }
     }
-    auto& descriptor = *slot;
+    auto& descriptor = querySocket ? *querySocket->descriptor : *transient;
     boost::system::error_code error;
-    // Cancellation and timeout are scoped to this one readiness wait.
-    // A single absolute deadline is shared across all flush/read cycles.
-    const auto remaining = deadline - Clock::now();
-    co_await descriptor.async_wait(direction,
-        asio::cancel_after(remaining,
-            asio::redirect_error(asio::use_awaitable, error)));
+    if (querySocket) {
+        // One absolute timer across all flush/read cycles. Both timer and
+        // readiness callbacks run on the current query strand. The normal
+        // use_awaitable cancellation slot still cancels the active wait.
+        co_await descriptor.async_wait(direction,
+            asio::redirect_error(asio::use_awaitable, error));
+    } else {
+        // Connect polling may change the physical socket between waits.
+        const auto remaining = deadline - Clock::now();
+        co_await descriptor.async_wait(direction,
+            asio::cancel_after(remaining,
+                asio::redirect_error(asio::use_awaitable, error)));
+    }
     if (Clock::now() >= deadline) {
         throw std::runtime_error{"PostgreSQL operation timed out"};
     }
@@ -495,7 +527,7 @@ asio::awaitable<QueryRows> AsyncConnection::query(
     // A pooled PGconn can move between request executors. Reuse only
     // the exact current strand type while executing inside it, never
     // assume an arbitrary erased executor or a thread pool is serialized.
-    // cancel_after's timer and readiness callback still share this strand.
+    // The query deadline timer and readiness callback share this strand.
     using RequestStrand = asio::strand<asio::any_io_executor>;
     if (executor.target_type() == typeid(RequestStrand)) {
         const auto* strand = executor.target<RequestStrand>();

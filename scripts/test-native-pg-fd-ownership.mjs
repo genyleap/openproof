@@ -16,9 +16,10 @@ assert.ok(start >= 0 && end > start);
 const body = source.slice(start, end);
 
 test("libpq socket is only duplicated after Asio descriptor construction", () => {
-  const wrapper = body.indexOf("slot.emplace(executor);");
+  const queryWrapper = body.indexOf("std::make_shared<asio::posix::stream_descriptor>(executor)");
+  const connectWrapper = body.indexOf("transient.emplace(executor);");
   const duplicate = body.indexOf("const int fd = ::dup(originalFd);");
-  assert.ok(wrapper >= 0 && duplicate > wrapper);
+  assert.ok(queryWrapper >= 0 && connectWrapper >= 0 && duplicate > queryWrapper && duplicate > connectWrapper);
   assert.match(body, /const int originalFd = PQsocket\(connection\)/);
   assert.doesNotMatch(body, /stream_descriptor descriptor\{executor,\s*fd\}/);
 });
@@ -91,10 +92,17 @@ test("timed PostgreSQL operations are serialized on their current executor", () 
 });
 
 test("connected query reuses readiness ownership only within its own executor and lifetime", () => {
-  assert.match(source, /struct QuerySocketReadiness final\s*\{\s*std::optional<asio::posix::stream_descriptor> descriptor;/);
+  assert.match(source, /struct QuerySocketReadiness final\s*\{\s*std::shared_ptr<asio::posix::stream_descriptor> descriptor;\s*std::optional<asio::steady_timer> timer;/);
   assert.match(body, /QuerySocketReadiness\* querySocket = nullptr/);
-  assert.match(body, /auto& slot = querySocket \? querySocket->descriptor : transient/);
-  assert.match(body, /if \(slot.has_value\(\)\)[\s\S]*?if \(querySocket->originalFd != originalFd\)\s*\{\s*throw std::runtime_error/);
+  assert.match(body, /auto& descriptor = querySocket \? \*querySocket->descriptor : \*transient/);
+  assert.match(body, /if \(querySocket && querySocket->descriptor\)[\s\S]*?if \(querySocket->originalFd != originalFd\)\s*\{\s*throw std::runtime_error/);
+  const arm=source.slice(source.indexOf("void armQueryDeadline("),start);
+  assert.match(arm,/querySocket\.timer\.emplace\(executor, deadline\)/);
+  assert.match(arm,/\[weak = std::weak_ptr\{querySocket.descriptor\}\]/);
+  assert.match(arm,/if \(error == asio::error::operation_aborted\) return;/);
+  assert.match(arm,/if \(auto descriptor = weak.lock\(\)\)[\s\S]*?descriptor->cancel\(ignored\)/);
+  assert.match(body,/if \(querySocket\) \{\s*querySocket->originalFd = originalFd;\s*armQueryDeadline\(\*querySocket, executor, deadline\);/);
+  assert.match(body,/if \(querySocket\) \{\s*co_await descriptor.async_wait\(direction,\s*asio::redirect_error\(asio::use_awaitable, error\)\);/);
   const connect = source.slice(source.indexOf("AsyncConnection::connectSerialized("),
     source.indexOf("AsyncConnection::query("));
   assert.match(connect, /co_await waitForSocket\(/);

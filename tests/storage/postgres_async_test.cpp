@@ -320,11 +320,16 @@ TEST(PostgresNativeCoroutineTest, RequestStrandPreservesQueryDeadlineAndConnecti
         const auto* strand = typed ? executor.target<RequestStrand>() : nullptr;
         EXPECT_TRUE(strand && strand->running_in_this_thread());
         auto connection = co_await pg::AsyncConnection::connect(dsn, 2s);
-        auto first = co_await connection->query("SELECT $1::text", {"strand-test"}, 2s);
+        auto first = co_await connection->query("SELECT $1::text", {"strand-test"}, 250ms);
         EXPECT_EQ(first.rows.size(), 1U);
         if (first.rows.size()==1U && first.rows.front().size()==1U) {
             EXPECT_EQ(first.rows.front().front(), "strand-test");
         }
+        // The first query's cancelled timer must not cancel a subsequent
+        // query on the same physical connection when its old deadline passes.
+        auto second = co_await connection->query("SELECT 1 FROM pg_sleep(0.4)", {}, 2s);
+        EXPECT_EQ(second.rows.size(), 1U);
+        EXPECT_TRUE(connection->reusable());
         bool timeout = false;
         try {
             static_cast<void>(co_await connection->query("SELECT pg_sleep(0.3)", {}, 15ms));
@@ -344,6 +349,45 @@ TEST(PostgresNativeCoroutineTest, RequestStrandPreservesQueryDeadlineAndConnecti
     context.run();
     other.join();
     ASSERT_NO_THROW(done.get());
+}
+
+TEST(PostgresNativeCoroutineTest, QueryCancellationCancelsReadinessAndPoisonsConnection)
+{
+    const char* connectionString = std::getenv("OPENPROOF_TEST_POSTGRES");
+    if (!connectionString || !*connectionString) {
+        if (std::getenv("GITHUB_ACTIONS")) {
+            FAIL() << "CI requires OPENPROOF_TEST_POSTGRES for native libpq tests";
+        }
+        GTEST_SKIP() << "No disposable PostgreSQL integration database configured";
+    }
+    asio::io_context context;
+    auto serialized = asio::make_strand(asio::any_io_executor{context.get_executor()});
+    asio::cancellation_signal signal;
+    const auto exercise = [](std::string dsn, asio::cancellation_signal& cancelSignal)
+        -> asio::awaitable<void> {
+        auto connection = co_await pg::AsyncConnection::connect(std::move(dsn), 2s);
+        auto executor = co_await asio::this_coro::executor;
+        asio::steady_timer cancelTimer{executor, 20ms};
+        cancelTimer.async_wait([&cancelSignal](boost::system::error_code error) {
+            if (!error) cancelSignal.emit(asio::cancellation_type::terminal);
+        });
+        const auto start = std::chrono::steady_clock::now();
+        bool cancelled = false;
+        try {
+            static_cast<void>(co_await connection->query("SELECT pg_sleep(2)", {}, 3s));
+        } catch (const std::exception&) {
+            cancelled = true;
+        }
+        EXPECT_TRUE(cancelled);
+        EXPECT_FALSE(connection->reusable());
+        EXPECT_LT(std::chrono::steady_clock::now() - start, 1s);
+    };
+    auto result = asio::co_spawn(serialized, exercise(connectionString, signal),
+        asio::bind_cancellation_slot(signal.slot(), asio::use_future));
+    std::thread other([&context] { context.run(); });
+    context.run();
+    other.join();
+    ASSERT_NO_THROW(result.get());
 }
 
 TEST(PostgresNativeCoroutineTest, DeadlineInvalidatesBusyConnection)
