@@ -15,6 +15,7 @@ import { startLocalDemoPortal } from "./local-demo-portal.mjs";
 import { startNativeLdapFixture } from "./ci/native-ldap-fixture.mjs";
 import { classifyStartupFailure, replaceFixturePort } from "./ci/e2e-startup-diagnostics.mjs";
 import { readOppUsage, oppUsageDelta } from "./ci/process-usage.mjs";
+import { pgCpuConfig, readPgCpu, pgCpuDelta } from "./ci/postgres-cpu-accounting.mjs";
 import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {createMixedReadValidator} from "./ci/mixed-read-correctness.mjs";
@@ -270,6 +271,7 @@ async function main() {
     "select count(*) from information_schema.tables where table_schema not in ('pg_catalog','information_schema')",
   ]).trim());
   if (tableCount !== 0) fail("the E2E database must contain zero user tables before the run");
+  const pgAccounting = pgCpuConfig(process.env, databaseName);
 
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "openproof-e2e-"));
   fs.chmodSync(tempRoot, 0o700);
@@ -1785,13 +1787,17 @@ async function main() {
     if (metricsFile && mixedLoadRequests <= 10000)
       edgePhaseCollector = createEdgePhaseMetrics(mixedLoadRequests);
     connections.begin();
-    const beforeLoadUsage = readOppUsage(oppProcess?.pid);
+    const beforeLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
+    const beforePgCpu = pgAccounting && readPgCpu(pgAccounting);
     loadResult = await concurrentSmoke(mixedOperations, mixedLoadRequests, mixedLoadConcurrency, validateMixedRead);
-    const afterLoadUsage = readOppUsage(oppProcess?.pid);
+    const afterPgCpu = pgAccounting && readPgCpu(pgAccounting);
+    const afterLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
     connectionMetrics = connections.finish(loadResult.requests);
     edgePhaseMetrics = edgePhaseCollector?.report();
     edgePhaseCollector = undefined;
     loadResourceMetrics = oppUsageDelta(beforeLoadUsage, afterLoadUsage);
+    if (pgAccounting) Object.assign(loadResourceMetrics,
+      pgCpuDelta(pgAccounting, beforePgCpu, afterPgCpu, loadResourceMetrics.serverCpuTicksDelta));
 
     const refreshForm = new URLSearchParams({
       grant_type: "refresh_token",

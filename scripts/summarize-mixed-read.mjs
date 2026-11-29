@@ -9,11 +9,13 @@ import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connecti
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
 const matrix = load !== undefined;
-assert.ok(comparison === undefined || (matrix && comparison === "native-native"), "Unsupported comparison");
+assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision"].includes(comparison)), "Unsupported comparison");
+const precision = comparison === "scheduler-precision";
 const nativePair = comparison === "native-native";
 if (matrix) assert.ok(["1","8","32","128"].includes(load), "Unsupported matrix load");
 const concurrency = matrix ? Number(load) : 24;
-const requests = matrix ? 1536 : 600;
+const requests = precision ? 6144 : matrix ? 1536 : 600;
+if (precision) assert.ok(["1","32"].includes(load));
 const pairCount = matrix ? 4 : 5;
 const warmupRequests = matrix ? 6 * Math.ceil(Math.max(24,2*concurrency)/6) : 0;
 assert.ok(dir, "Usage: summarize-mixed-read.mjs <directory> <baseline-sha> <candidate-sha>");
@@ -89,8 +91,28 @@ if (records.every(r => schedulingKeys.every(k => validCounter(r[k])) &&
     r.serverStableThreadCount > 0)) {
   for (const key of schedulingKeys) diagnosticMetrics[key] = summarize(key);
 }
+// PostgreSQL CPU diagnostics are all-or-nothing; never treat absent
+// database CPU as zero or silently accept a partial measurement.
+const pgKeys = ["pgCpuUsec","pgUserCpuUsec","pgSystemCpuUsec","oppCpuUsec","oppAndPostgresCpuUsec"];
+if (process.env.OPENPROOF_E2E_PG_CPU_DIAGNOSTIC==="1" || records.some(r=>pgKeys.some(k=>k in r))) {
+  assert.ok(records.every(r=>pgKeys.every(k=>Number.isFinite(r[k])&&r[k]>=0) &&
+    ["pgCpuUsec","pgUserCpuUsec","pgSystemCpuUsec"].every(k=>validCounter(r[k])) &&
+    r.pgCpuUsec>0 && Number.isSafeInteger(r.oppCpuClockTicksPerSecond) &&
+    r.oppCpuClockTicksPerSecond>0 && r.oppCpuClockTicksPerSecond===records[0].oppCpuClockTicksPerSecond &&
+    r.oppCpuUsec===r.serverCpuTicksDelta*1_000_000/r.oppCpuClockTicksPerSecond &&
+    r.oppAndPostgresCpuUsec===r.oppCpuUsec+r.pgCpuUsec),
+    "Missing or inconsistent PostgreSQL CPU diagnostic");
+  for (const key of pgKeys) diagnosticMetrics[key]=summarize(key);
+}
 // Edge diagnostics have their own completeness contract. A zero duration
 // is valid at clock resolution, but a zero baseline has no percentage ratio.
+if (precision) {
+  assert.ok(records.every(r=>validCounter(r.serverSchedulerCpuNsDelta) && r.serverSchedulerCpuNsDelta>0 &&
+      validCounter(r.serverStableThreadCount) && r.serverStableThreadCount>0 &&
+      Number.isFinite(r.pgCpuUsec) && r.pgCpuUsec>0), "Missing complete scheduler or PostgreSQL measurement");
+  diagnosticMetrics.serverSchedulerCpuNsDelta=summarize("serverSchedulerCpuNsDelta");
+  diagnosticMetrics.stableThreadsAndPostgresCpuUsec=summarize("combined",r=>({combined:r.serverSchedulerCpuNsDelta/1000+r.pgCpuUsec}));
+}
 const edgePhases = ["edgeForwardSend", "edgeUpstreamResponseHeaders",
   "edgeResponseFinish", "edgeTotal"];
 const latencyKeys = ["p50Ms","p95Ms","p99Ms"];
@@ -113,7 +135,7 @@ const edgePhaseComparison = records.every(validEdge)
   : null;
 const report={benchmark:"openproof-isolated-e2e-mixed-read",baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
-  ...(matrix ? {warmupRequests,comparison:nativePair?"native-native":"historical-native"} : {}),
+  ...(matrix ? {warmupRequests,comparison:precision?"scheduler-precision":nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),

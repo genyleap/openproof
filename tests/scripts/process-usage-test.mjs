@@ -33,6 +33,15 @@ try {
       serverCpuTicksDelta:9, serverUserCpuTicksDelta:6, serverSystemCpuTicksDelta:3,
       serverRssKiBEnd:2048,serverVoluntaryContextSwitchesDelta:10,
       serverInvoluntaryContextSwitchesDelta:2,serverStableThreadCount:2});
+    for (const id of ["42","43"]) write(path.join(proc,"task",id,"schedstat"),"1000000 0 1\n");
+    const preciseFirst=readOppUsage(42,root,true);
+    for (const id of ["42","43"]) write(path.join(proc,"task",id,"schedstat"),"1250000 0 2\n");
+    const preciseLast=readOppUsage(42,root,true);
+    assert.equal(oppUsageDelta(preciseFirst,preciseLast).serverSchedulerCpuNsDelta,500000);
+    write(path.join(proc,"task","43","schedstat"),"invalid\n");
+    assert.equal(oppUsageDelta(preciseFirst,readOppUsage(42,root,true)).serverSchedulerCpuNsDelta,undefined);
+    write(path.join(proc,"task","43","schedstat"),"1 0 2\n");
+    assert.equal(oppUsageDelta(preciseFirst,readOppUsage(42,root,true)).serverSchedulerCpuNsDelta,undefined);
     const reused=snapshot(16,8,100,9,3,26);
     assert.equal(oppUsageDelta(first,reused).serverVoluntaryContextSwitchesDelta,undefined);
     const reset=snapshot(16,8,101,9,3);
