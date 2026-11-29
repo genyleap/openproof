@@ -219,3 +219,23 @@ test("liveness has no SQL dependency and readiness is bounded and fail-closed",(
   assert.match(read("tests/storage/postgres_async_canonical_test.cpp"),/RealDatabaseNativeReadinessChecksActualPool/);
   assert.match(read(".github/workflows/ci.yml"),/openproof_native_health_tests/);
 });
+
+test("protected authorization expands bounded roles only for live eligible membership",()=>{
+  const store=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
+  const start=store.indexOf("CoroutinePostgresCanonicalFinalizer::readAuthorizationMembershipAsync(");
+  const end=store.indexOf("CoroutinePostgresCanonicalFinalizer::readMembersAsync(",start);
+  assert.ok(start>=0 && end>start);
+  const body=store.slice(start,end);
+  for(const term of ["WITH eligible_membership AS MATERIALIZED","JOIN openproof.identities i ON i.id=m.identity_id",
+    "AND i.organization_id=m.organization_id","JOIN openproof.organizations o ON o.id=m.organization_id",
+    "WHERE m.identity_id=$1 AND m.organization_id=$2","AND m.state=1 AND i.status=0 AND o.state=0",
+    "FROM eligible_membership m","LEFT JOIN LATERAL (SELECT role FROM openproof.membership_roles",
+    "WHERE organization_id=m.organization_id AND identity_id=m.identity_id",
+    "LIMIT 257) r ON true","rows.rows.size() > maxRoles","maxRoles = 256U"])
+    assert.ok(body.includes(term),term);
+  assert.ok(body.indexOf("AND m.state=1 AND i.status=0 AND o.state=0")<body.indexOf("LEFT JOIN LATERAL"));
+  assert.equal([...body.matchAll(/lease.connection\(\).query\(/g)].length,1);
+  const tests=read("tests/storage/postgres_async_canonical_test.cpp");
+  assert.match(tests,/EXPECT_EQ\(\(\*refreshedResult\)->roles\(\).size\(\),256U\)/);
+  assert.match(tests,/EXPECT_TRUE\(!bounded && bounded.error\(\).code\(\) == fnd::ErrorCode::Unavailable\)/);
+});

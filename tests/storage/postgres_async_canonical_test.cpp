@@ -2138,8 +2138,18 @@ TEST(PostgresCanonicalCoroutineTest, RealDatabaseAuthorizationMembershipIsTenant
 
     ASSERT_NO_THROW(static_cast<void>(execute(fixture.get(),
         "INSERT INTO openproof.membership_roles(organization_id,identity_id,role) "
-        "SELECT $1,$2,'role-' || n::text FROM generate_series(1,257) AS n",
+        "SELECT $1,$2,'role-' || n::text FROM generate_series(1,255) AS n",
         {seed.org, seed.owner})));
+    io.restart();
+    refreshedResult.reset();
+    auto atLimit = asio::co_spawn(io, refresh(), asio::use_future);
+    io.run();
+    ASSERT_NO_THROW(atLimit.get());
+    ASSERT_TRUE(refreshedResult && *refreshedResult);
+    EXPECT_EQ((*refreshedResult)->roles().size(),256U);
+    ASSERT_NO_THROW(static_cast<void>(execute(fixture.get(),
+        "INSERT INTO openproof.membership_roles(organization_id,identity_id,role) "
+        "VALUES($1,$2,'role-overflow')",{seed.org,seed.owner})));
     io.restart();
     refreshedResult.reset();
     auto overflow = asio::co_spawn(io, refresh(), asio::use_future);

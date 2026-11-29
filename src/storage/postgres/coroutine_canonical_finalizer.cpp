@@ -642,15 +642,19 @@ CoroutinePostgresCanonicalFinalizer::readAuthorizationMembershipAsync(
         // roles in the SAME statement snapshot. Do not infer membership
         // from the identity's existence or reuse previously cached roles.
         const auto rows = co_await lease.connection().query(
-            "SELECT m.identity_id,m.organization_id,m.invited_at_ms,r.role "
+            "WITH eligible_membership AS MATERIALIZED ("
+            "SELECT m.identity_id,m.organization_id,m.invited_at_ms "
             "FROM openproof.memberships m "
             "JOIN openproof.identities i ON i.id=m.identity_id "
             "AND i.organization_id=m.organization_id "
             "JOIN openproof.organizations o ON o.id=m.organization_id "
-            "LEFT JOIN openproof.membership_roles r ON r.organization_id=m.organization_id "
-            "AND r.identity_id=m.identity_id "
             "WHERE m.identity_id=$1 AND m.organization_id=$2 "
-            "AND m.state=1 AND i.status=0 AND o.state=0 "
+            "AND m.state=1 AND i.status=0 AND o.state=0) "
+            "SELECT m.identity_id,m.organization_id,m.invited_at_ms,r.role "
+            "FROM eligible_membership m "
+            "LEFT JOIN LATERAL (SELECT role FROM openproof.membership_roles "
+            "WHERE organization_id=m.organization_id AND identity_id=m.identity_id "
+            "ORDER BY role COLLATE \"C\" LIMIT 257) r ON true "
             "ORDER BY r.role COLLATE \"C\" NULLS FIRST LIMIT 257",
             std::move(params), remaining(deadline));
         if (rows.rows.empty())
