@@ -2392,6 +2392,38 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
     EXPECT_TRUE(context->permitsAudience("https://gateway.example.test"));
     EXPECT_FALSE(context->permitsAudience("https://wrong.example.test"));
     EXPECT_FALSE(context->senderConstraint());
+    // A corrupted separator in a stored grant must never mint two valid
+    // grants. Check both compact fields, including the audience validator.
+    ASSERT_NO_THROW(sql("INSERT INTO openproof.oauth_token_family_scopes(family_id,scope)"
+        " VALUES($1,'forged.read'||chr(31)||'forged.write')",{family}));
+    auto malformedScope=readContext();
+    ASSERT_FALSE(malformedScope);
+    EXPECT_EQ(malformedScope.error().code(),fnd::ErrorCode::Unavailable);
+    ASSERT_NO_THROW(sql("DELETE FROM openproof.oauth_token_family_scopes WHERE family_id=$1"
+        " AND scope='forged.read'||chr(31)||'forged.write'",{family}));
+    ASSERT_NO_THROW(sql("INSERT INTO openproof.oauth_token_family_audiences(family_id,audience)"
+        " VALUES($1,'https://forged.example.test'||chr(31)||'https://other.test')",{family}));
+    auto malformedAudience=readContext();
+    ASSERT_FALSE(malformedAudience);
+    EXPECT_EQ(malformedAudience.error().code(),fnd::ErrorCode::Unavailable);
+    ASSERT_NO_THROW(sql("DELETE FROM openproof.oauth_token_family_audiences WHERE family_id=$1"
+        " AND audience='https://forged.example.test'||chr(31)||'https://other.test'",{family}));
+    // The combined bound applies across both independently bounded SQL
+    // aggregates, not separately per kind.
+    ASSERT_NO_THROW(sql("INSERT INTO openproof.oauth_token_family_scopes(family_id,scope)"
+        " SELECT $1,'bounded-'||n FROM generate_series(1,252) n",{family}));
+    auto exactBound=readContext();
+    ASSERT_TRUE(exactBound);
+    EXPECT_EQ(exactBound->scopes().size()+exactBound->audiences().size(),256U);
+    ASSERT_NO_THROW(sql("INSERT INTO openproof.oauth_token_family_audiences(family_id,audience)"
+        " VALUES($1,'https://overflow.example.test')",{family}));
+    auto overflowBound=readContext();
+    ASSERT_FALSE(overflowBound);
+    EXPECT_EQ(overflowBound.error().code(),fnd::ErrorCode::Unavailable);
+    ASSERT_NO_THROW(sql("DELETE FROM openproof.oauth_token_family_audiences WHERE family_id=$1"
+        " AND audience='https://overflow.example.test'",{family}));
+    ASSERT_NO_THROW(sql("DELETE FROM openproof.oauth_token_family_scopes"
+        " WHERE family_id=$1 AND scope LIKE 'bounded-%'",{family}));
     ASSERT_NO_THROW(sql("INSERT INTO openproof.oauth_token_family_scopes(family_id,scope)"
         " SELECT $1,'bounded-'||n FROM generate_series(1,257) n",{family}));
     EXPECT_FALSE(readContext());

@@ -917,8 +917,8 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
         Params params{std::move(digestHex),std::to_string(now.time_since_epoch().count()),
             std::string{m_impl->organization.value()}};
         // One statement snapshot: never assemble a grant from separately
-        // observed token, lifecycle, scope or audience state. The lateral
-        // union avoids the scope/audience Cartesian product.
+        // observed token, lifecycle, scope or audience state. Compact each
+        // independently bounded grant set, without multiplying token rows.
         // The token digest and all joined lifecycle keys are unique. Fence
         // this at-most-one-row lookup from grant/profile join enumeration.
         // MATERIALIZED changes planning boundaries, not the MVCC snapshot.
@@ -938,7 +938,16 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
         constexpr std::string_view grantProjection=
             "SELECT f.identity_id,f.provider,f.assurance,f.factors,f.phishing_resistant,"
             "f.authenticated_at_ms,f.expires_at_ms,f.client_id,"
-            "f.sender_constraint_kind,f.sender_constraint_value,g.kind,g.value,f.issued_at_ms";
+            "f.sender_constraint_kind,f.sender_constraint_value,"
+            // ASCII US separates grants; replace embedded US with RS so
+            // corrupt values remain invalid, never become separate grants.
+            // Both controls are forbidden by the existing grant validator.
+            // NULL aggregate means no grants, not an empty grant.
+            "(SELECT string_agg(replace(b.scope,chr(31),chr(30)),chr(31)) FROM "
+            "(SELECT s.scope FROM openproof.oauth_token_family_scopes s WHERE s.family_id=f.id LIMIT 257) b),"
+            "(SELECT string_agg(replace(b.audience,chr(31),chr(30)),chr(31)) FROM "
+            "(SELECT u.audience FROM openproof.oauth_token_family_audiences u WHERE u.family_id=f.id LIMIT 257) b),"
+            "f.issued_at_ms";
         constexpr std::string_view profileProjection=
             ",p.identity_id,p.display_name,p.preferred_username,p.email,p.email_verified,"
             "p.phone_number,p.phone_number_verified,p.locale,p.picture_url,"
@@ -946,25 +955,20 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
         constexpr std::string_view grantJoins=
             " FROM eligible_token f "
             "JOIN openproof.identities i ON i.id=f.identity_id "
-            "JOIN openproof.organizations o ON o.id=i.organization_id "
-            "LEFT JOIN LATERAL ("
-            "SELECT 0 AS kind,s.scope AS value FROM openproof.oauth_token_family_scopes s WHERE s.family_id=f.id "
-            "UNION ALL "
-            "SELECT 1 AS kind,u.audience AS value FROM openproof.oauth_token_family_audiences u WHERE u.family_id=f.id "
-            "ORDER BY kind,value LIMIT 257) g ON true ";
-        // The unique (family_id,scope) key permits at most one openid row.
-        // Project the profile only on that row, not once for every grant.
+            "JOIN openproof.organizations o ON o.id=i.organization_id ";
+        // Project at most one profile for the unique eligible token.
+        // Require the same live grants independently of compact decoding.
         // Both constraint columns must be null: bound or malformed sender
         // state must never prefetch profile data before proof validation.
         constexpr std::string_view profileJoin=
             "LEFT JOIN openproof.identity_profiles p ON p.identity_id=i.id "
             "AND f.sender_constraint_kind IS NULL AND f.sender_constraint_value IS NULL "
-            "AND g.kind=0 AND g.value='openid' "
+            "AND EXISTS (SELECT 1 FROM openproof.oauth_token_family_scopes os "
+            "WHERE os.family_id=f.id AND os.scope='openid') "
             "AND EXISTS (SELECT 1 FROM openproof.oauth_token_family_scopes ps "
             "WHERE ps.family_id=f.id AND ps.scope IN ('profile','email')) ";
         constexpr std::string_view grantFilters=
-            "WHERE i.status=0 AND o.state=0 AND i.organization_id=$3 "
-            "ORDER BY g.kind,g.value";
+            "WHERE i.status=0 AND o.state=0 AND i.organization_id=$3";
         std::string statement;
         statement.reserve(eligibleToken.size()+grantProjection.size()+grantJoins.size()+grantFilters.size()
             +(selectedProfile?profileProjection.size()+profileJoin.size():0U));
@@ -979,7 +983,7 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
         if (result.rows.empty())
             co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
         const std::size_t expectedFields=selectedProfile?25U:13U;
-        if (result.rows.size()>maximumGrants || result.rows.front().size()!=expectedFields)
+        if (result.rows.size()!=1U || result.rows.front().size()!=expectedFields)
             co_return foundation::fail(foundation::ErrorCode::Unavailable);
         const auto& row=result.rows.front();
         const auto assurance=milliseconds(row[2]);
@@ -995,45 +999,43 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
                 :session::DelegatedSenderConstraintKind::Mtls,*row[9]);
         }
         std::vector<std::string> scopes,audiences;
-        const Row* profileRow=nullptr;
-        for (const auto& grant:result.rows) {
-            if (grant.size()!=expectedFields || !std::equal(row.begin(),row.begin()+10,grant.begin())
-                || grant[12]!=row[12])
-                co_return foundation::fail(foundation::ErrorCode::Unavailable);
-            if (selectedProfile) {
-                if (grant[13]) {
-                    if (profileRow || sender || grant[13]!=row[0]
-                        || grant[10]!=std::optional<std::string>{"0"}
-                        || grant[11]!=std::optional<std::string>{"openid"})
-                        co_return foundation::fail(foundation::ErrorCode::Unavailable);
-                    profileRow=&grant;
-                } else if (std::any_of(grant.begin()+14,grant.end(),
-                    [](const auto& field){return field.has_value();})) {
-                    co_return foundation::fail(foundation::ErrorCode::Unavailable);
-                }
-            }
-            if (!grant[10] && !grant[11]) {
-                if (result.rows.size()!=1U) co_return foundation::fail(foundation::ErrorCode::Unavailable);
-                continue;
-            }
-            if (!grant[10] || !grant[11])
-                co_return foundation::fail(foundation::ErrorCode::Unavailable);
-            const auto kind=milliseconds(grant[10]);
-            const auto& value=*grant[11];
-            if (kind==0 && !value.empty() && value.size()<=128U
-                && std::ranges::all_of(value,[](char ch){
+        std::size_t grantCount=0;
+        const auto decodeGrants=[&](const std::optional<std::string>& field,
+            std::vector<std::string>& output,bool scope) {
+            if (!field) return true;
+            std::string_view remainingGrants{*field};
+            for (;;) {
+                const auto separator=remainingGrants.find('\x1f');
+                const auto value=remainingGrants.substr(0,separator);
+                if (++grantCount>maximumGrants || value.empty()
+                    || value.size()>(scope?128U:2048U)) return false;
+                const bool valid=std::ranges::all_of(value,[scope](char ch){
                     const auto byte=static_cast<unsigned char>(ch);
-                    return byte==0x21U || (byte>=0x23U && byte<=0x5BU)
+                    if (scope) return byte==0x21U || (byte>=0x23U && byte<=0x5BU)
                         || (byte>=0x5DU && byte<=0x7EU);
-                })) {
-                scopes.push_back(value);
-            } else if (kind==1 && !value.empty() && value.size()<=2048U
-                && std::ranges::none_of(value,[](char ch){
-                    const auto byte=static_cast<unsigned char>(ch);
-                    return byte<0x20U || byte==0x7fU;
-                })) {
-                audiences.push_back(value);
-            } else co_return foundation::fail(foundation::ErrorCode::Unavailable);
+                    return byte>=0x20U && byte!=0x7fU;
+                });
+                if (!valid) return false;
+                output.emplace_back(value);
+                if (separator==std::string_view::npos) return true;
+                remainingGrants.remove_prefix(separator+1U);
+            }
+        };
+        // SQL bounds each input to 257 rows; the shared counter rejects
+        // either overflow or a combined scope/audience count above 256.
+        // Domain construction sorts and deduplicates the validated values.
+        if (!decodeGrants(row[10],scopes,true) || !decodeGrants(row[11],audiences,false))
+            co_return foundation::fail(foundation::ErrorCode::Unavailable);
+        const Row* profileRow=nullptr;
+        if (selectedProfile) {
+            if (row[13]) {
+                if (sender || row[13]!=row[0])
+                    co_return foundation::fail(foundation::ErrorCode::Unavailable);
+                profileRow=&row;
+            } else if (std::any_of(row.begin()+14,row.end(),
+                [](const auto& field){return field.has_value();})) {
+                co_return foundation::fail(foundation::ErrorCode::Unavailable);
+            }
         }
         auto authorized=session::AuthenticatedSession::fromDelegatedAccess(
             core::IdentityId{required(row[0])},idp::ProviderId{required(row[1])},

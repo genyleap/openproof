@@ -60,7 +60,9 @@ test("introspection requires confidential client and erases raw form credentials
   for(const term of ["co_await m_impl->pool.acquire","a.organization_id=$2","o.state=0",
     "c.status=0 AND a.status=0 AND c.kind IN (0,3)","security::constantTimeEquals"])
     assert.ok(client.includes(term),term);
-  assert.match(sql,/g.kind,g.value,f.issued_at_ms/);
+  assert.match(sql,/string_agg\(replace\(b.scope,chr\(31\),chr\(30\)\),chr\(31\)\)/);
+  assert.match(sql,/string_agg\(replace\(b.audience,chr\(31\),chr\(30\)\),chr\(31\)\)/);
+  assert.match(sql,/"f.issued_at_ms";/);
   assert.match(sql,/WITH eligible_token AS MATERIALIZED/);
   assert.match(sql,/if \(issuedAt\) \*issuedAt=issued/);
   assert.match(read("tests/oauth_native_consent_test.cpp"),/ScopedUserInfoAndAuthenticatedIntrospectionNeverUseLegacy/);
