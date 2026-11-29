@@ -139,12 +139,14 @@ public:
     readBearerUserInfoAsync(std::string digestHex,foundation::Instant now);
     // Existing-profile mutation only. Contact verification and ownership
     // remain unchanged; lifecycle and avatar eligibility share a transaction.
+    // The caller-owned clock must outlive the operation. Sample it only
+    // after locking the profile so concurrent requests cannot invert time.
     [[nodiscard]] boost::asio::awaitable<
         foundation::Result<identity::profile::IdentityProfile>>
     updateProfileAsync(identity::core::IdentityId owner,
         std::optional<std::string> displayName, std::optional<std::string> username,
         std::optional<std::string> locale, std::optional<std::string> picture,
-        std::optional<std::string> avatarSource, foundation::Instant now);
+        std::optional<std::string> avatarSource, const foundation::ClockSource& clock);
 
     /** Read-only, tenant-scoped external account enumeration. Returns the
      * verified owner with bounded rows for HTTP defense in depth. No

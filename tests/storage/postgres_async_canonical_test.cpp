@@ -1918,9 +1918,12 @@ asio::awaitable<ProfileReadChecks> verifyTenantScopedProfileRead(
         }
     }
     const auto updatedAt=kNow+std::chrono::milliseconds{1000};
-    auto changed=co_await canonical.updateProfileAsync(ids::IdentityId{seed.owner},
+    fnd::ManualClockSource profileClock{kNow};
+    auto pendingChange=canonical.updateProfileAsync(ids::IdentityId{seed.owner},
         std::string{"Native self-service"},std::nullopt,std::string{"fa-IR"},
-        std::string{"https://example.invalid/avatar.png"},std::string{"profile"},updatedAt);
+        std::string{"https://example.invalid/avatar.png"},std::string{"profile"},profileClock);
+    profileClock.set(updatedAt);
+    auto changed=co_await std::move(pendingChange);
     EXPECT_TRUE(changed);
     if (changed && allowed) {
         EXPECT_EQ(changed->identity().value(),seed.owner);
@@ -1928,25 +1931,34 @@ asio::awaitable<ProfileReadChecks> verifyTenantScopedProfileRead(
         EXPECT_EQ(changed->email(),allowed->email());
         EXPECT_EQ(changed->emailVerified(),allowed->emailVerified());
         EXPECT_EQ(changed->createdAt(),allowed->createdAt());
+        EXPECT_EQ(changed->updatedAt(),updatedAt);
         EXPECT_EQ(changed->avatarSource(),"profile");
     }
     auto denied=co_await canonical.updateProfileAsync(ids::IdentityId{seed.owner},
         std::string{"Must roll back"},std::nullopt,std::nullopt,std::nullopt,
-        std::string{"missing-avatar-provider"},updatedAt);
+        std::string{"missing-avatar-provider"},profileClock);
     EXPECT_FALSE(denied);
     if (!denied) {
         EXPECT_EQ(denied.error().code(),fnd::ErrorCode::InvalidArgument);
     }
+    profileClock.set(kNow);
+    auto stale=co_await canonical.updateProfileAsync(ids::IdentityId{seed.owner},
+        std::string{"Clock rollback must not persist"},std::nullopt,std::nullopt,std::nullopt,
+        std::nullopt,profileClock);
+    EXPECT_FALSE(stale);
+    if (!stale) EXPECT_EQ(stale.error().code(),fnd::ErrorCode::FailedPrecondition);
+    profileClock.set(updatedAt);
     auto persisted=co_await canonical.readProfileAsync(ids::IdentityId{seed.owner});
     EXPECT_TRUE(persisted);
     if (persisted) {
         EXPECT_EQ(persisted->displayName(),std::optional<std::string>{"Native self-service"});
+        EXPECT_EQ(persisted->updatedAt(),updatedAt);
     }
     auto deniedWrite=co_await wrongTenant.updateProfileAsync(ids::IdentityId{seed.owner},
-        std::string{"foreign"},std::nullopt,std::nullopt,std::nullopt,std::nullopt,updatedAt);
+        std::string{"foreign"},std::nullopt,std::nullopt,std::nullopt,std::nullopt,profileClock);
     EXPECT_FALSE(deniedWrite);
     auto lockedWrite=co_await canonical.updateProfileAsync(ids::IdentityId{seed.lockedOwner},
-        std::string{"locked"},std::nullopt,std::nullopt,std::nullopt,std::nullopt,updatedAt);
+        std::string{"locked"},std::nullopt,std::nullopt,std::nullopt,std::nullopt,profileClock);
     EXPECT_FALSE(lockedWrite);
     co_return checks;
 }

@@ -2926,7 +2926,7 @@ addProtectedRoutes(gateway::Router& router,
                     accountHttp::CoroutineAccountSessionAdapter::ProfileUpdate change) {
                     return reader->updateProfileAsync(std::move(owner),std::move(change.displayName),
                         std::move(change.username),std::move(change.locale),std::move(change.picture),
-                        std::move(change.avatarSource),clock.now());
+                        std::move(change.avatarSource),clock);
                 };
             }
             accountHttp::CoroutineAccountSessionAdapter::ReadConnections connectionsReader;
