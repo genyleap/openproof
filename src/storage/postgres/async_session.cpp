@@ -252,12 +252,14 @@ AsyncSessionSql::useToken(AsyncConnection& connection, std::string digestHex,
     // One atomic UPDATE protects the expiry check and last-seen update.
     // A concurrent request can carry an earlier captured timestamp: never
     // roll the durable activity clock backward or shorten the idle window.
-    std::vector<std::optional<std::string>> params{std::move(digestHex),std::to_string(nowMilliseconds)};
     QueryRows rows;
     if (m_table==Table::Production)
-        rows=co_await connection.queryFixed(FixedOperation::SessionUse,std::move(params),deadline);
-    else
+        rows=co_await connection.queryFixedToken(FixedOperation::SessionUse,std::move(digestHex),
+            nowMilliseconds,std::nullopt,deadline);
+    else {
+        std::vector<std::optional<std::string>> params{std::move(digestHex),std::to_string(nowMilliseconds)};
         rows=co_await connection.query(sessionUseSql(tableName(m_table)),std::move(params),deadline);
+    }
     auto session = singleSession(std::move(rows));
     if (session.has_value()
         && session->at(6U) != std::optional<std::string>{"0"}) {

@@ -168,7 +168,7 @@ test("native delegated context is snapshot-consistent, bounded and preserves sen
   const body=source.slice(start,source.indexOf("CoroutinePostgresCanonicalFinalizer::consumeSenderReplayAsync(",start));
   const catalog=read("src/storage/postgres/async_fixed_catalog.hpp");
   const accessSql=catalog.slice(catalog.indexOf("inline std::string accessSql("),catalog.indexOf("struct FixedSpec"));
-  assert.equal([...body.matchAll(/co_await connection\.queryFixed\(/g)].length,1);
+  assert.equal([...body.matchAll(/co_await connection\.queryFixedToken\(/g)].length,1);
   assert.match(body,/selectedProfile\?async_detail::FixedOperation::UserInfo:async_detail::FixedOperation::Access/);
   assert.match(body,/co_return co_await readDelegatedAccessOnLease\(lease.connection\(\),std::move\(digestHex\),\s*now,issuedAt,deadline\)/);
   assert.doesNotMatch(accessSql,/LEFT JOIN LATERAL|UNION ALL/);

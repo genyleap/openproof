@@ -105,6 +105,19 @@ test("prepared execution is a closed capability with physical connection isolati
   assert.match(fs.readFileSync(path.join(root,"tests/storage/postgres_async_canonical_test.cpp"),"utf8"),/RealDatabaseFixedPreparedLeaseIsolation/);
 });
 
+test("fixed token binding preserves binary lengths, signed wire order and text isolation", () => {
+  const catalog=fs.readFileSync(path.join(root,"src/storage/postgres/async_fixed_catalog.hpp"),"utf8");
+  assert.match(source,/digestHex.size\(\)!=64U/);
+  assert.match(source,/static_cast<std::uint64_t>\(nowMilliseconds\)/);
+  assert.match(source,/bits>>\(\(7U-i\)\*8U\)/);
+  assert.match(source,/lengths\{32,8,0\}/);
+  assert.match(source,/formats\{1,1,0\}/);
+  assert.match(source,/tokenOperation!=token.has_value\(\)/);
+  assert.match(source,/PQsendQueryPrepared\(connection,spec->name,count,values.data\(\),lengths.data\(\),formats.data\(\),0\)/);
+  assert.match(catalog,/t.token_digest=\$1::bytea/);
+  assert.match(catalog,/t.expires_at_ms>\$2::bigint/);
+});
+
 test("connected query reuses readiness ownership only within its own executor and lifetime", () => {
   assert.match(source, /struct QuerySocketReadiness final\s*\{\s*std::optional<asio::posix::stream_descriptor> descriptor;/);
   assert.match(body, /QuerySocketReadiness\* querySocket = nullptr/);

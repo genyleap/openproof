@@ -12,7 +12,7 @@ inline constexpr std::string_view sessionFields =
     "encode(token_digest, 'hex'), authenticated_at_ms, issued_at_ms, "
     "last_seen_at_ms, absolute_expires_at_ms, idle_timeout_ms, revoked_at_ms, "
     "user_agent, remote_address";
-inline std::string sessionUseSql(std::string_view table)
+inline std::string sessionUseSql(std::string_view table,bool binary=false)
 {
     return
         "UPDATE " + std::string{table} + " SET "
@@ -21,8 +21,8 @@ inline std::string sessionUseSql(std::string_view table)
         "last_seen_at_ms=CASE WHEN $2::bigint<absolute_expires_at_ms AND "
         "$2::bigint<last_seen_at_ms+idle_timeout_ms THEN "
         "GREATEST(last_seen_at_ms,$2::bigint) ELSE last_seen_at_ms END "
-        "WHERE token_digest=decode($1,'hex') AND state=0 RETURNING "
-        + std::string{sessionFields};
+        "WHERE token_digest=" + std::string{binary?"$1::bytea":"decode($1,'hex')"}
+        + " AND state=0 RETURNING " + std::string{sessionFields};
 }
 inline std::string accessSql(bool selectedProfile)
 {
@@ -35,9 +35,9 @@ inline std::string accessSql(bool selectedProfile)
         "JOIN openproof.oauth_token_families f ON f.id=t.family_id "
         "JOIN openproof.oauth_clients c ON c.id=f.client_id "
         "JOIN openproof.applications a ON a.id=c.application_id "
-        "WHERE t.token_digest=decode($1,'hex') AND t.state=0 "
-        "AND t.revoked_at_ms IS NULL AND t.issued_at_ms<=$2 AND t.expires_at_ms>$2 "
-        "AND f.revoked_at_ms IS NULL AND f.authenticated_at_ms<=$2 "
+        "WHERE t.token_digest=$1::bytea AND t.state=0 "
+        "AND t.revoked_at_ms IS NULL AND t.issued_at_ms<=$2::bigint AND t.expires_at_ms>$2::bigint "
+        "AND f.revoked_at_ms IS NULL AND f.authenticated_at_ms<=$2::bigint "
         "AND c.status=0 AND a.status=0 AND a.organization_id=$3) ";
     constexpr std::string_view grantProjection=
         "SELECT f.identity_id,f.provider,f.assurance,f.factors,f.phishing_resistant,"
@@ -91,8 +91,8 @@ struct FixedSpec final {
 };
 inline const FixedSpec& fixedSpec(FixedOperation operation)
 {
-    static const FixedSpec access{"opp_access_v1",accessSql(false),3U};
-    static const FixedSpec userInfo{"opp_userinfo_v1",accessSql(true),3U};
+    static const FixedSpec access{"opp_access_v2",accessSql(false),3U};
+    static const FixedSpec userInfo{"opp_userinfo_v2",accessSql(true),3U};
     static const FixedSpec membership{"opp_membership_v1",
         "SELECT m.identity_id,m.organization_id,m.invited_at_ms,r.role "
             "FROM openproof.memberships m "
@@ -110,7 +110,7 @@ inline const FixedSpec& fixedSpec(FixedOperation operation)
             "JOIN openproof.organizations o ON o.id=a.organization_id "
             "WHERE c.id=$1 AND a.organization_id=$2 AND o.state=0 "
             "AND c.status=0 AND a.status=0 AND c.kind IN (0,3) LIMIT 2",2U};
-    static const FixedSpec sessionUse{"opp_session_use_v1",sessionUseSql("openproof.sessions"),2U};
+    static const FixedSpec sessionUse{"opp_session_use_v2",sessionUseSql("openproof.sessions",true),2U};
     static const FixedSpec readiness{"opp_readiness_v1","SELECT 1",0U};
     switch (operation) {
     case FixedOperation::Access: return access;

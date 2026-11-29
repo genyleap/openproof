@@ -908,17 +908,16 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
         return (ch>='0' && ch<='9') || (ch>='a' && ch<='f');
     })) co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
     try {
-        Params params{std::move(digestHex),std::to_string(now.time_since_epoch().count()),
-            std::string{m_impl->organization.value()}};
         // One statement snapshot: never assemble a grant from separately
         // observed token, lifecycle, scope or audience state. Compact each
         // independently bounded grant set, without multiplying token rows.
         // The token digest and all joined lifecycle keys are unique. Fence
         // this at-most-one-row lookup from grant/profile join enumeration.
         // MATERIALIZED changes planning boundaries, not the MVCC snapshot.
-        const auto result=co_await connection.queryFixed(
+        const auto result=co_await connection.queryFixedToken(
             selectedProfile?async_detail::FixedOperation::UserInfo:async_detail::FixedOperation::Access,
-            std::move(params),remaining(deadline));
+            std::move(digestHex),now.time_since_epoch().count(),
+            std::string{m_impl->organization.value()},remaining(deadline));
         if (result.rows.empty())
             co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
         const std::size_t expectedFields=selectedProfile?25U:13U;

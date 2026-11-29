@@ -633,12 +633,27 @@ TEST(PostgresCanonicalCoroutineTest, RealDatabaseFixedPreparedLeaseIsolation)
             if (rows.rows.size()!=1U || rows.rows.front().size()!=1U) co_return;
             EXPECT_EQ(rows.rows.front().front(),"1");
             EXPECT_EQ(conn.preparedOperationCount(),1U);
-            // Invalid bigint poisons the physical connection, including
-            // its prepared-state bookkeeping. No silent retry of writes.
-            bool failed=false;
-            std::vector<std::optional<std::string>> params{std::string(64U,'0'),"invalid-bigint","tenant"};
+            // A mismatched binding is rejected before touching the server.
+            bool denied=false;
             try {
+                std::vector<std::optional<std::string>> params{std::string(64U,'0'),"0","tenant"};
                 static_cast<void>(co_await conn.queryFixed(detail::FixedOperation::Access,std::move(params),1s));
+            } catch (const std::invalid_argument&) {denied=true;}
+            EXPECT_TRUE(denied);
+            EXPECT_TRUE(conn.reusable());
+            // Prepare or execute must time out on a server-side table lock.
+            // The locked table and fixture are disposable; no data mutation.
+            Conn blocker{PQconnectdb(dsn->c_str())};
+            if (!blocker || PQstatus(blocker.get())!=CONNECTION_OK) {
+                ADD_FAILURE()<<"Could not connect disposable lock fixture";
+                co_return;
+            }
+            static_cast<void>(execute(blocker.get(),"BEGIN",{}));
+            static_cast<void>(execute(blocker.get(),"LOCK TABLE openproof.oauth_access_tokens IN ACCESS EXCLUSIVE MODE",{}));
+            bool failed=false;
+            try {
+                static_cast<void>(co_await conn.queryFixedToken(detail::FixedOperation::Access,
+                    std::string(64U,'0'),0,std::string{"tenant"},100ms));
             } catch (const std::runtime_error&) {failed=true;}
             EXPECT_TRUE(failed);
             EXPECT_FALSE(conn.reusable());
@@ -2395,6 +2410,8 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
     EXPECT_FALSE(accountOnly->first.permits("openid"));
     EXPECT_FALSE(userInfo(foreign,digest));
     EXPECT_FALSE(userInfo(native,std::string(64U,'0')));
+    EXPECT_FALSE(userInfo(native,digest,kNow-1ms));
+    EXPECT_TRUE(userInfo(native,digest,kNow+60s-1ms));
     EXPECT_FALSE(userInfo(native,digest,kNow+60s));
     ASSERT_NO_THROW(sql("INSERT INTO openproof.oauth_token_family_scopes(family_id,scope) VALUES($1,'openid')",{family}));
     auto openidOnly=userInfo(native,digest);

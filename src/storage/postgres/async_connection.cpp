@@ -533,6 +533,36 @@ asio::awaitable<QueryRows> AsyncConnection::queryFixed(
     FixedOperation operation,std::vector<std::optional<std::string>> params,
     std::chrono::milliseconds timeout)
 {
+    return queryFixedImpl(operation,std::move(params),timeout);
+}
+
+asio::awaitable<QueryRows> AsyncConnection::queryFixedToken(
+    FixedOperation operation,std::string digestHex,std::int64_t nowMilliseconds,
+    std::optional<std::string> tenant,std::chrono::milliseconds timeout)
+{
+    TokenBinding token{};
+    if (digestHex.size()!=64U)
+        throw std::invalid_argument{"Invalid PostgreSQL digest length"};
+    const auto nibble=[](char value)->unsigned char {
+        if (value>='0' && value<='9') return static_cast<unsigned char>(value-'0');
+        if (value>='a' && value<='f') return static_cast<unsigned char>(value-'a'+10);
+        if (value>='A' && value<='F') return static_cast<unsigned char>(value-'A'+10);
+        throw std::invalid_argument{"Invalid PostgreSQL digest encoding"};
+    };
+    for (std::size_t i=0;i<token.digest.size();++i)
+        token.digest[i]=static_cast<unsigned char>((nibble(digestHex[2*i])<<4)|nibble(digestHex[2*i+1]));
+    // PostgreSQL int8 binary representation is signed, network byte order.
+    const auto bits=static_cast<std::uint64_t>(nowMilliseconds);
+    for (std::size_t i=0;i<token.timestamp.size();++i)
+        token.timestamp[i]=static_cast<unsigned char>(bits>>((7U-i)*8U));
+    token.tenant=std::move(tenant);
+    return queryFixedImpl(operation,{},timeout,std::move(token));
+}
+
+asio::awaitable<QueryRows> AsyncConnection::queryFixedImpl(
+    FixedOperation operation,std::vector<std::optional<std::string>> params,
+    std::chrono::milliseconds timeout,std::optional<TokenBinding> token)
+{
     if (operation==FixedOperation::None)
         throw std::invalid_argument{"No fixed PostgreSQL operation selected"};
     const Deadline deadline=makeDeadline(timeout);
@@ -541,10 +571,10 @@ asio::awaitable<QueryRows> AsyncConnection::queryFixed(
     if (executor.target_type()==typeid(RequestStrand)) {
         const auto* strand=executor.target<RequestStrand>();
         if (strand && strand->running_in_this_thread())
-            co_return co_await querySerialized({},std::move(params),deadline,false,operation);
+            co_return co_await querySerialized({},std::move(params),deadline,false,operation,std::move(token));
     }
     co_return co_await asio::co_spawn(asio::make_strand(executor),
-        querySerialized({},std::move(params),deadline,false,operation),asio::use_awaitable);
+        querySerialized({},std::move(params),deadline,false,operation,std::move(token)),asio::use_awaitable);
 }
 
 asio::awaitable<void> AsyncConnection::executeMigrationScript(
@@ -558,7 +588,7 @@ asio::awaitable<void> AsyncConnection::executeMigrationScript(
 
 asio::awaitable<QueryRows> AsyncConnection::querySerialized(
     std::string sql, std::vector<std::optional<std::string>> params,
-    Deadline deadline,bool migrationScript,FixedOperation operation)
+    Deadline deadline,bool migrationScript,FixedOperation operation,std::optional<TokenBinding> token)
 {
     auto executor = co_await asio::this_coro::executor;
     if (m_impl->busy.exchange(true, std::memory_order_acq_rel)) {
@@ -589,8 +619,17 @@ asio::awaitable<QueryRows> AsyncConnection::querySerialized(
     const FixedSpec* spec=nullptr;
     if (operation!=FixedOperation::None) {
         spec=&fixedSpec(operation);
-        if (params.size()!=spec->params || migrationScript || !sql.empty())
+        const bool tokenOperation=operation==FixedOperation::Access
+            || operation==FixedOperation::UserInfo || operation==FixedOperation::SessionUse;
+        if (tokenOperation!=token.has_value() || migrationScript || !sql.empty())
             throw std::invalid_argument{"Invalid fixed PostgreSQL operation parameters"};
+        if (token) {
+            if (!params.empty() || (spec->params==3U)!=token->tenant.has_value()
+                || (token->tenant && token->tenant->find('\0')!=std::string::npos))
+                throw std::invalid_argument{"Invalid fixed PostgreSQL token binding"};
+        } else if (params.size()!=spec->params) {
+            throw std::invalid_argument{"Invalid fixed PostgreSQL parameter count"};
+        }
     }
     if (m_impl->fixed && !spec)
         throw std::invalid_argument{"General SQL forbidden on fixed PostgreSQL connection"};
@@ -613,10 +652,26 @@ asio::awaitable<QueryRows> AsyncConnection::querySerialized(
             if (Clock::now() >= deadline) {
                 throw std::runtime_error{"PostgreSQL operation timed out"};
             }
-            const int submitted=preparing
-                ? PQsendPrepare(connection,spec->name,spec->sql.c_str(),static_cast<int>(spec->params),nullptr)
-                : migrationScript?PQsendQuery(connection,sql.c_str()):
-                submitParameterized(connection,spec?spec->sql:sql,params,usePrepared?spec->name:nullptr);
+            int submitted=0;
+            if (preparing) {
+                submitted=PQsendPrepare(connection,spec->name,spec->sql.c_str(),static_cast<int>(spec->params),nullptr);
+            } else if (token) {
+                const std::array<const char*,3> values{
+                    reinterpret_cast<const char*>(token->digest.data()),
+                    reinterpret_cast<const char*>(token->timestamp.data()),
+                    token->tenant?token->tenant->c_str():nullptr};
+                const std::array<int,3> lengths{32,8,0};
+                const std::array<int,3> formats{1,1,0};
+                const auto count=static_cast<int>(spec->params);
+                // Explicit bytea/int8 SQL casts fix the input types in
+                // both unnamed and named extended-protocol execution.
+                submitted=usePrepared
+                    ? PQsendQueryPrepared(connection,spec->name,count,values.data(),lengths.data(),formats.data(),0)
+                    : PQsendQueryParams(connection,spec->sql.c_str(),count,nullptr,values.data(),lengths.data(),formats.data(),0);
+            } else {
+                submitted=migrationScript?PQsendQuery(connection,sql.c_str()):
+                    submitParameterized(connection,spec?spec->sql:sql,params,usePrepared?spec->name:nullptr);
+            }
             if (submitted==0) {
                 throw std::runtime_error{"PostgreSQL query could not be submitted"};
             }
