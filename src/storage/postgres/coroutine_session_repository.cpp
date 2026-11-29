@@ -164,7 +164,10 @@ CoroutinePostgresSessionRepository::use(
 {
     try {
         const Deadline deadline = Clock::now() + m_impl->queryTimeout;
-        auto lease = co_await m_impl->pool.acquire(deadline);
+        // This operation is already in the fixed SQL catalog. Retain its
+        // prepared statement on repeated first-party authentication; all
+        // other session mutations keep the general transaction boundary.
+        auto lease = co_await m_impl->pool.acquireFixed(deadline);
         auto fields = co_await m_impl->sql.useToken(
             lease.connection(), foundation::toHex(token.bytes()),
             now.time_since_epoch().count(), remaining(deadline));

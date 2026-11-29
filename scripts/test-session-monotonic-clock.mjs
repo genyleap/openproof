@@ -33,6 +33,18 @@ for (const [name, source, useStart, rotateStart, revokeStart] of [
   });
 }
 
+test("standalone session verification uses the fixed lease without promoting general mutations",()=>{
+  const repository=read("src/storage/postgres/coroutine_session_repository.cpp");
+  const use=repository.slice(repository.indexOf("CoroutinePostgresSessionRepository::use("),
+    repository.indexOf("CoroutinePostgresSessionRepository::find("));
+  assert.match(use,/m_impl->pool.acquireFixed\(deadline\)/);
+  assert.match(use,/m_impl->sql.useToken\(/);
+  assert.equal([...repository.matchAll(/\.acquireFixed\(/g)].length,1);
+  assert.match(repository,/pool.acquire\(deadline\)/);
+  const integration=read("tests/storage/postgres_coroutine_repository_integration_test.cpp");
+  assert.match(integration,/stale && stale->lastSeenAt\(\)==kNow\+2min/);
+});
+
 test("disposable C++ session regression covers stale use, stale rotate, and expiry", () => {
   const source = read("tests/storage/postgres_async_session_test.cpp");
   assert.match(source, /TEST\(PostgresAsyncSessionSqlTest, StaleConcurrentClocksNeverRegressLastSeen\)/);

@@ -18,7 +18,7 @@ case "$mode" in
     loads=(1 8 32 128)
     ;;
   native-native)
-    BASE_SHA=51a7a69cc789fd5bdf807a78706616b112a95975
+    BASE_SHA=76cec59ff50eec50f5e6d1f912712b155a0bade7
     BASE_DIR="${RUNNER_TEMP:?}/openproof-postgres-inline-native-control"
     loads=(1 8 32 128)
     git -C "$ROOT" fetch --no-tags --depth=1 origin "$BASE_SHA"
@@ -67,7 +67,7 @@ if [[ "$mode" == native-native ]]; then OUT="$ROOT/prepared-mode-affinity-matrix
 if [[ "${OPENPROOF_E2E_MIXED_MUTATION:-0}" == 1 ]]; then
     [[ "$mode" == native-native ]] || exit 2
     loads=(1 32)
-    OUT="$ROOT/prepared-mixed-mutation-matrix"
+    OUT="$ROOT/prepared-session-use-matrix"
 fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/compact-grants-historical-efficiency-matrix"; fi
 mkdir "$OUT"

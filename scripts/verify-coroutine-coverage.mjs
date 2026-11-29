@@ -673,9 +673,9 @@ const checked = segments.map(([name, relative]) => {
       const end = repo.indexOf("CoroutinePostgresSessionRepository::",start+30);
       const method = repo.slice(start,end<0 ? undefined : end);
       return /const Deadline deadline = Clock::now\(\) \+ m_impl->queryTimeout/.test(method)
-        && /m_impl->pool\.acquire\(deadline\)/.test(method)
+        && (name==="use"?/m_impl->pool\.acquireFixed\(deadline\)/:/m_impl->pool\.acquire\(deadline\)/).test(method)
         && /remaining\(deadline\)/.test(method)
-        && !/m_impl->pool\.acquire\(\)/.test(method);
+        && !/m_impl->pool\.acquire(?:Fixed)?\(\)/.test(method);
     });
     if(!allBounded
         || !/pool\.acquire\(deadline\)/.test(repo.slice(

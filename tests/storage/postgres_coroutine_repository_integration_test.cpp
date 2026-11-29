@@ -575,8 +575,12 @@ asio::awaitable<void> verifyRealPostgresRepository(
         && found->has_value() && list && list->size() == 1U;
 
     auto used = co_await repository.use(digestOf(0x11), kNow + 1min);
+    auto repeated=co_await repository.use(digestOf(0x11),kNow+2min);
+    auto stale=co_await repository.use(digestOf(0x11),kNow+1min);
     r.touched = used && used->state() == ses::SessionState::Active
-        && used->lastSeenAt() == kNow + 1min;
+        && used->lastSeenAt() == kNow + 1min
+        && repeated && repeated->lastSeenAt()==kNow+2min
+        && stale && stale->lastSeenAt()==kNow+2min;
 
     auto rotation = co_await repository.rotate(
         ses::SessionId{"coroutine-session-1"},
