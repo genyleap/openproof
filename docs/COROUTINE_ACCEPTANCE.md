@@ -5237,3 +5237,24 @@ repository refuses unfenced nonempty replacements. No change to the
 existing IAL2 session lifetime policy. Legacy factor writers remain a
 separate compatibility concern; exact-head C++/E2E acceptance is pending.
 No schema change.
+
+## Consolidated release candidate (2026-11-29)
+
+**State: NOT APPROVED.** The isolated consolidation branch includes both
+remote main 656ed02 and dev 08f2fc1 ancestry, prepared SQL runtime,
+lock-clock correction and single-handler qualification infrastructure.
+Four merge conflicts were reviewed; retain the native composition root,
+retired blocking admin adapter, native configuration and trust parser.
+Port all seven mainline admin enumeration cases to the asynchronous test
+harness. Merge 29c75b0 differs from candidate 0e9a8b1 only in those tests.
+The static migration gate and 16 focused authorization/profile source
+contracts passed; compiled and dynamic parity remain required.
+Native linked-login denies unlinked subjects even when legacy operator
+policy would permit registration or email convergence. Document this
+stricter compatibility boundary rather than restoring implicit linking.
+Run the unchanged historical 16-pair gate against ccb3961, the delayed
+TCP guard and normal Release, Debug, ASan/UBSan, disposable DB, schema
+and real LDAPS suites on the consolidated revision. Single-handler remains
+an explicitly qualified profile, not an unconditional default.
+Mixed mutation and other pool/session candidates remain separately gated.
+No production merge, deployment, version tag or approval is implied.

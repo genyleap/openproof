@@ -711,6 +711,20 @@ standalone `*`. Omitting this setting retains historical convergence behavior
 for backwards compatibility. Deployments with stricter linking requirements
 should use `*` until providers' email verification guarantees are reviewed.
 
+### Native linked-account login boundary
+
+The coroutine canonical login finalizer currently accepts only an existing
+external subject linked to an active Identity in the configured tenant. A
+matching verified email alone does not create or attach an Identity. The
+historical self-provisioning and email-convergence switches remain deny-only
+policy controls; they do not enable automatic provisioning or convergence
+through this native finalizer. This is stricter than the historical login
+path when its operator allowed first-login provisioning or automatic email
+linking. Explicit authenticated account connections and independent signup
+retain their own authorization and storage contracts. Operators must assess
+registration compatibility before adoption; do not silently re-enable
+automatic account linking.
+
 ### Native account and credential lifecycle (coroutine branch only)
 
 An enabled account API requires native sessions, profile, connection reads,

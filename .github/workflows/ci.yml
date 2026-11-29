@@ -173,8 +173,8 @@ jobs:
         run: |
           cmake --preset gcc-release \
             -DCMAKE_PREFIX_PATH="$HOME/.cache/openproof/boost-1.88.0/install" \
-            ${{ (github.head_ref == 'perf/integrated-native-candidate-20261128' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129') && '-DOPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING=ON' || '-DOPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING=OFF' }} \
-            ${{ (github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129') && '-DOPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING=ON' || '-DOPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING=OFF' }}
+            ${{ (github.head_ref == 'perf/integrated-native-candidate-20261128' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129') && '-DOPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING=ON' || '-DOPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING=OFF' }} \
+            ${{ (github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129') && '-DOPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING=ON' || '-DOPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING=OFF' }}
 
       # Diagnostic only: compare compiler inlining on a bounded synthetic
       # workload. A failed probe never weakens warnings, sanitizers or the
@@ -531,14 +531,14 @@ jobs:
           retention-days: 14
 
       - name: Compare prepared operations against historical blocking with precision CPU accounting
-        if: github.head_ref == 'perf/prepared-single-handler-historical-20261129'
+        if: github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
         timeout-minutes: 100
         run: bash scripts/ci/run-integrated-native-matrix.sh postgres-cpu
       - name: Enforce historical efficiency objectives
-        if: github.head_ref == 'perf/prepared-single-handler-historical-20261129'
+        if: github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
         run: node scripts/ci/evaluate-historical-efficiency.mjs prepared-single-handler-historical-matrix "$GITHUB_SHA" single-handler-historical-precision
       - name: Preserve historical prepared operation efficiency matrix
-        if: always() && github.head_ref == 'perf/prepared-single-handler-historical-20261129'
+        if: always() && (github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129')
         uses: actions/upload-artifact@v4
         with:
           name: openproof-prepared-single-handler-historical-matrix
@@ -547,11 +547,11 @@ jobs:
           retention-days: 14
 
       - name: Qualify single-handler delayed TCP proxy
-        if: github.head_ref == 'perf/single-handler-delayed-qualification-20261129'
+        if: github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
         timeout-minutes: 15
         run: node scripts/ci/qualify-single-handler-gateway.mjs ./cmake-build-gcc-release/apps/opp/opp single-handler-delayed-gateway
       - name: Preserve single-handler delayed TCP measurements
-        if: always() && github.head_ref == 'perf/single-handler-delayed-qualification-20261129'
+        if: always() && (github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129')
         uses: actions/upload-artifact@v4
         with:
           name: openproof-single-handler-delayed-gateway
@@ -561,7 +561,7 @@ jobs:
 
   dev-hardening:
     name: Development hardening (${{ matrix.preset }})
-    if: github.ref == 'refs/heads/dev' || github.head_ref == 'perf/integrated-native-candidate-20261128' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129'
+    if: github.ref == 'refs/heads/dev' || github.head_ref == 'perf/integrated-native-candidate-20261128' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
