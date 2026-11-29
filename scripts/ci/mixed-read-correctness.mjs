@@ -5,6 +5,13 @@ import {isDeepStrictEqual} from "node:util";
 // Distinct fixture identity, independent reference; check the complete
 // mutation response with only the intended display name replaced.
 export const mutationName=index=>`Mixed mutation ${index}`;
+// Profile PATCH follows replacement semantics for presentation fields.
+// Supply the existing values explicitly; omitted fields would be cleared.
+// Verified contacts and identity are never supplied as writable fields.
+export function profileMutationPayload(reference,displayName) {
+  return {display_name:displayName,preferred_username:reference.preferred_username??null,
+    locale:reference.locale??null,picture:reference.picture??null};
+}
 export function validateProfileMutation(reference,response,index) {
   let body;
   try { body=JSON.parse(response.body); }
