@@ -4,9 +4,12 @@
 // enters libpq, structured error messages, or public protocol serialization.
 // The caller must keep repository, clock and this authenticator alive until
 // every awaitable returned by authenticate() has completed.
+#include <chrono>
 #include "coroutine_session_repository.hpp"
 
 namespace openproof::storage::postgres {
+namespace async_detail { class AsyncConnection; }
+class CoroutinePostgresCanonicalFinalizer;
 
 class CoroutineSessionAuthenticator final : private session::SessionVerificationSource {
 public:
@@ -32,6 +35,12 @@ public:
     verifyAsync(foundation::SecretString bearer) const;
 
 private:
+    friend class CoroutinePostgresCanonicalFinalizer;
+    [[nodiscard]] foundation::Result<session::TokenDigest>
+    fingerprintForGateway(const foundation::SecretString& bearer) const;
+    [[nodiscard]] boost::asio::awaitable<foundation::Result<session::AuthenticatedSession>>
+    verifyOnLease(async_detail::AsyncConnection& connection, session::TokenDigest digest,
+                  foundation::Instant now, std::chrono::milliseconds timeout) const;
     [[nodiscard]] boost::asio::awaitable<foundation::Result<session::AuthenticatedSession>>
     wrapVerified(boost::asio::awaitable<foundation::Result<session::Session>> pending) const;
 

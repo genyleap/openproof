@@ -2187,6 +2187,56 @@ TEST(PostgresCanonicalCoroutineTest, DelegatedAccountAuthorizationIsReadOnlyAndT
         ids::OrganizationId{seed.org},2U,500ms,1000ms,3000ms};
     pg::CoroutinePostgresCanonicalFinalizer foreign{io.get_executor(),fnd::SecretString{*dsn},
         ids::OrganizationId{seed.foreignOrg},2U,500ms,1000ms,3000ms};
+    // The combined path must preserve first-party precedence even if the
+    // same opaque bearer is present in both independently keyed namespaces.
+    const std::string sharedBearer="shared-gateway-"+seed.suffix;
+    const fnd::SecretString sessionKey{std::string(32U,'S')};
+    const fnd::SecretString delegatedKey{std::string(32U,'D')};
+    const auto sharedDigest=fnd::toHex(openproof::security::hmacSha256(delegatedKey,sharedBearer).value());
+    ASSERT_NO_THROW(sql("INSERT INTO openproof.oauth_access_tokens(token_digest,family_id,state,issued_at_ms,expires_at_ms)"
+        " VALUES(decode($1,'hex'),$2,0,1770000000000,1770000060000)",{sharedDigest,family}));
+    pg::CoroutinePostgresSessionRepository sessionRepo{io.get_executor(),fnd::SecretString{*dsn},1U,500ms,1000ms,3000ms};
+    fnd::ManualClockSource sharedClock{kNow};
+    pg::CoroutineSessionAuthenticator sharedVerifier{sessionRepo,sharedClock,sessionKey.clone()};
+    const auto combined=[&](pg::CoroutinePostgresCanonicalFinalizer& store,std::string bearer) {
+        using Result=fnd::Result<pg::CoroutinePostgresCanonicalFinalizer::ProtectedCredential>;
+        std::optional<Result> result;
+        const auto capture=[](auto& adapter,auto& verifier,fnd::SecretString credential,
+            const auto& key,const auto& clock,auto& output)->asio::awaitable<void> {
+            output.emplace(co_await adapter.verifyProtectedAccessAsync(verifier,std::move(credential),key,clock));
+        };
+        io.restart();
+        auto done=asio::co_spawn(io,capture(store,sharedVerifier,fnd::SecretString{std::move(bearer)},
+            delegatedKey,sharedClock,result),asio::use_future);
+        io.run(); done.get();
+        return std::move(result.value());
+    };
+    auto delegatedOnly=combined(native,sharedBearer);
+    ASSERT_TRUE(delegatedOnly && delegatedOnly->second);
+    EXPECT_EQ(delegatedOnly->second->clientId(),client);
+    EXPECT_FALSE(combined(foreign,sharedBearer));
+    EXPECT_FALSE(combined(native,"unknown-"+seed.suffix));
+    const auto firstPartyId=openproof::session::SessionId{"shared-session-"+seed.suffix};
+    auto firstParty=openproof::session::Session::create(firstPartyId,ids::IdentityId{seed.owner},
+        idp::ProviderId{"local"},idp::AssuranceLevel::Ial2,
+        idp::AuthenticationStrength{idp::AuthenticationFactor::Possession,false},kNow,
+        openproof::session::TokenDigest{openproof::security::hmacSha256(sessionKey,sharedBearer).value()},
+        kNow,2h,15min);
+    ASSERT_TRUE(firstParty);
+    io.restart();
+    auto saved=asio::co_spawn(io,sessionRepo.add(std::move(firstParty).value()),asio::use_future);
+    io.run(); ASSERT_TRUE(saved.get());
+    auto firstWins=combined(native,sharedBearer);
+    ASSERT_TRUE(firstWins);
+    EXPECT_FALSE(firstWins->second);
+    EXPECT_EQ(firstWins->first.session().id(),firstPartyId);
+    io.restart();
+    auto revokedFirst=asio::co_spawn(io,sessionRepo.revoke(firstPartyId,kNow),asio::use_future);
+    io.run(); ASSERT_TRUE(revokedFirst.get());
+    auto fallback=combined(native,sharedBearer);
+    ASSERT_TRUE(fallback && fallback->second);
+    ASSERT_NO_THROW(sql("DELETE FROM openproof.oauth_access_tokens WHERE token_digest=decode($1,'hex')",{sharedDigest}));
+    EXPECT_FALSE(combined(native,sharedBearer));
     const auto read=[&](pg::CoroutinePostgresCanonicalFinalizer& store,fnd::Instant now=kNow){
         std::optional<fnd::Result<openproof::session::Session>> result;
         auto capture=[](auto& adapter,std::string fingerprint,fnd::Instant time,auto& output)->asio::awaitable<void>{

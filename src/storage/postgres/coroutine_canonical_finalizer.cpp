@@ -21,6 +21,7 @@
 
 // Include every textual Boost/STL dependency before GCC16 module imports.
 #include "coroutine_canonical_finalizer.hpp"
+#include "coroutine_session_authenticator.hpp"
 
 import openproof.authentication;
 import openproof.foundation;
@@ -838,6 +839,51 @@ CoroutinePostgresCanonicalFinalizer::authorizeDelegatedAccountAsync(
     if (!access->permits("account"))
         co_return foundation::fail(foundation::ErrorCode::PermissionDenied);
     co_return access->authenticated().session();
+}
+
+asio::awaitable<foundation::Result<CoroutinePostgresCanonicalFinalizer::ProtectedCredential>>
+CoroutinePostgresCanonicalFinalizer::verifyProtectedAccessAsync(
+    const CoroutineSessionAuthenticator& verifier,foundation::SecretString credential,
+    const foundation::SecretString& delegatedKey,const foundation::ClockSource& clock)
+{
+    auto first=verifier.fingerprintForGateway(credential);
+    const auto now=clock.now();
+    foundation::Result<std::string> delegated=foundation::fail(foundation::ErrorCode::AuthenticationFailed);
+    if (first && !credential.empty() && credential.expose().size()<=256U) {
+        auto digest=security::hmacSha256(delegatedKey,credential.expose());
+        if (digest) delegated=foundation::toHex(digest.value());
+        else delegated=foundation::fail(digest.error());
+    }
+    // Non-coroutine wrapper: only digests survive suspension. A delegated
+    // fingerprint failure is observed only after first-party rejection.
+    return verifyProtectedDigestsAsync(verifier,std::move(first),std::move(delegated),now,clock);
+}
+
+asio::awaitable<foundation::Result<CoroutinePostgresCanonicalFinalizer::ProtectedCredential>>
+CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync(
+    const CoroutineSessionAuthenticator& verifier,foundation::Result<session::TokenDigest> sessionDigest,
+    foundation::Result<std::string> delegatedDigest,foundation::Instant now,
+    const foundation::ClockSource& clock)
+{
+    using E=foundation::ErrorCode;
+    if (!sessionDigest) co_return foundation::fail(sessionDigest.error());
+    try {
+        const Deadline deadline=Clock::now()+m_impl->queryTimeout;
+        auto lease=co_await m_impl->pool.acquire(deadline);
+        auto first=co_await verifier.verifyOnLease(lease.connection(),
+            std::move(sessionDigest).value(),now,remaining(deadline));
+        if (first) co_return ProtectedCredential{std::move(first).value(),std::nullopt};
+        if (first.error().code()!=E::AuthenticationFailed)
+            co_return foundation::fail(first.error());
+        if (!delegatedDigest) co_return foundation::fail(delegatedDigest.error());
+        auto access=co_await readDelegatedAccessOnLease(lease.connection(),
+            std::move(delegatedDigest).value(),clock.now(),nullptr,deadline);
+        if (!access) co_return foundation::fail(access.error());
+        auto authenticated=access->authenticated();
+        co_return ProtectedCredential{std::move(authenticated),std::move(access).value()};
+    } catch (const std::exception&) {
+        co_return foundation::fail(E::Unavailable);
+    }
 }
 
 asio::awaitable<foundation::Result<session::DelegatedAccess>>

@@ -1,4 +1,5 @@
 #include "async_connection.hpp"
+#include "async_session.hpp"
 
 #include <boost/asio/awaitable.hpp>
 
@@ -63,6 +64,34 @@ CoroutineSessionAuthenticator::authenticate(foundation::SecretString bearer) con
     }
     return authorizeDigest(session::TokenDigest{fingerprint.value()},
                            m_clock->now());
+}
+
+foundation::Result<session::TokenDigest>
+CoroutineSessionAuthenticator::fingerprintForGateway(const foundation::SecretString& bearer) const
+{
+    if (bearer.empty()) return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
+    const auto fingerprint=security::hmacSha256(m_key,bearer.expose());
+    if (!fingerprint) return foundation::fail(foundation::ErrorCode::Internal);
+    return session::TokenDigest{fingerprint.value()};
+}
+
+asio::awaitable<foundation::Result<session::AuthenticatedSession>>
+CoroutineSessionAuthenticator::verifyOnLease(async_detail::AsyncConnection& connection,
+    session::TokenDigest digest, foundation::Instant now, std::chrono::milliseconds timeout) const
+{
+    try {
+        async_detail::AsyncSessionSql sql;
+        auto fields=co_await sql.useToken(connection,foundation::toHex(digest.bytes()),
+            now.time_since_epoch().count(),timeout);
+        if (!fields) co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed,
+            "The session token is unknown, revoked or expired.");
+        auto restored=PostgresSessionDomainAdapter::restore(*fields);
+        if (!restored) co_return foundation::fail(restored.error());
+        co_return acceptVerifiedSession(std::move(restored).value(),m_clock->now());
+    } catch (const std::exception&) {
+        co_return foundation::fail(foundation::ErrorCode::Unavailable,
+            "The session database is unavailable.");
+    }
 }
 
 asio::awaitable<foundation::Result<session::AuthenticatedSession>>

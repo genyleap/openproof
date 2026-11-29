@@ -266,11 +266,12 @@ CoroutineGatewayAdapter::handleAsync(HttpRequest request)
 
 CoroutineProtectedGatewayAdapter::CoroutineProtectedGatewayAdapter(
     Gateway& gateway, BeastProxyTransport& transport, CoroutineHttpHandler& fallback,
-    Verify verify, Authorize authorize,bool enableProtected,VerifyDelegated verifyDelegated,VerifySender verifySender)
+    Verify verify, Authorize authorize,bool enableProtected,VerifyDelegated verifyDelegated,VerifySender verifySender,
+    VerifyEither verifyEither)
     : m_gateway(&gateway), m_transport(&transport), m_fallback(&fallback),
       m_verify(std::move(verify)), m_authorize(std::move(authorize)),
       m_enableProtected(enableProtected),m_verifyDelegated(std::move(verifyDelegated)),
-      m_verifySender(std::move(verifySender))
+      m_verifySender(std::move(verifySender)),m_verifyEither(std::move(verifyEither))
 {
 }
 
@@ -333,14 +334,26 @@ CoroutineProtectedGatewayAdapter::handleAsync(HttpRequest request)
         co_return std::move(*denied);
     auto pending = std::move(std::get<Pending>(started));
     std::optional<session::DelegatedAccess> delegated;
-    auto authenticated = co_await m_verify(pending.credential.clone());
-    if (!authenticated) {
-        // Storage outages are not evidence that a credential is delegated.
-        if (!m_verifyDelegated || authenticated.error().code()!=foundation::ErrorCode::AuthenticationFailed)
-            co_return reject(*m_gateway,authenticated.error(),std::move(pending.request));
-        auto access=co_await m_verifyDelegated(pending.credential.clone());
-        if (!access) co_return reject(*m_gateway,access.error(),std::move(pending.request));
-        delegated.emplace(std::move(access).value());
+    foundation::Result<session::AuthenticatedSession> authenticated=
+        foundation::fail(foundation::ErrorCode::AuthenticationFailed);
+    if (m_verifyEither) {
+        auto verified=co_await m_verifyEither(pending.credential.clone());
+        if (!verified) co_return reject(*m_gateway,verified.error(),std::move(pending.request));
+        delegated=std::move(verified->second);
+        authenticated=delegated?delegated->authenticated():std::move(verified->first);
+    } else {
+        authenticated=co_await m_verify(pending.credential.clone());
+        if (!authenticated) {
+            // Storage outages are not evidence that a credential is delegated.
+            if (!m_verifyDelegated || authenticated.error().code()!=foundation::ErrorCode::AuthenticationFailed)
+                co_return reject(*m_gateway,authenticated.error(),std::move(pending.request));
+            auto access=co_await m_verifyDelegated(pending.credential.clone());
+            if (!access) co_return reject(*m_gateway,access.error(),std::move(pending.request));
+            delegated.emplace(std::move(access).value());
+            authenticated=delegated->authenticated();
+        }
+    }
+    if (delegated) {
         if (delegated->senderConstraint()) {
             if (!m_verifySender)
                 co_return reject(*m_gateway,foundation::Error{foundation::ErrorCode::AuthenticationFailed},std::move(pending.request));
@@ -350,7 +363,6 @@ CoroutineProtectedGatewayAdapter::handleAsync(HttpRequest request)
         } else if (pending.dpopScheme) {
             co_return reject(*m_gateway,foundation::Error{foundation::ErrorCode::AuthenticationFailed},std::move(pending.request));
         }
-        authenticated=delegated->authenticated();
     } else if (pending.dpopScheme) {
         co_return reject(*m_gateway,foundation::Error{foundation::ErrorCode::AuthenticationFailed},std::move(pending.request));
     }

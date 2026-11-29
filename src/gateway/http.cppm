@@ -4,6 +4,7 @@ module;
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -289,12 +290,16 @@ public:
 
     using VerifyDelegated=std::function<boost::asio::awaitable<
         foundation::Result<session::DelegatedAccess>>(foundation::SecretString)>;
+    using VerifyEither=std::function<boost::asio::awaitable<foundation::Result<
+        std::pair<session::AuthenticatedSession,std::optional<session::DelegatedAccess>>>>(
+        foundation::SecretString)>;
     using VerifySender=std::function<boost::asio::awaitable<foundation::Status>(
         HttpRequest&,session::DelegatedSenderConstraint,foundation::SecretString,bool)>;
 
     CoroutineProtectedGatewayAdapter(Gateway& gateway, BeastProxyTransport& transport,
         CoroutineHttpHandler& fallback, Verify verify, Authorize authorize,
-        bool enableProtected = true,VerifyDelegated verifyDelegated={},VerifySender verifySender={});
+        bool enableProtected = true,VerifyDelegated verifyDelegated={},VerifySender verifySender={},
+        VerifyEither verifyEither={});
     [[nodiscard]] bool nativeEnabledFor(const HttpRequest& request) const noexcept override;
     [[nodiscard]] bool reactorSafeFor(const HttpRequest& request) const noexcept override;
     [[nodiscard]] HttpResponse handle(HttpRequest request) override;
@@ -308,6 +313,7 @@ private:
     bool m_enableProtected;
     VerifyDelegated m_verifyDelegated;
     VerifySender m_verifySender;
+    VerifyEither m_verifyEither;
 };
 
 }

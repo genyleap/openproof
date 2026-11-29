@@ -3495,6 +3495,7 @@ addProtectedRoutes(gateway::Router& router,
             }
             gatewayHttp::CoroutineProtectedGatewayAdapter::VerifyDelegated verifyDelegated;
             gatewayHttp::CoroutineProtectedGatewayAdapter::VerifySender verifySender;
+            gatewayHttp::CoroutineProtectedGatewayAdapter::VerifyEither verifyEither;
             if (platform.oidc().enabled()) {
                 if (!nativeWeb3DelegatedKey || !nativeGatewaySender) {
                     reportStartupFailure(fnd::Error{fnd::ErrorCode::FailedPrecondition,
@@ -3509,6 +3510,10 @@ addProtectedRoutes(gateway::Router& router,
                     credential=fnd::SecretString{};
                     if (!digest) co_return fnd::fail(digest.error());
                     co_return co_await nativeCanonical->readDelegatedAccessAsync(fnd::toHex(digest.value()),clock.now());
+                };
+                verifyEither=[&](fnd::SecretString credential) {
+                    return nativeCanonical->verifyProtectedAccessAsync(*nativeGatewayVerifier,
+                        std::move(credential),*nativeWeb3DelegatedKey,clock);
                 };
                 verifySender=[&](gateway::HttpRequest& request,session::DelegatedSenderConstraint constraint,
                     fnd::SecretString credential,bool dpopScheme) {
@@ -3545,7 +3550,7 @@ addProtectedRoutes(gateway::Router& router,
                                 "Authorization was denied and its security audit could not be persisted.");
                     }
                     co_return decision;
-                },true,std::move(verifyDelegated),std::move(verifySender)};
+                },true,std::move(verifyDelegated),std::move(verifySender),std::move(verifyEither)};
             return runListener(platform, nativeGateway, logger);
         }
         if (nativeGatewayCore) {

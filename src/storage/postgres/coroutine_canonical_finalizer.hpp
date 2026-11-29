@@ -32,6 +32,7 @@ import openproof.evidence.verifiers;
 
 namespace openproof::storage::postgres {
 namespace async_detail { class AsyncConnection; }
+class CoroutineSessionAuthenticator;
 
 /**
  * Native PostgreSQL canonical identity finalizer.
@@ -175,6 +176,16 @@ public:
     readDelegatedAccessAsync(std::string digestHex,foundation::Instant now,
         foundation::Instant* issuedAt=nullptr);
 
+    // Protected gateway only: preserve first-party verification precedence
+    // and use a single exclusive lease for an authoritative OAuth fallback.
+    // The raw bearer is fingerprinted before any coroutine suspension.
+    using ProtectedCredential=std::pair<session::AuthenticatedSession,
+        std::optional<session::DelegatedAccess>>;
+    [[nodiscard]] boost::asio::awaitable<foundation::Result<ProtectedCredential>>
+    verifyProtectedAccessAsync(const CoroutineSessionAuthenticator& verifier,
+        foundation::SecretString credential,const foundation::SecretString& delegatedKey,
+        const foundation::ClockSource& clock);
+
     // Confidential client authentication for native introspection. Only
     // a server-keyed digest crosses the asynchronous SQL boundary.
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
@@ -315,6 +326,11 @@ private:
     [[nodiscard]] boost::asio::awaitable<foundation::Result<identity::profile::IdentityProfile>>
     readProfileOnLease(async_detail::AsyncConnection& connection,identity::core::IdentityId owner,
         std::chrono::steady_clock::time_point deadline);
+    [[nodiscard]] boost::asio::awaitable<foundation::Result<ProtectedCredential>>
+    verifyProtectedDigestsAsync(const CoroutineSessionAuthenticator& verifier,
+        foundation::Result<session::TokenDigest> sessionDigest,
+        foundation::Result<std::string> delegatedDigest,foundation::Instant now,
+        const foundation::ClockSource& clock);
     [[nodiscard]] boost::asio::awaitable<foundation::Result<session::DelegatedAccess>>
     readDelegatedAccessOnLease(async_detail::AsyncConnection& connection,
         std::string digestHex,foundation::Instant now,foundation::Instant* issuedAt,

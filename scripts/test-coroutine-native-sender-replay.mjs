@@ -54,3 +54,36 @@ test("native delegated proxy verifies sender and route grants before policy and 
   assert.match(finish,/x-openproof-scopes/);
   assert.match(finish,/pending.request.eraseHeader\(name\)/);
 });
+
+test("combined gateway verification retains first-party precedence and one reset lease",()=>{
+  const app=read("apps/opp/main.cpp");
+  const store=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
+  const verifier=read("src/storage/postgres/coroutine_session_authenticator.cpp");
+  const adapter=read("src/gateway/http_coroutine.cpp");
+  const prepare=store.slice(store.indexOf("CoroutinePostgresCanonicalFinalizer::verifyProtectedAccessAsync("),
+    store.indexOf("CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync("));
+  assert.match(prepare,/verifier.fingerprintForGateway\(credential\)/);
+  assert.match(prepare,/security::hmacSha256\(delegatedKey,credential.expose\(\)\)/);
+  assert.doesNotMatch(prepare,/co_await|co_return/);
+  const body=store.slice(store.indexOf("CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync("),
+    store.indexOf("CoroutinePostgresCanonicalFinalizer::readDelegatedAccessAsync("));
+  assert.equal([...body.matchAll(/pool.acquire\(deadline\)/g)].length,1);
+  const first=body.indexOf("co_await verifier.verifyOnLease(lease.connection()");
+  const accepted=body.indexOf("if (first) co_return ProtectedCredential");
+  const denied=body.indexOf("if (first.error().code()!=E::AuthenticationFailed)");
+  const delegated=body.indexOf("co_await readDelegatedAccessOnLease(lease.connection()");
+  assert.ok(first>=0 && accepted>first && denied>accepted && delegated>denied);
+  assert.match(body,/clock.now\(\),nullptr,deadline/);
+  const verify=verifier.slice(verifier.indexOf("CoroutineSessionAuthenticator::verifyOnLease("),
+    verifier.indexOf("CoroutineSessionAuthenticator::verifyAsync("));
+  assert.match(verify,/co_await sql.useToken\(connection/);
+  assert.match(verify,/PostgresSessionDomainAdapter::restore\(\*fields\)/);
+  assert.match(verify,/acceptVerifiedSession\(std::move\(restored\).value\(\),m_clock->now\(\)\)/);
+  assert.match(verify,/co_return foundation::fail\(foundation::ErrorCode::Unavailable/);
+  assert.match(app,/nativeCanonical->verifyProtectedAccessAsync\(\*nativeGatewayVerifier/);
+  assert.match(adapter,/if \(m_verifyEither\) \{[\s\S]*?co_await m_verifyEither[\s\S]*?if \(!verified\) co_return reject[\s\S]*?delegated=std::move\(verified->second\)/);
+  assert.match(adapter,/if \(delegated\) \{\s*if \(delegated->senderConstraint\(\)\)/);
+  const tests=read("tests/storage/postgres_async_canonical_test.cpp");
+  for(const term of ["delegatedOnly && delegatedOnly->second","EXPECT_FALSE(firstWins->second)","EXPECT_EQ(firstWins->first.session().id(),firstPartyId)","fallback && fallback->second"])
+    assert.ok(tests.includes(term),term);
+});
