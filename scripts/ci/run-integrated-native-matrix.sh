@@ -64,7 +64,7 @@ if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
 fi
 OUT="$ROOT/integrated-native-matrix"
 if [[ "$mode" == native-native ]]; then OUT="$ROOT/restricted-prepared-operations-matrix"; fi
-if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/compact-grants-historical-efficiency-matrix"; fi
+if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/prepared-historical-efficiency-matrix"; fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"
 sha256sum "$BASE" "$CAND" >> "$OUT/provenance.txt"
