@@ -10,6 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { performance } from "node:perf_hooks";
+import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 
 const binary = process.argv[2] ? path.resolve(process.argv[2]) : "";
 const outputFile = process.argv[3] ? path.resolve(process.argv[3]) : "";
@@ -17,6 +18,7 @@ if (!binary || !outputFile || !fs.existsSync(binary)) {
   console.error("Usage: node scripts/benchmark-gateway-upstream.mjs <opp> <output.json>");
   process.exit(2);
 }
+const executionProfile = requestedExecutionProfile(process.env);
 const requests = Number(process.env.OPENPROOF_GATEWAY_BENCH_REQUESTS ?? 600);
 const concurrency = Number(process.env.OPENPROOF_GATEWAY_BENCH_CONCURRENCY ?? 24);
 const delayMs = Number(process.env.OPENPROOF_GATEWAY_BENCH_DELAY_MS ?? 50);
@@ -192,6 +194,7 @@ try {
     timestamp: new Date().toISOString(),
     upstreamDelayMs: delayMs,
     metricsEnabled,
+    ...(executionProfile ? {executionProfile} : {}),
     ...metrics,
     ...(Number.isFinite(before.cpuTicks) && Number.isFinite(after.cpuTicks)
       ? { serverCpuTicksDelta: Math.max(0, after.cpuTicks - before.cpuTicks) } : {}),
