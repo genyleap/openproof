@@ -64,7 +64,7 @@ if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
 fi
 OUT="$ROOT/integrated-native-matrix"
 if [[ "$mode" == native-native ]]; then OUT="$ROOT/restricted-prepared-operations-matrix"; fi
-if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/prepared-historical-efficiency-matrix"; fi
+if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/prepared-single-handler-historical-matrix"; fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"
 sha256sum "$BASE" "$CAND" >> "$OUT/provenance.txt"
@@ -82,7 +82,14 @@ run_trial() (
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=auto)
         fi
         ;;
-      candidate) binary="$CAND"; sha="$GITHUB_SHA"; legacy=0; overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1) ;;
+      candidate)
+        binary="$CAND"; sha="$GITHUB_SHA"; legacy=0
+        if [[ "$mode" == postgres-cpu ]]; then
+          overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
+        else
+          overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
+        fi
+        ;;
       *) exit 2 ;;
     esac
     db="opp_e2e_int_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}_${concurrency}_${trial}_${side}"
@@ -117,7 +124,7 @@ for concurrency in "${loads[@]}"; do
     if [[ "$mode" == native-native ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" native-precision
     elif [[ "$mode" == postgres-cpu ]]; then
-        node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" scheduler-precision
+        node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" single-handler-historical-precision
     else
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency"
     fi

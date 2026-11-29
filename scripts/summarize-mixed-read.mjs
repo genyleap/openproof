@@ -5,12 +5,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connections.mjs";
+import {profiles} from "./ci/executor-profiles.mjs";
 
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
 const matrix = load !== undefined;
-assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision"].includes(comparison)), "Unsupported comparison");
-const precision = comparison === "scheduler-precision" || comparison === "native-precision";
+assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","single-handler-historical-precision"].includes(comparison)), "Unsupported comparison");
+const singleHistorical=comparison==="single-handler-historical-precision";
+const precision = comparison === "scheduler-precision" || comparison === "native-precision" || singleHistorical;
 const nativePair = comparison === "native-native" || comparison === "native-precision";
 if (matrix) assert.ok(["1","8","32","128"].includes(load), "Unsupported matrix load");
 const concurrency = matrix ? Number(load) : 24;
@@ -36,7 +38,9 @@ function validate(record, commit) {
   if (matrix) {
     assert.equal(record.normalizedResponseChecks,requests,"Missing normalized response evidence");
     validateConnectionMetrics(record.connectionMetrics,requests);
-    assert.equal(record.executionProfile?.name,nativePair || commit===candidateCommit?"minimal":"auto","Execution profile mismatch");
+    const expectedProfile=singleHistorical && commit===candidateCommit?"single-handler":nativePair || commit===candidateCommit?"minimal":"auto";
+    assert.equal(record.executionProfile?.name,expectedProfile,"Execution profile mismatch");
+    if(singleHistorical) assert.deepEqual(record.executionProfile,{name:expectedProfile,requestedOverrides:{...profiles[expectedProfile]}},"Execution profile override mismatch");
   }
   for (const key of fields) {
     assert.ok(Number.isFinite(record[key]) && (key==="serverCpuTicksDelta" ? record[key]>=0 : record[key]>0),
@@ -134,7 +138,7 @@ const edgePhaseComparison = records.every(validEdge)
   : null;
 const report={benchmark:"openproof-isolated-e2e-mixed-read",baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
-  ...(matrix ? {warmupRequests,comparison:precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
+  ...(matrix ? {warmupRequests,comparison:singleHistorical?"single-handler-historical-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),

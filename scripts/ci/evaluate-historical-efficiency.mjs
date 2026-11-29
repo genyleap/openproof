@@ -10,8 +10,8 @@ export const baselineCommit="ccb396182936d717960fdca319999baf2f580ff9";
 export const loads=[1,8,32,128];
 
 export function evaluateEfficiency(records,candidateCommit,comparison="historical-native") {
-  assert.ok(["historical-native","scheduler-precision"].includes(comparison));
-  const precision=comparison==="scheduler-precision";
+  assert.ok(["historical-native","scheduler-precision","single-handler-historical-precision"].includes(comparison));
+  const precision=comparison==="scheduler-precision" || comparison==="single-handler-historical-precision";
   assert.match(candidateCommit,/^[a-f0-9]{40}$/);
   assert.notEqual(candidateCommit,baselineCommit);
   assert.equal(records.length,loads.length);

@@ -26,3 +26,12 @@ for(const mutate of [r=>r[0].requestsPerRun=1536,r=>delete r[1].diagnosticMetric
 }
 assert.throws(()=>evaluateEfficiency(precision(),sha));
 console.log("Long historical precision gate contract: PASSED");
+
+const single=()=>precision().map(r=>({...r,comparison:"single-handler-historical-precision"}));
+assert.equal(evaluateEfficiency(single(),sha,"single-handler-historical-precision").pass,true);
+assert.throws(()=>evaluateEfficiency(single(),sha,"scheduler-precision"));
+for(const [key,change] of [["requestsPerSecond",metric(15,9,20)],["serverCpuTicksDelta",metric(-14,-20,-9)],["p99Ms",metric(-4,-8,6)]]){
+  const rows=single();rows[2].metrics[key]=change;
+  assert.equal(evaluateEfficiency(rows,sha,"single-handler-historical-precision").pass,false);
+}
+console.log("Single-handler historical gate retains original thresholds: PASSED");

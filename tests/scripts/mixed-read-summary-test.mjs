@@ -146,5 +146,19 @@ try {
   assert.equal(report.comparison,"native-precision");
   write("baseline",2,precisionBaseline);
   assert.notEqual(nativePrecisionRun().status,0,"Native precision must reject historical profile");
+  const singleBaseline={...precisionBaseline,executionProfile:{name:"auto",requestedOverrides:{}}};
+  const singleCandidate={...precisionCandidate,executionProfile:{name:"single-handler",requestedOverrides:{
+    OPENPROOF_EXPERIMENTAL_REACTOR_THREADS:"1",OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:"1",OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS:"1"}}};
+  for(let i=1;i<=4;i++){write("baseline",i,singleBaseline);write("candidate",i,singleCandidate);}
+  const singleRun=()=>spawnSync(process.execPath,[script,dir,a,b,"32","single-handler-historical-precision"],{encoding:"utf8",timeout:10000});
+  r=singleRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.comparison,"single-handler-historical-precision");
+  assert.notEqual(precisionRun().status,0,"Cannot mislabel single-handler as minimal");
+  write("candidate",3,{...singleCandidate,executionProfile:{...singleCandidate.executionProfile,requestedOverrides:{...singleCandidate.executionProfile.requestedOverrides,OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:"2"}}});
+  assert.notEqual(singleRun().status,0,"Incorrect override must fail");
+  write("candidate",3,singleCandidate);
+  write("baseline",2,{...singleBaseline,executionProfile:{name:"auto",requestedOverrides:{OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:"1"}}});
+  assert.notEqual(singleRun().status,0,"Historical control must remain auto");
   console.log("Mixed-read paired-report regression: PASSED");
 } finally {fs.rmSync(dir,{recursive:true,force:true});}
