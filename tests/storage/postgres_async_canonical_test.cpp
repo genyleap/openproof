@@ -1867,7 +1867,9 @@ asio::awaitable<ProfileReadChecks> verifyTenantScopedProfileRead(
         std::string{"Clock rollback must not persist"},std::nullopt,std::nullopt,std::nullopt,
         std::nullopt,profileClock);
     EXPECT_FALSE(stale);
-    if (!stale) EXPECT_EQ(stale.error().code(),fnd::ErrorCode::FailedPrecondition);
+    if (!stale) {
+        EXPECT_EQ(stale.error().code(),fnd::ErrorCode::FailedPrecondition);
+    }
     profileClock.set(updatedAt);
     auto persisted=co_await canonical.readProfileAsync(ids::IdentityId{seed.owner});
     EXPECT_TRUE(persisted);
