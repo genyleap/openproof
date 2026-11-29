@@ -5,14 +5,36 @@ set -euo pipefail
    "${GITHUB_RUN_ATTEMPT:-}" =~ ^[0-9]+$ && "${GITHUB_SHA:-}" =~ ^[a-f0-9]{40}$ ]] || exit 2
 ROOT="$(git rev-parse --show-toplevel)"
 mode="${1:-historical-native}"
+requests=1536
 case "$mode" in
   historical-native)
     BASE_SHA=ccb396182936d717960fdca319999baf2f580ff9
     BASE_DIR="${RUNNER_TEMP:?}/openproof-perf-baseline"
     loads=(1 8 32 128)
     ;;
+  postgres-cpu)
+    [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
+    BASE_SHA=ccb396182936d717960fdca319999baf2f580ff9
+    BASE_DIR="${RUNNER_TEMP:?}/openproof-perf-baseline"
+    loads=(1 8 32 128)
+    requests=6144
+    # Validate the local PostgreSQL 16 service against the running database
+    # on the exact benchmark port, not a parent slice or a PID from another
+    # cluster. The hosted runner has no concurrent E2E trial.
+    export OPENPROOF_E2E_PG_CPU_DIAGNOSTIC=1
+    export OPENPROOF_E2E_PG_CPU_PID="$(systemctl show -p MainPID --value postgresql@16-main.service)"
+    export OPENPROOF_E2E_PG_CPU_CGROUP="$(systemctl show -p ControlGroup --value postgresql@16-main.service)"
+    export OPENPROOF_E2E_CPU_CLK_TCK="$(getconf CLK_TCK)"
+    [[ "$OPENPROOF_E2E_PG_CPU_PID" =~ ^[1-9][0-9]+$ &&
+       "$OPENPROOF_E2E_CPU_CLK_TCK" =~ ^[1-9][0-9]*$ &&
+       "$OPENPROOF_E2E_PG_CPU_CGROUP" =~ ^/system\.slice/(system-postgresql\.slice/)?postgresql@16-main\.service$ ]] || exit 2
+    data_dir="$(sudo -u postgres psql -XAt -v ON_ERROR_STOP=1 -p 5432 -d postgres -c 'show data_directory')"
+    [[ "$data_dir" == /var/lib/postgresql/16/main ]] || exit 2
+    [[ "$(sudo -u postgres head -n 1 "$data_dir/postmaster.pid")" == "$OPENPROOF_E2E_PG_CPU_PID" ]] || exit 2
+    [[ -r "/sys/fs/cgroup$OPENPROOF_E2E_PG_CPU_CGROUP/cpu.stat" ]] || exit 2
+    ;;
   native-native)
-    BASE_SHA=65918aaf71879b5754dc33bdc9b51421173c218e
+    BASE_SHA=8ac1e9f10d79de80a62a7c7c0a3bb9cd764a6026
     BASE_DIR="${RUNNER_TEMP:?}/openproof-postgres-inline-native-control"
     loads=(1 8 32 128)
     git -C "$ROOT" fetch --no-tags --depth=1 origin "$BASE_SHA"
@@ -35,11 +57,12 @@ BASE="$BASE_DIR/cmake-build-gcc-release/apps/opp/opp"
 CAND="$ROOT/cmake-build-gcc-release/apps/opp/opp"
 [[ -x "$BASE" && -x "$CAND" ]] || exit 2
 grep -qx 'OPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
-if [[ "$mode" == native-native ]]; then
+if [[ "$mode" == native-native || "$mode" == postgres-cpu ]]; then
     grep -qx 'OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
 fi
 OUT="$ROOT/integrated-native-matrix"
-if [[ "$mode" == native-native ]]; then OUT="$ROOT/protected-shared-auth-lease-matrix"; fi
+if [[ "$mode" == native-native ]]; then OUT="$ROOT/bounded-access-planner-matrix"; fi
+if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/shared-auth-historical-efficiency-matrix"; fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"
 sha256sum "$BASE" "$CAND" >> "$OUT/provenance.txt"
@@ -70,7 +93,7 @@ run_trial() (
       OPENPROOF_E2E_POSTGRES="postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/$db" \
       OPENPROOF_E2E_DATABASE_ACK=YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE \
       OPENPROOF_E2E_OPP="$binary" OPENPROOF_E2E_COMMIT="$sha" OPENPROOF_E2E_EXPECT_LEGACY_AUTH="$legacy" \
-      OPENPROOF_E2E_LOAD_REQUESTS=1536 OPENPROOF_E2E_LOAD_WARMUP="$warmup" OPENPROOF_E2E_LOAD_CONCURRENCY="$concurrency" \
+      OPENPROOF_E2E_LOAD_REQUESTS="$requests" OPENPROOF_E2E_LOAD_WARMUP="$warmup" OPENPROOF_E2E_LOAD_CONCURRENCY="$concurrency" \
       OPENPROOF_E2E_METRICS_FILE="$output/$side-$trial.json" node "$ROOT/scripts/e2e-identity-platform.mjs"
     [[ -s "$output/$side-$trial.json" ]]
 )
@@ -91,6 +114,8 @@ for concurrency in "${loads[@]}"; do
     done
     if [[ "$mode" == native-native ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" native-native
+    elif [[ "$mode" == postgres-cpu ]]; then
+        node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" scheduler-precision
     else
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency"
     fi

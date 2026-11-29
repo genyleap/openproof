@@ -24,7 +24,7 @@ function statusValue(status, key, suffix = "") {
   return integer(status.match(new RegExp("^" + key + ":\\s*(\\d+)" + suffix + "$", "m"))?.[1]);
 }
 
-export function readOppUsage(pid, procRoot = "/proc") {
+export function readOppUsage(pid, procRoot = "/proc", readScheduler = false) {
   if (!Number.isSafeInteger(pid) || pid <= 0 || process.platform !== "linux") return null;
   const base = procRoot + "/" + pid;
   try {
@@ -45,13 +45,22 @@ export function readOppUsage(pid, procRoot = "/proc") {
         const prefix = base + "/task/" + id;
         const before = statFields(fs.readFileSync(prefix + "/stat", "utf8"));
         const threadStatus = fs.readFileSync(prefix + "/status", "utf8");
+        // schedstat's first field is accumulated scheduler runtime in ns.
+        // Keep this independent of tick accounting and optional on kernels
+        // where the file is unavailable. Never infer runtime from wait time.
+        let runtimeNs = null;
+        if (readScheduler) try {
+          const fields = fs.readFileSync(prefix + "/schedstat", "utf8").trim().split(/\s+/);
+          if (fields.length === 3 && fields.every(field => integer(field) !== null))
+            runtimeNs = integer(fields[0]);
+        } catch {}
         const after = statFields(fs.readFileSync(prefix + "/stat", "utf8"));
         const voluntary = statusValue(threadStatus, "voluntary_ctxt_switches");
         const involuntary = statusValue(threadStatus, "nonvoluntary_ctxt_switches");
         if (!before || !after || before.start !== after.start ||
             voluntary === null || involuntary === null)
           throw new Error("incomplete thread snapshot");
-        entries.set(id, { start: before.start, voluntary, involuntary });
+        entries.set(id, { start: before.start, voluntary, involuntary, runtimeNs });
       }
       const afterIds = fs.readdirSync(base + "/task").sort();
       if (ids.length === afterIds.length && ids.every((id, i) => id === afterIds[i]))
@@ -81,7 +90,8 @@ export function oppUsageDelta(before, after) {
   const a = before.threads, b = after.threads;
   if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size || a.size === 0)
     return metrics;
-  let voluntary = 0, involuntary = 0;
+  let voluntary = 0, involuntary = 0, runtimeNs = 0;
+  let runtimeComplete = true;
   for (const [id, first] of a) {
     const last = b.get(id);
     if (!last || first.start !== last.start) return metrics;
@@ -90,8 +100,15 @@ export function oppUsageDelta(before, after) {
     if (![v, iv].every(n => Number.isSafeInteger(n) && n >= 0)) return metrics;
     voluntary += v;
     involuntary += iv;
+    if (!Number.isSafeInteger(first.runtimeNs) || !Number.isSafeInteger(last.runtimeNs) ||
+        last.runtimeNs < first.runtimeNs) {
+      runtimeComplete = false;
+    } else {
+      runtimeNs += last.runtimeNs - first.runtimeNs;
+    }
   }
   if (![voluntary, involuntary].every(Number.isSafeInteger)) return metrics;
   return { ...metrics, serverVoluntaryContextSwitchesDelta: voluntary,
-    serverInvoluntaryContextSwitchesDelta: involuntary, serverStableThreadCount: a.size };
+    serverInvoluntaryContextSwitchesDelta: involuntary, serverStableThreadCount: a.size,
+    ...(runtimeComplete && Number.isSafeInteger(runtimeNs) ? {serverSchedulerCpuNsDelta: runtimeNs} : {}) };
 }
