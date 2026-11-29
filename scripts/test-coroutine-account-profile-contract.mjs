@@ -148,3 +148,17 @@ test("profile mutation locks the owner and profile and only writes presentation 
   assert.match(account,/request.method\(\)==gateway::HttpMethod::Patch \|\| request.method\(\)==gateway::HttpMethod::Put/);
   assert.match(account, /co_await m_updateProfile\(authenticated->identity\(\)/);
 });
+
+test("profile mutation samples the injected clock after acquiring row locks",()=>{
+  const start=sql.indexOf("CoroutinePostgresCanonicalFinalizer::updateProfileAsync(");
+  const end=sql.indexOf("CoroutinePostgresCanonicalFinalizer::readConnectionsAsync(",start);
+  const body=sql.slice(start,end);
+  assert.ok(body.includes("const foundation::ClockSource& clock"));
+  const lock=body.indexOf("WHERE identity_id=$1 FOR UPDATE");
+  const sample=body.indexOf("const auto now=clock.now();");
+  assert.ok(lock>=0 && sample>lock && body.indexOf("updateSelfService(")>sample);
+  assert.equal(body.split("clock.now()").length,2);
+  const writer=main.slice(main.indexOf("profileWriter=[reader,&clock]"),main.indexOf("accountHttp::CoroutineAccountSessionAdapter::ReadConnections connectionsReader"));
+  assert.ok(writer.includes("std::move(change.avatarSource),clock);"));
+  assert.ok(!writer.includes("clock.now()"));
+});
