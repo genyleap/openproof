@@ -18,7 +18,8 @@ import { readOppUsage, oppUsageDelta } from "./ci/process-usage.mjs";
 import { pgCpuConfig, readPgCpu, pgCpuDelta } from "./ci/postgres-cpu-accounting.mjs";
 import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
-import {createMixedReadValidator,mutationName,validateProfileMutation} from "./ci/mixed-read-correctness.mjs";
+import {isDeepStrictEqual} from "node:util";
+import {createMixedReadValidator,mutationName,profileMutationPayload,validateProfileMutation} from "./ci/mixed-read-correctness.mjs";
 import {createConnectionAccounting} from "./ci/mixed-read-connections.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -1799,7 +1800,7 @@ async function main() {
       // Keep six equally weighted routes, replacing public discovery with
       // a real authenticated write on a different identity from UserInfo.
       mixedOperations[1]={name:"profile-mutation",run:index=>jsonRequest("/account/profile","PATCH",
-        {display_name:mutationName(index)},consumerJarAfterReset)};
+        profileMutationPayload(mutationReference,mutationName(index)),consumerJarAfterReset)};
     }
     const validateMixedRead=(route,response,index)=>route==="profile-mutation"
       ?validateProfileMutation(mutationReference,response,index):validateRead(route,response);
@@ -1827,8 +1828,10 @@ async function main() {
       assert.ok(match && Number(match[1])<mixedLoadRequests && Number(match[1])%6===1,
         "No persisted mixed mutation");
       validateProfileMutation(mutationReference,finalProfile,Number(match[1]));
-      expectStatus(await jsonRequest("/account/profile","PATCH",
-        {display_name:mutationReference.display_name},consumerJarAfterReset),200);
+      const restored=await jsonRequest("/account/profile","PATCH",
+        profileMutationPayload(mutationReference,mutationReference.display_name),consumerJarAfterReset);
+      expectStatus(restored,200);
+      assert.ok(isDeepStrictEqual(jsonBody(restored),mutationReference),"Mixed mutation restore mismatch");
     }
 
     const refreshForm = new URLSearchParams({
