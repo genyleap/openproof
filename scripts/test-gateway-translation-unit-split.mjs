@@ -136,8 +136,8 @@ test("handler pool sizing is bounded, opt-in and preserves the historical defaul
   assert.match(probe,/env -u OPENPROOF_EXPERIMENTAL_HANDLER_THREADS/);
   const order = probe.match(/^profiles=\(([^)]+)\)$/m);
   assert.ok(order, "explicit profile order");
-  assert.deepEqual(order[1].split(/\s+/), ["auto","two","reactor","budget","compact","minimal","single-handler"]);
-  assert.match(probe,/single-handler\) override=\(OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1\)/);
+  assert.deepEqual(order[1].split(/\s+/), ["auto","two","reactor","budget","compact","minimal","two-reactor"]);
+  assert.match(probe,/two-reactor\) override=\(OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=2 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1\)/);
   assert.match(probe,/for profile in "\$\{profiles\[@\]\}"; do run_trial "\$profile" 1; done/);
   assert.match(probe,/for \(\(i=\$\{#profiles\[@\]\}-1; i>=0; --i\)\); do run_trial "\$\{profiles\[i\]\}" 2; done/);
   assert.match(probe,/compact\) override=\(OPENPROOF_EXPERIMENTAL_CPU_BUDGET=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1\)/);

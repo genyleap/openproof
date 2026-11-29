@@ -9,8 +9,8 @@ import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connecti
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
 const matrix = load !== undefined;
-assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","single-handler-precision"].includes(comparison)), "Unsupported comparison");
-const profilePair=comparison==="single-handler-precision";
+assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","two-reactor-precision"].includes(comparison)), "Unsupported comparison");
+const profilePair=comparison==="two-reactor-precision";
 const precision = comparison === "scheduler-precision" || comparison === "native-precision" || profilePair;
 const nativePair = comparison === "native-native" || comparison === "native-precision";
 if (matrix) assert.ok(["1","8","32","128"].includes(load), "Unsupported matrix load");
@@ -39,11 +39,11 @@ function validate(record, commit, side) {
     assert.equal(record.normalizedResponseChecks,requests,"Missing normalized response evidence");
     validateConnectionMetrics(record.connectionMetrics,requests);
     assert.equal(record.executionProfile?.name,profilePair
-      ? (side==="baseline"?"minimal":"single-handler")
+      ? (side==="baseline"?"minimal":"two-reactor")
       : nativePair || commit===candidateCommit?"minimal":"auto","Execution profile mismatch");
     if(profilePair) assert.deepEqual(record.executionProfile.requestedOverrides,{
-      OPENPROOF_EXPERIMENTAL_REACTOR_THREADS:"1",
-      OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:side==="baseline"?"2":"1",
+      OPENPROOF_EXPERIMENTAL_REACTOR_THREADS:side==="baseline"?"1":"2",
+      OPENPROOF_EXPERIMENTAL_HANDLER_THREADS:"2",
       OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS:"1"},"Profile override mismatch");
   }
   for (const key of fields) {
@@ -142,7 +142,7 @@ const edgePhaseComparison = records.every(validEdge)
   : null;
 const report={benchmark:"openproof-isolated-e2e-mixed-read",baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
-  ...(matrix ? {warmupRequests,comparison:profilePair?"single-handler-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
+  ...(matrix ? {warmupRequests,comparison:profilePair?"two-reactor-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
