@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import process from "node:process";
 import {performance} from "node:perf_hooks";
-export function fixtureSnapshot() {
-  return {wallMs:performance.now(),cpu:process.cpuUsage(),loop:performance.eventLoopUtilization()};
+export function fixtureSnapshot(threadOnly=false) {
+  return {wallMs:performance.now(),cpu:threadOnly?process.threadCpuUsage():process.cpuUsage(),loop:performance.eventLoopUtilization()};
 }
 export function fixtureDelta(before,after,expectedRequests) {
   assert.ok(Number.isSafeInteger(expectedRequests)&&expectedRequests>0);

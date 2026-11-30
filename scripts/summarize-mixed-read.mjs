@@ -149,12 +149,23 @@ if(fixtureDiagnostic || records.some(r=>r.fixtureCpuMetrics!==undefined)){
   for(const r of records) validateFixtureMetrics(r.fixtureCpuMetrics,requests);
   fixtureCpuComparison=Object.fromEntries(["wallMs","userCpuUsec","systemCpuUsec","cpuUsec","loopActiveMs","loopIdleMs","loopUtilization"].map(k=>[k,summarize(k,r=>r.fixtureCpuMetrics)]));
 }
+const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
+let splitEdgeCpuComparison;
+if(splitEdge || records.some(r=>r.splitEdgeCpuMetrics!==undefined||r.fixtureTopology!==undefined)){
+  assert.ok(splitEdge&&fixtureDiagnostic&&singleHistorical&&["8","32"].includes(load));
+  for(const r of records){
+    assert.equal(r.fixtureTopology,"split-tls-edge-worker");
+    validateFixtureMetrics(r.splitEdgeCpuMetrics,requests);
+  }
+  splitEdgeCpuComparison=Object.fromEntries(["wallMs","cpuUsec","loopActiveMs","loopIdleMs","loopUtilization"].map(k=>[k,summarize(k,r=>r.splitEdgeCpuMetrics)]));
+}
 const report={benchmark,baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
   ...(matrix ? {warmupRequests,comparison:singleMutation?"single-handler-native-mutation":singleHistorical?"single-handler-historical-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
   ...(fixtureCpuComparison?{fixtureCpuComparison}:{}),
+  ...(splitEdgeCpuComparison?{splitEdgeCpuComparison,fixtureTopology:"split-tls-edge-worker"}:{}),
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
   ...(edgePhaseComparison ? {edgePhaseComparison} : {}),
   routes:Object.fromEntries(routes.map(name=>[name,Object.fromEntries(

@@ -35,3 +35,5 @@ for(const [key,change] of [["requestsPerSecond",metric(15,9,20)],["serverCpuTick
   assert.equal(evaluateEfficiency(rows,sha,"single-handler-historical-precision").pass,false);
 }
 console.log("Single-handler historical gate retains original thresholds: PASSED");
+
+assert.throws(()=>evaluateEfficiency(single().map(r=>({...r,fixtureTopology:"split-tls-edge-worker"})),sha,"single-handler-historical-precision"));

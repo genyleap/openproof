@@ -136,10 +136,11 @@ test("native HTTP E2E exercises concurrent reads with no extra identity creation
 
 test("disposable proxy error classification never exposes raw upstream exception data", () => {
   const e2e = read("scripts/e2e-identity-platform.mjs");
-  const start = e2e.indexOf('forwarded.on("error", (error) =>');
-  const end = e2e.indexOf('request.pipe(forwarded);', start);
+  const edge = read("scripts/ci/e2e-tls-edge.mjs");
+  const start = edge.indexOf('forwarded.on("error", (error) =>');
+  const end = edge.indexOf('request.pipe(forwarded);', start);
   assert.ok(start > 0 && end > start);
-  const proxy = e2e.slice(start, end);
+  const proxy = edge.slice(start, end);
   for (const safeCode of ["ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT"]) {
     assert.ok(proxy.includes(safeCode));
   }
@@ -175,10 +176,12 @@ test("canonical integration exercises pool contention across executor threads", 
 
 test("disposable reverse proxy does not reuse one-request Beast TCP sockets", () => {
   const e2e = read("scripts/e2e-identity-platform.mjs");
-  const start = e2e.indexOf("const forwarded = http.request({");
-  const end = e2e.indexOf("}, (upstream) => {", start);
+  const proxy = read("scripts/ci/e2e-tls-edge.mjs");
+  const start = proxy.indexOf("const forwarded = http.request({");
+  const end = proxy.indexOf("}, (upstream) => {", start);
   assert.ok(start >= 0 && end > start);
-  const options = e2e.slice(start, end);
+  const options = proxy.slice(start, end);
+  assert.match(e2e,/createTlsEdge\(/);
   assert.match(options, /hostname: "127\.0\.0\.1"/);
   assert.match(options, /port: oppPort/);
   assert.match(options, /agent: false/);

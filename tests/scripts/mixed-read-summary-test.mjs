@@ -174,6 +174,20 @@ try {
   write("candidate",3,singleCandidate);
   assert.notEqual(fixtureRun().status,0,"Partial fixture measurement must fail");
   assert.notEqual(singleRun().status,0,"Unexpected partial fixture evidence must fail");
+  const splitRecord={fixtureCpuMetrics,splitEdgeCpuMetrics:fixtureCpuMetrics,fixtureTopology:"split-tls-edge-worker"};
+  for(let i=1;i<=4;i++){
+    write("baseline",i,{...singleBaseline,...splitRecord});
+    write("candidate",i,{...singleCandidate,...splitRecord});
+  }
+  const splitRun=()=>spawnSync(process.execPath,[script,dir,a,b,"32","single-handler-historical-precision"],{
+    encoding:"utf8",timeout:10000,env:{...process.env,OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC:"1",OPENPROOF_E2E_SPLIT_TLS_EDGE:"1"}});
+  r=splitRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.fixtureTopology,"split-tls-edge-worker");
+  assert.equal(report.splitEdgeCpuComparison.cpuUsec.pairedChangePct,0);
+  assert.notEqual(fixtureRun().status,0,"Alternate topology must not be mixed");
+  write("candidate",3,{...singleCandidate,fixtureCpuMetrics});
+  assert.notEqual(splitRun().status,0,"Partial split evidence must fail");
   const mutationRecord={...singleCandidate,benchmark:"openproof-isolated-e2e-mixed-mutation",
     routes:singleCandidate.routes.map(r=>r.name==="discovery"?{...r,name:"profile-mutation"}:r)};
   for(let i=1;i<=4;i++){write("baseline",i,{...mutationRecord,commit:a});write("candidate",i,mutationRecord);}

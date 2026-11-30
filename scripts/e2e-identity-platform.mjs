@@ -18,6 +18,8 @@ import { readOppUsage, oppUsageDelta } from "./ci/process-usage.mjs";
 import { pgCpuConfig, readPgCpu, pgCpuDelta } from "./ci/postgres-cpu-accounting.mjs";
 import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import {fixtureSnapshot,fixtureDelta} from "./ci/fixture-cpu-accounting.mjs";
+import {createTlsEdge} from "./ci/e2e-tls-edge.mjs";
+import {startSplitEdge} from "./ci/split-tls-edge.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {isDeepStrictEqual} from "node:util";
 import {createMixedReadValidator,mutationName,profileMutationPayload,validateProfileMutation} from "./ci/mixed-read-correctness.mjs";
@@ -37,6 +39,7 @@ const mixedLoadConcurrency = Number.parseInt(
 const mixedLoadWarmup = Number(process.env.OPENPROOF_E2E_LOAD_WARMUP ?? "0");
 const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
 const fixtureDiagnostic=process.env.OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC==="1";
+const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
 const holdOpen = process.env.OPENPROOF_E2E_HOLD_OPEN === "1";
 const connectionFile = process.env.OPENPROOF_E2E_CONNECTION_FILE ?? "";
 const realAuthMode = holdOpen && process.env.OPENPROOF_E2E_REAL_AUTH === "1";
@@ -276,6 +279,7 @@ async function main() {
   ]).trim());
   if (tableCount !== 0) fail("the E2E database must contain zero user tables before the run");
   const pgAccounting = pgCpuConfig(process.env, databaseName);
+  if(splitEdge && !fixtureDiagnostic) fail("Split TLS edge requires the isolated fixture diagnostic");
   if(fixtureDiagnostic && (!pgAccounting || mixedMutation || holdOpen || process.env.RUNNER_ENVIRONMENT!=="github-hosted" || !/^opp_e2e_int_[0-9]+_[0-9]+_(8|32)_[1-4]_(baseline|candidate)$/.test(databaseName)))
     fail("Fixture CPU diagnostic requires an isolated historical CI matrix");
   if (mixedMutation && (!pgAccounting || process.env.RUNNER_ENVIRONMENT!=="github-hosted"
@@ -421,6 +425,7 @@ async function main() {
   let edgePhaseCollector;
   let edgePhaseMetrics;
   let fixtureCpuMetrics;
+  let splitEdgeCpuMetrics;
   const connections = createConnectionAccounting();
   let connectionMetrics;
   let nativeClientId = "";
@@ -434,79 +439,17 @@ async function main() {
   const nativeAccountRuntime = process.env.OPENPROOF_E2E_EXPECT_LEGACY_AUTH !== "1";
 
   let frontPort;
-  const edgeServer = https.createServer(
-    { key: privateTlsKey, cert: certificate },
-    (request, response) => {
-      const phase = edgePhaseCollector?.start(performance.now());
-      connections.observe("clientToEdge",request.socket);
-      const headers = {
-        ...request.headers,
-        // Preserve the public TLS authority for the same-origin POST
-        // contract; other fixture routes retain their historical Host.
-        host: request.method === "POST" && request.url === "/account/password/upgrade"
-          ? request.headers.host : `127.0.0.1:${oppPort}`,
-        "x-forwarded-for": request.socket.remoteAddress,
-      };
-      const forwarded = http.request({
-        hostname: "127.0.0.1",
-        port: oppPort,
-        method: request.method,
-        path: request.url,
-        headers,
-        // In the experimental concurrent-read E2E, Beast explicitly sends
-        // Connection: close. Use a fresh upstream socket to exclude stale
-        // pooled-socket races, without changing the existing Agent behavior
-        // in the default E2E or pinned comparative benchmark workload.
-        ...(process.env.OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_CONNECTIONS === "1"
-          ? { agent: false } : {}),
-      }, (upstream) => {
-        if (phase) phase.headers(performance.now());
-        const responseHeaders = { ...upstream.headers };
-        responseHeaders["strict-transport-security"] = "max-age=31536000";
-        response.writeHead(upstream.statusCode, responseHeaders);
-        upstream.pipe(response);
-      });
-      // Record protocol phase without recording any request/response bytes.
-      // A reset during TCP connection differs from one after the request
-      // has been completely flushed to the Beast listener.
-      let upstreamConnected = false;
-      let upstreamRequestSent = false;
-      forwarded.once("socket", (socket) => {
-        connections.observe("edgeToOpp",socket);
-        if (!socket.connecting) upstreamConnected = true;
-        else socket.once("connect", () => { upstreamConnected = true; });
-      });
-      forwarded.once("finish", () => {
-        upstreamRequestSent = true;
-        if (phase) phase.sent(performance.now());
-      });
-      if (phase) response.once("finish", () => phase.finish(performance.now()));
-      forwarded.on("error", (error) => {
-        // Expose ONLY a fixed allow-list of transport error categories in
-        // this disposable local test proxy. Never include raw socket error
-        // messages, request URLs, headers, OAuth codes or cookie material.
-        const permitted = new Set([
-          "ECONNRESET", "ECONNREFUSED", "EPIPE", "ETIMEDOUT",
-          "EHOSTUNREACH", "ENETUNREACH", "ERR_STREAM_PREMATURE_CLOSE",
-        ]);
-        const category = permitted.has(error?.code) ? error.code : "OTHER";
-        const stage = !upstreamConnected ? "connect"
-          : !upstreamRequestSent ? "send" : "response";
-        if (!response.headersSent) response.writeHead(502, {
-          "content-type": "text/plain",
-          "x-openproof-e2e-upstream-failure": category,
-          "x-openproof-e2e-upstream-stage": stage,
-        });
-        response.end("identity upstream unavailable");
-      });
-      request.pipe(forwarded);
-    },
-  );
+  const edgeServer = splitEdge ? null : createTlsEdge({privateTlsKey,certificate,
+    getPort:()=>oppPort,getCollector:()=>edgePhaseCollector,connections});
+  let isolatedEdge;
   if (!Number.isInteger(requestedFrontPort)
       || requestedFrontPort < 0 || requestedFrontPort > 65535) {
     fail("OPENPROOF_E2E_FRONT_PORT must be a valid TCP port");
   }
-  frontPort = await listen(edgeServer, requestedFrontPort);
+  if(splitEdge){
+    isolatedEdge=await startSplitEdge({tlsKey,tlsCertificate,oppPort,frontPort:requestedFrontPort});
+    frontPort=isolatedEdge.port;
+  }else frontPort = await listen(edgeServer, requestedFrontPort);
   const issuer = `https://127.0.0.1:${frontPort}`;
 
   function writeConfiguration(
@@ -600,6 +543,7 @@ async function main() {
           replaceFixturePort(fs.readFileSync(configurationPath, "utf8"), oppPort, nextPort),
           { mode: 0o600 });
         oppPort = nextPort;
+        if(isolatedEdge) await isolatedEdge.setPort(oppPort);
         console.warn("identity E2E: fixture listener collision; retrying with a fresh port");
       }
     }
@@ -1813,7 +1757,8 @@ async function main() {
       await concurrentSmoke(mixedOperations, mixedLoadWarmup, mixedLoadConcurrency, validateMixedRead);
     if (metricsFile && mixedLoadRequests <= 10000)
       edgePhaseCollector = createEdgePhaseMetrics(mixedLoadRequests);
-    connections.begin();
+    if(isolatedEdge) await isolatedEdge.begin(mixedLoadRequests);
+    else connections.begin();
     const beforeLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
     const beforePgCpu = pgAccounting && readPgCpu(pgAccounting);
     const fixtureBefore=fixtureDiagnostic?fixtureSnapshot():null;
@@ -1821,8 +1766,15 @@ async function main() {
     if(fixtureBefore) fixtureCpuMetrics=fixtureDelta(fixtureBefore,fixtureSnapshot(),loadResult.requests);
     const afterPgCpu = pgAccounting && readPgCpu(pgAccounting);
     const afterLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
-    connectionMetrics = connections.finish(loadResult.requests);
-    edgePhaseMetrics = edgePhaseCollector?.report();
+    if(isolatedEdge){
+      const report=await isolatedEdge.finish(loadResult.requests);
+      connectionMetrics=report.connectionMetrics;
+      edgePhaseMetrics=report.edgePhaseMetrics;
+      splitEdgeCpuMetrics=report.cpu;
+    }else{
+      connectionMetrics = connections.finish(loadResult.requests);
+      edgePhaseMetrics = edgePhaseCollector?.report();
+    }
     edgePhaseCollector = undefined;
     loadResourceMetrics = oppUsageDelta(beforeLoadUsage, afterLoadUsage);
     if (pgAccounting) Object.assign(loadResourceMetrics,
@@ -2088,6 +2040,7 @@ async function main() {
         ...loadResourceMetrics,
         ...(edgePhaseMetrics ? { edgePhaseMetrics } : {}),
         ...(fixtureCpuMetrics ? {fixtureCpuMetrics} : {}),
+        ...(splitEdgeCpuMetrics?{splitEdgeCpuMetrics,fixtureTopology:"split-tls-edge-worker"}:{}),
         connectionMetrics,
         ...(mixedLoadWarmup > 0 ? { warmupRequests: mixedLoadWarmup } : {}),
         ...(executionProfile ? { executionProfile } : {}),
@@ -2131,7 +2084,7 @@ async function main() {
     await stopOpp().catch(() => {});
     await ldapFixture?.close();
     await Promise.all([
-      closeServer(edgeServer),
+      isolatedEdge?isolatedEdge.close():closeServer(edgeServer),
       closeServer(notificationServer),
       closeServer(farcasterRpcServer),
       closeServer(upstreamServer),

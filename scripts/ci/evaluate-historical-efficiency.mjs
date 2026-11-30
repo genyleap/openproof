@@ -22,6 +22,7 @@ export function evaluateEfficiency(records,candidateCommit,comparison="historica
     assert.equal(r.baselineCommit,baselineCommit);
     assert.equal(r.candidateCommit,candidateCommit);
     assert.equal(r.comparison,comparison);
+    assert.equal(r.fixtureTopology,undefined,"Alternate topology cannot satisfy the historical release gate");
     assert.equal(r.pairCount,4);
     assert.equal(r.requestsPerRun,precision?6144:1536);
     const warmup=Math.max(24,Math.ceil(2*concurrency/6)*6);
