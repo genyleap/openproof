@@ -55,7 +55,7 @@ function main(binary,output) {
   const digest=()=>crypto.createHash("sha256").update(fs.readFileSync(binary)).digest("hex");
   const binarySha256=digest();
   const env={...process.env};
-  for(const key of ["OPENPROOF_E2E_EXECUTION_PROFILE",...new Set(Object.values(profiles).flatMap(Object.keys))]) delete env[key];
+  for(const key of ["OPENPROOF_E2E_EXECUTION_PROFILE","OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS",...new Set(Object.values(profiles).flatMap(Object.keys))]) delete env[key];
   const summaries=[];
   for(const concurrency of loads) {
     const directory=path.join(output,"c"+concurrency);

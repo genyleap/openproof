@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { profiles,requestedExecutionProfile } from "./ci/executor-profiles.mjs";
+import { profiles,admissionProfile,requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 
 const commit="a".repeat(40);
 const routes=["readiness","discovery","jwks","userinfo","protected-proxy","introspection"];
@@ -22,6 +22,12 @@ test("requested profile verifies exact overrides and default remains absent",()=
   assert.throws(()=>requestedExecutionProfile({OPENPROOF_E2E_EXECUTION_PROFILE:"auto",
     OPENPROOF_EXPERIMENTAL_REACTOR_THREADS:"2"}));
   assert.throws(()=>requestedExecutionProfile({OPENPROOF_E2E_EXECUTION_PROFILE:"constructor"}));
+  assert.deepEqual(requestedExecutionProfile({OPENPROOF_E2E_EXECUTION_PROFILE:"single-handler-admission-128",...admissionProfile}),
+    {name:"single-handler-admission-128",requestedOverrides:admissionProfile});
+  for(const name of Object.keys(profiles)) assert.throws(()=>requestedExecutionProfile({
+    OPENPROOF_E2E_EXECUTION_PROFILE:name,...profiles[name],OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS:"128"}));
+  assert.throws(()=>requestedExecutionProfile({OPENPROOF_E2E_EXECUTION_PROFILE:"single-handler-admission-128",
+    ...admissionProfile,OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS:"64"}));
 });
 test("paired profile summary rejects stale/mislabeled records and preserves percent semantics",()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"opp-executor-profile-test-"));

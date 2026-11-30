@@ -859,6 +859,64 @@ TEST(BeastHttpIntegrationTest, NativeHandlersSuspendWithOneExplicitHandlerWorker
     server.stop();
 }
 
+TEST(BeastHttpIntegrationTest, IndependentPendingBudgetRejectsExcessAndRecovers)
+{
+    class HeldHandler final : public httpAdapter::CoroutineHttpHandler {
+    public:
+        bool nativeEnabled() const noexcept override { return true; }
+        gw::HttpResponse handle(gw::HttpRequest) override
+        { throw std::runtime_error{"unexpected synchronous path"}; }
+        asio::awaitable<gw::HttpResponse> handleAsync(gw::HttpRequest) override
+        {
+            entered.fetch_add(1);
+            asio::steady_timer timer{co_await asio::this_coro::executor};
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{5};
+            while (!release.load() && std::chrono::steady_clock::now() < deadline) {
+                timer.expires_after(std::chrono::milliseconds{5});
+                co_await timer.async_wait(asio::use_awaitable);
+            }
+            co_return gw::HttpResponse{200, {}, "admitted"};
+        }
+        std::atomic<int> entered{0};
+        std::atomic<bool> release{false};
+    } handler;
+    auto config = httpAdapter::ServerConfig::create(
+        "127.0.0.1", 0U, 8192U, 1024U, std::chrono::seconds{8},
+        std::chrono::seconds{8}, 256U, 1U, false, 1U, true, 2U);
+    ASSERT_TRUE(config);
+    EXPECT_EQ(config->pendingHandlers(), 2U);
+    EXPECT_EQ(httpAdapter::ServerConfig::create(
+        "127.0.0.1", 0U, 8192U, 1024U, std::chrono::seconds{8},
+        std::chrono::seconds{8}, 4096U, 1U, false, 1U, true).value().pendingHandlers(), 64U);
+    EXPECT_FALSE(httpAdapter::ServerConfig::create(
+        "127.0.0.1", 0U, 8192U, 1024U, std::chrono::seconds{8},
+        std::chrono::seconds{8}, 4096U, 1U, false, 1U, true, 257U));
+    EXPECT_FALSE(httpAdapter::ServerConfig::create(
+        "127.0.0.1", 0U, 8192U, 1024U, std::chrono::seconds{8},
+        std::chrono::seconds{8}, 64U, 1U, false, 1U, true, 128U));
+    httpAdapter::BeastHttpServer server{handler, std::move(config).value()};
+    ASSERT_TRUE(server.start());
+    const auto port = server.boundPort();
+    auto call = [port] { return sendRequest(port, beastHttp::verb::get, "/"); };
+    auto first = std::async(std::launch::async, call);
+    auto second = std::async(std::launch::async, call);
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{2};
+    while (handler.entered.load() != 2 && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
+    EXPECT_EQ(handler.entered.load(), 2);
+    auto rejected = std::async(std::launch::async, call);
+    const auto response = rejected.get();
+    EXPECT_EQ(response.result_int(), 503U);
+    EXPECT_EQ(response[beastHttp::field::retry_after], "1");
+    EXPECT_EQ(handler.entered.load(), 2);
+    handler.release.store(true);
+    EXPECT_EQ(first.get().result_int(), 200U);
+    EXPECT_EQ(second.get().result_int(), 200U);
+    EXPECT_EQ(call().result_int(), 200U);
+    EXPECT_EQ(handler.entered.load(), 3);
+    server.stop();
+}
+
 TEST(BeastHttpIntegrationTest, ExplicitReactorSafeReadProgressesWhileCompatibilityWorkerIsOccupied)
 {
     class MixedHandler final : public httpAdapter::CoroutineHttpHandler {

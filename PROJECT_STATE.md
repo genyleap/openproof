@@ -122,3 +122,38 @@ Release consolidation: merge main 656ed02 with native candidate 0e9a8b1, contain
 Consolidated candidate ad6a8f0: historical artifact 15333017128 verified 196608 responses; throughput +16.56/+5.68/+7.18/+6.56%, OPP CPU -17.44/-22.22/-21.47/-23.63%, PG -68.64/-75.78/-78.45/-76.67%; C8 worst p99 +7.49%; strict gate fails. Other five jobs pass. Independent delayed TCP artifact 15332200719 passed on same binary hash. Mode-aware pool #178 artifact 15332841378 verified 98304 responses; C1 throughput +134.42%, C32 +2.59% with one -0.13% pair. Session-use #179 rejected and closed. Integrate only mode-aware pool and tested mutation fixture, retain exact historical gate, qualify both profiles against pinned ad6a8f0 single-handler control under C1/C32 native mixed mutations (98304 checks) and historical Blocking C1/8/32/128 (196608 checks); delayed TCP 12000 checks on same candidate. Move historical decision after artifact collection to avoid skipping delayed/mutation experiments. No default change or release approval.
 
 Release qualification independence: #187 run 46319665050 historical failure and delayed guard failure suppressed mixed mutation. Tie independent experiments to verified development bundle, not preceding benchmark success. Evaluate each completed experiment independently; retain hard failure and artifact evidence. No runtime, workload, or threshold change. Current #191 high-rate diagnosis remains pending; gateway admission cap is a hypothesis, not a confirmed root cause.
+
+## Release-candidate freeze (2026-11-30)
+
+The single integration target remains PR #187 against main. Freeze speculative
+runtime changes. Integrate only the bounded admission implementation and its
+real TCP regression from #192, with exact profile accounting and explicit
+environment cleanup for original qualification runs. No default changes;
+experimental pending handler budget remains startup-only, 1..256, bounded by
+maximumConnections. Do not fold in the diagnostic branch chain or its older
+workflow, which would regress independent qualification.
+
+Evidence (raw artifacts independently checked):
+- #187 run 46388610061: Debug, ASan, static, LDAPS and schema passed; 98,304
+  normalized mixed mutation responses passed; delayed public TCP 12,000 passed.
+  Historical 196,608 checks complete, but strict throughput and C8 p99 fail.
+- #192 run 46400807738 artifact 15373588952: all 147,456 normalized responses
+  complete, no 503 observed; at 900 offered req/s combined CPU -55.54%, actual
+  throughput -0.66%, scheduled p99 +11.30%. No universal latency claim.
+- #193 run 46405279896 artifact 15374838634: 147,456 direct loopback normalized
+  responses; at 900 offered, combined CPU -59.37%, scheduled p99 -25.52%;
+  both sides satisfy delivery criterion in every pair.
+- #194 run 46418655467 artifact 15384895178: 147,456 direct loopback normalized
+  responses; at 2400 offered, throughput 1179.66 vs 2398.35 req/s (+103.32%
+  paired), scheduled p99 2621.84 vs 43.08 ms (-98.35% paired), combined CPU
+  -62.14%. Candidate meets all-pair delivery criterion at 1200, but not
+  1800/2400 due to dispatch lag. All three #192/#193/#194 candidate executable
+  hashes match 953acf47fdbb0937fce948a1518c97c91bd1991a9f055bf3f1fe4a88339a1c8f.
+  This is finite isolated workload evidence, not a sustainable production SLO.
+- #195 persistent TLS diagnostic is separate and still awaiting final CI.
+
+NOT_APPROVED: new integrated commit requires full CI, unchanged historical
+gate, delayed and mutation gates. Do not substitute direct evidence for the
+original TLS gate. Native linked-only federated login compatibility distinction,
+release build/profile parity and stable schema artifact/upgrade qualification
+remain explicit release obligations. No main/dev merge, tag or deployment.

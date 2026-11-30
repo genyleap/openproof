@@ -68,6 +68,24 @@ disposable PostgreSQL. Their combined integration with generation-safe
 verification and package parity must pass CI before development acceptance.
 The release remains NOT_APPROVED; numbered compatibility SQL stays intact.
 
+## Coroutine release-candidate freeze
+
+The consolidated candidate in PR #187 retains a bounded, startup-only
+experimental pending-handler override
+(`OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS`, 1–256 and no greater than the
+configured connection limit). Without it the historical admission formula
+is unchanged. The measured single-handler/admission-128 profile is not a
+production recommendation or a new default.
+
+Direct loopback capacity evidence is separate from the original end-to-end
+historical efficiency gate. Do not relabel that evidence as release acceptance.
+The release candidate must pass its existing full correctness, security,
+historical, delayed-I/O and mutation checks on the integrated revision.
+Verify the actual packaged build flags and runtime profile, linked-only
+federated login policy and supported upgrade/package matrix before tagging
+or deployment. See PROJECT_STATE.md for the pinned diagnostic runs and
+remaining blockers. Until these are resolved the status is NOT_APPROVED.
+
 ## Published schema inventory
 
 `docs/schema-release-inventory.json` pins the release-tag objects, peeled
