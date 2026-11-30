@@ -75,7 +75,7 @@ jobs:
           node tests/scripts/process-usage-test.mjs
           node --test tests/scripts/postgres-cpu-accounting-test.mjs
           node tests/scripts/historical-efficiency-gate-test.mjs
-          node --test tests/scripts/consolidated-mutation-gate-test.mjs
+          node --test tests/scripts/consolidated-mutation-gate-test.mjs tests/scripts/release-qualification-independence-test.mjs
           node --test tests/scripts/edge-phase-metrics-test.mjs
           node --test tests/scripts/mixed-read-correctness-test.mjs
           node --test tests/scripts/mixed-read-connections-test.mjs
@@ -460,6 +460,7 @@ jobs:
         run: |
           python3 scripts/ci/development-bundle.py record dist/openproof_*_linux_amd64.tar.gz
       - name: Preserve verified development bundle
+        id: qualification_ready
         uses: actions/upload-artifact@v4
         with:
           name: openproof-tested-development-bundle
@@ -537,11 +538,12 @@ jobs:
         timeout-minutes: 100
         run: bash scripts/ci/run-integrated-native-matrix.sh postgres-cpu
       - name: Qualify single-handler delayed TCP proxy
-        if: github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
+        id: delayed_qualification
+        if: ${{ !cancelled() && steps.qualification_ready.outcome == 'success' && (github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
         timeout-minutes: 15
         run: node scripts/ci/qualify-single-handler-gateway.mjs ./cmake-build-gcc-release/apps/opp/opp single-handler-delayed-gateway
       - name: Preserve single-handler delayed TCP measurements
-        if: always() && (github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129')
+        if: ${{ !cancelled() && (steps.delayed_qualification.outcome == 'success' || steps.delayed_qualification.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: openproof-single-handler-delayed-gateway
@@ -549,14 +551,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Qualify combined mode-aware pool under authenticated mutations
-        if: github.head_ref == 'release/coroutine-consolidation-20261129'
+        id: mutation_matrix
+        if: ${{ !cancelled() && steps.qualification_ready.outcome == 'success' && github.head_ref == 'release/coroutine-consolidation-20261129' }}
         timeout-minutes: 80
         run: bash scripts/ci/run-integrated-native-matrix.sh native-mutation
       - name: Enforce combined mixed mutation non-regression
-        if: github.head_ref == 'release/coroutine-consolidation-20261129'
+        if: ${{ !cancelled() && steps.mutation_matrix.outcome == 'success' }}
         run: node scripts/ci/evaluate-consolidated-mutation.mjs consolidated-mixed-mutation-matrix "$GITHUB_SHA"
       - name: Preserve combined mixed mutation measurements
-        if: always() && github.head_ref == 'release/coroutine-consolidation-20261129'
+        if: ${{ !cancelled() && (steps.mutation_matrix.outcome == 'success' || steps.mutation_matrix.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: openproof-consolidated-mixed-mutation-matrix
@@ -569,7 +572,7 @@ jobs:
         run: node scripts/ci/evaluate-historical-efficiency.mjs prepared-single-handler-historical-matrix "$GITHUB_SHA" single-handler-historical-precision
 
       - name: Preserve historical prepared operation efficiency matrix
-        if: always() && (github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129')
+        if: ${{ !cancelled() && (steps.historical_matrix.outcome == 'success' || steps.historical_matrix.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: openproof-prepared-single-handler-historical-matrix
