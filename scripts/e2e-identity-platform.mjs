@@ -20,6 +20,7 @@ import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import {fixtureSnapshot,fixtureDelta} from "./ci/fixture-cpu-accounting.mjs";
 import {createTlsEdge} from "./ci/e2e-tls-edge.mjs";
 import {startSplitEdge} from "./ci/split-tls-edge.mjs";
+import {validatePartition,pinCurrentThread,assertThreadAffinity,assertTaskAffinity,assertPgPartition,assertFixtureAffinity} from "./ci/benchmark-cpu-partition.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {isDeepStrictEqual} from "node:util";
 import {createMixedReadValidator,mutationName,profileMutationPayload,validateProfileMutation} from "./ci/mixed-read-correctness.mjs";
@@ -40,6 +41,7 @@ const mixedLoadWarmup = Number(process.env.OPENPROOF_E2E_LOAD_WARMUP ?? "0");
 const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
 const fixtureDiagnostic=process.env.OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC==="1";
 const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
+const partitionJson=process.env.OPENPROOF_E2E_CPU_PARTITION;
 const holdOpen = process.env.OPENPROOF_E2E_HOLD_OPEN === "1";
 const connectionFile = process.env.OPENPROOF_E2E_CONNECTION_FILE ?? "";
 const realAuthMode = holdOpen && process.env.OPENPROOF_E2E_REAL_AUTH === "1";
@@ -279,6 +281,8 @@ async function main() {
   ]).trim());
   if (tableCount !== 0) fail("the E2E database must contain zero user tables before the run");
   const pgAccounting = pgCpuConfig(process.env, databaseName);
+  const partition=partitionJson?validatePartition(JSON.parse(partitionJson)):null;
+  if(partition && (!splitEdge || !fixtureDiagnostic || !pgAccounting))fail("CPU partition requires guarded split edge matrix");
   if(splitEdge && !fixtureDiagnostic) fail("Split TLS edge requires the isolated fixture diagnostic");
   if(fixtureDiagnostic && (!pgAccounting || mixedMutation || holdOpen || process.env.RUNNER_ENVIRONMENT!=="github-hosted" || !/^opp_e2e_int_[0-9]+_[0-9]+_(8|32)_[1-4]_(baseline|candidate)$/.test(databaseName)))
     fail("Fixture CPU diagnostic requires an isolated historical CI matrix");
@@ -447,7 +451,8 @@ async function main() {
     fail("OPENPROOF_E2E_FRONT_PORT must be a valid TCP port");
   }
   if(splitEdge){
-    isolatedEdge=await startSplitEdge({tlsKey,tlsCertificate,oppPort,frontPort:requestedFrontPort});
+    isolatedEdge=await startSplitEdge({tlsKey,tlsCertificate,oppPort,frontPort:requestedFrontPort,edgeCpus:partition?.edge});
+    if(partition)pinCurrentThread(partition.client);
     frontPort=isolatedEdge.port;
   }else frontPort = await listen(edgeServer, requestedFrontPort);
   const issuer = `https://127.0.0.1:${frontPort}`;
@@ -555,7 +560,8 @@ async function main() {
       env: childEnvironment,
     });
     assert.match(checked, /configuration is valid/i);
-    oppProcess = spawn(binary, ["server", "--config", configurationPath], {
+    const args=["server","--config",configurationPath];
+    oppProcess = spawn(partition?"taskset":binary,partition?["-c",partition.opp.join(","),binary,...args]:args, {
       cwd: root,
       env: childEnvironment,
       stdio: ["ignore", "pipe", "pipe"],
@@ -1759,12 +1765,14 @@ async function main() {
       edgePhaseCollector = createEdgePhaseMetrics(mixedLoadRequests);
     if(isolatedEdge) await isolatedEdge.begin(mixedLoadRequests);
     else connections.begin();
+    if(partition){assertThreadAffinity(partition.client);assertFixtureAffinity([...partition.client,...partition.edge]);assertTaskAffinity(oppProcess.pid,partition.opp);assertPgPartition(pgAccounting.group,partition.pg);}
     const beforeLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
     const beforePgCpu = pgAccounting && readPgCpu(pgAccounting);
     const fixtureBefore=fixtureDiagnostic?fixtureSnapshot():null;
     loadResult = await concurrentSmoke(mixedOperations, mixedLoadRequests, mixedLoadConcurrency, validateMixedRead);
     if(fixtureBefore) fixtureCpuMetrics=fixtureDelta(fixtureBefore,fixtureSnapshot(),loadResult.requests);
     const afterPgCpu = pgAccounting && readPgCpu(pgAccounting);
+    if(partition){assertThreadAffinity(partition.client);assertFixtureAffinity([...partition.client,...partition.edge]);assertTaskAffinity(oppProcess.pid,partition.opp);assertPgPartition(pgAccounting.group,partition.pg);}
     const afterLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
     if(isolatedEdge){
       const report=await isolatedEdge.finish(loadResult.requests);
@@ -2040,7 +2048,8 @@ async function main() {
         ...loadResourceMetrics,
         ...(edgePhaseMetrics ? { edgePhaseMetrics } : {}),
         ...(fixtureCpuMetrics ? {fixtureCpuMetrics} : {}),
-        ...(splitEdgeCpuMetrics?{splitEdgeCpuMetrics,fixtureTopology:"split-tls-edge-worker"}:{}),
+        ...(splitEdgeCpuMetrics?{splitEdgeCpuMetrics,fixtureTopology:partition?"cpu-partitioned-split-edge":"split-tls-edge-worker"}:{}),
+        ...(partition?{cpuPartition:partition}:{}),
         connectionMetrics,
         ...(mixedLoadWarmup > 0 ? { warmupRequests: mixedLoadWarmup } : {}),
         ...(executionProfile ? { executionProfile } : {}),

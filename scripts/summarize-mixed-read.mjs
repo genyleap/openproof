@@ -7,6 +7,7 @@ import path from "node:path";
 import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connections.mjs";
 import {profiles} from "./ci/executor-profiles.mjs";
 import {validateFixtureMetrics} from "./ci/fixture-cpu-accounting.mjs";
+import {validatePartition} from "./ci/benchmark-cpu-partition.mjs";
 
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
@@ -151,10 +152,14 @@ if(fixtureDiagnostic || records.some(r=>r.fixtureCpuMetrics!==undefined)){
 }
 const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
 let splitEdgeCpuComparison;
+const partition=process.env.OPENPROOF_E2E_CPU_PARTITION?validatePartition(JSON.parse(process.env.OPENPROOF_E2E_CPU_PARTITION)):null;
+const fixtureTopology=partition?"cpu-partitioned-split-edge":"split-tls-edge-worker";
 if(splitEdge || records.some(r=>r.splitEdgeCpuMetrics!==undefined||r.fixtureTopology!==undefined)){
   assert.ok(splitEdge&&fixtureDiagnostic&&singleHistorical&&["8","32"].includes(load));
   for(const r of records){
-    assert.equal(r.fixtureTopology,"split-tls-edge-worker");
+    assert.equal(r.fixtureTopology,fixtureTopology);
+    if(partition)assert.deepEqual(validatePartition(r.cpuPartition),partition);
+    else assert.equal(r.cpuPartition,undefined);
     validateFixtureMetrics(r.splitEdgeCpuMetrics,requests);
   }
   splitEdgeCpuComparison=Object.fromEntries(["wallMs","cpuUsec","loopActiveMs","loopIdleMs","loopUtilization"].map(k=>[k,summarize(k,r=>r.splitEdgeCpuMetrics)]));
@@ -165,7 +170,8 @@ const report={benchmark,baselineCommit,candidateCommit,
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
   ...(fixtureCpuComparison?{fixtureCpuComparison}:{}),
-  ...(splitEdgeCpuComparison?{splitEdgeCpuComparison,fixtureTopology:"split-tls-edge-worker"}:{}),
+  ...(splitEdgeCpuComparison?{splitEdgeCpuComparison,fixtureTopology}:{}),
+  ...(partition?{cpuPartition:partition}:{}),
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
   ...(edgePhaseComparison ? {edgePhaseComparison} : {}),
   routes:Object.fromEntries(routes.map(name=>[name,Object.fromEntries(

@@ -12,11 +12,11 @@ case "$mode" in
     BASE_DIR="${RUNNER_TEMP:?}/openproof-perf-baseline"
     loads=(1 8 32 128)
     ;;
-  postgres-cpu|historical-fixture|historical-split-edge)
+  postgres-cpu|historical-fixture|historical-split-edge|historical-cpu-partition)
     BASE_SHA=ccb396182936d717960fdca319999baf2f580ff9
     BASE_DIR="${RUNNER_TEMP:?}/openproof-perf-baseline"
     loads=(1 8 32 128)
-    if [[ "$mode" == historical-fixture || "$mode" == historical-split-edge ]]; then loads=(8 32); fi
+    if [[ "$mode" == historical-fixture || "$mode" == historical-split-edge || "$mode" == historical-cpu-partition ]]; then loads=(8 32); fi
     ;;
   native-native|native-mutation)
     BASE_SHA=9b5045eda94240d5e76e64616888e945ac40cf49
@@ -39,7 +39,7 @@ case "$mode" in
     ;;
   *) exit 2 ;;
 esac
-if [[ "$mode" == postgres-cpu || "$mode" == native-native || "$mode" == native-mutation || "$mode" == historical-fixture || "$mode" == historical-split-edge ]]; then
+if [[ "$mode" == postgres-cpu || "$mode" == native-native || "$mode" == native-mutation || "$mode" == historical-fixture || "$mode" == historical-split-edge || "$mode" == historical-cpu-partition ]]; then
     [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]] || exit 2
     requests=6144
     # Validate the local PostgreSQL 16 service against the running database
@@ -62,7 +62,7 @@ BASE="$BASE_DIR/cmake-build-gcc-release/apps/opp/opp"
 CAND="$ROOT/cmake-build-gcc-release/apps/opp/opp"
 [[ -x "$BASE" && -x "$CAND" ]] || exit 2
 grep -qx 'OPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
-if [[ "$mode" == native-native || "$mode" == postgres-cpu || "$mode" == native-mutation || "$mode" == historical-fixture || "$mode" == historical-split-edge ]]; then
+if [[ "$mode" == native-native || "$mode" == postgres-cpu || "$mode" == native-mutation || "$mode" == historical-fixture || "$mode" == historical-split-edge || "$mode" == historical-cpu-partition ]]; then
     grep -qx 'OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING:BOOL=ON' "$ROOT/cmake-build-gcc-release/CMakeCache.txt"
 fi
 OUT="$ROOT/integrated-native-matrix"
@@ -71,12 +71,23 @@ if [[ "$mode" == native-native ]]; then OUT="$ROOT/restricted-prepared-operation
 if [[ "$mode" == historical-split-edge ]]; then export OPENPROOF_E2E_SPLIT_TLS_EDGE=1; else unset OPENPROOF_E2E_SPLIT_TLS_EDGE; fi
 if [[ "$mode" == historical-fixture ]]; then OUT="$ROOT/historical-fixture-cpu-matrix"; export OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC=1; else unset OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC; fi
 if [[ "$mode" == historical-split-edge ]]; then OUT="$ROOT/historical-split-edge-matrix"; export OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC=1; fi
+if [[ "$mode" == historical-cpu-partition ]]; then
+    OUT="$ROOT/historical-cpu-partition-matrix"
+    export OPENPROOF_E2E_SPLIT_TLS_EDGE=1 OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC=1
+    [[ -n "${OPENPROOF_E2E_CPU_PARTITION:-}" ]] || exit 2
+else
+    unset OPENPROOF_E2E_CPU_PARTITION
+fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/prepared-single-handler-historical-matrix"; fi
 mkdir "$OUT"
 printf 'baseline_commit=%s\ncandidate_commit=%s\n' "$BASE_SHA" "$GITHUB_SHA" > "$OUT/provenance.txt"
 sha256sum "$BASE" "$CAND" >> "$OUT/provenance.txt"
 run_trial() (
     local side="$1" trial="$2" concurrency="$3" warmup="$4" output="$5" binary sha legacy db
+    local -a launcher=(node)
+    if [[ "$mode" == historical-cpu-partition ]]; then
+        launcher=(taskset -c "$OPENPROOF_E2E_FIXTURE_CPU_MASK" node)
+    fi
     local -a overrides
     case "$side" in
       baseline)
@@ -94,7 +105,7 @@ run_trial() (
         ;;
       candidate)
         binary="$CAND"; sha="$GITHUB_SHA"; legacy=0
-        if [[ "$mode" == postgres-cpu || "$mode" == native-mutation || "$mode" == historical-fixture || "$mode" == historical-split-edge ]]; then
+        if [[ "$mode" == postgres-cpu || "$mode" == native-mutation || "$mode" == historical-fixture || "$mode" == historical-split-edge || "$mode" == historical-cpu-partition ]]; then
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
         else
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
@@ -113,7 +124,7 @@ run_trial() (
       OPENPROOF_E2E_DATABASE_ACK=YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE \
       OPENPROOF_E2E_OPP="$binary" OPENPROOF_E2E_COMMIT="$sha" OPENPROOF_E2E_EXPECT_LEGACY_AUTH="$legacy" \
       OPENPROOF_E2E_LOAD_REQUESTS="$requests" OPENPROOF_E2E_LOAD_WARMUP="$warmup" OPENPROOF_E2E_LOAD_CONCURRENCY="$concurrency" \
-      OPENPROOF_E2E_METRICS_FILE="$output/$side-$trial.json" node "$ROOT/scripts/e2e-identity-platform.mjs"
+      OPENPROOF_E2E_METRICS_FILE="$output/$side-$trial.json" "${launcher[@]}" "$ROOT/scripts/e2e-identity-platform.mjs"
     [[ -s "$output/$side-$trial.json" ]]
 )
 for concurrency in "${loads[@]}"; do
@@ -135,7 +146,7 @@ for concurrency in "${loads[@]}"; do
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" single-handler-native-mutation
     elif [[ "$mode" == native-native ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" native-precision
-    elif [[ "$mode" == postgres-cpu || "$mode" == historical-fixture || "$mode" == historical-split-edge ]]; then
+    elif [[ "$mode" == postgres-cpu || "$mode" == historical-fixture || "$mode" == historical-split-edge || "$mode" == historical-cpu-partition ]]; then
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency" single-handler-historical-precision
     else
         node "$ROOT/scripts/summarize-mixed-read.mjs" "$output" "$BASE_SHA" "$GITHUB_SHA" "$concurrency"

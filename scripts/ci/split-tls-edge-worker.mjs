@@ -4,6 +4,7 @@ import {parentPort,workerData} from "node:worker_threads";
 import {createTlsEdge} from "./e2e-tls-edge.mjs";
 import {createConnectionAccounting} from "./mixed-read-connections.mjs";
 import {createEdgePhaseMetrics} from "./edge-phase-metrics.mjs";
+import {pinCurrentThread,assertThreadAffinity} from "./benchmark-cpu-partition.mjs";
 import {fixtureSnapshot,fixtureDelta} from "./fixture-cpu-accounting.mjs";
 let server,oppPort,collector,before,expected,busy=false;
 const connections=createConnectionAccounting();
@@ -14,7 +15,8 @@ parentPort.on("message",async ({id,action,args})=>{
     let result;
     switch(action){
       case "start":{
-        const {tlsKey,tlsCertificate,frontPort,oppPort:target}=workerData;
+        const {tlsKey,tlsCertificate,frontPort,oppPort:target,edgeCpus}=workerData;
+        if(edgeCpus)pinCurrentThread(edgeCpus);
         assert.ok(!server&&validPort(target)&&(frontPort===0||validPort(frontPort)));
         assert.equal(typeof process.threadCpuUsage,"function");
         oppPort=target;
@@ -27,9 +29,11 @@ parentPort.on("message",async ({id,action,args})=>{
         assert.ok(server&&!before&&validPort(args.oppPort));oppPort=args.oppPort;break;
       case "begin":
         assert.ok(server&&!before&&Number.isSafeInteger(args.requests)&&args.requests>0&&args.requests<=10000);
+        if(workerData.edgeCpus)assertThreadAffinity(workerData.edgeCpus);
         expected=args.requests;collector=createEdgePhaseMetrics(expected);connections.begin();before=fixtureSnapshot(true);break;
       case "finish":
         assert.ok(before&&args.requests===expected);
+        if(workerData.edgeCpus)assertThreadAffinity(workerData.edgeCpus);
         result={cpu:fixtureDelta(before,fixtureSnapshot(true),expected),connectionMetrics:connections.finish(expected),
           edgePhaseMetrics:collector.report()};
         assert.ok(result.edgePhaseMetrics,"Incomplete TLS edge measurement");

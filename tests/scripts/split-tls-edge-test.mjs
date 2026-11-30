@@ -7,6 +7,7 @@ import http from "node:http";
 import https from "node:https";
 import {execFileSync} from "node:child_process";
 import {startSplitEdge} from "../../scripts/ci/split-tls-edge.mjs";
+import {cpuMask} from "../../scripts/ci/benchmark-cpu-partition.mjs";
 import {validateFixtureMetrics} from "../../scripts/ci/fixture-cpu-accounting.mjs";
 import {validateConnectionMetrics} from "../../scripts/ci/mixed-read-connections.mjs";
 test("split event loop retains real TLS, forwarding and bounded measurement", {timeout:20000}, async()=>{
@@ -22,7 +23,9 @@ test("split event loop retains real TLS, forwarding and bounded measurement", {t
       "-days","1","-subj","/CN=127.0.0.1","-addext","subjectAltName=IP:127.0.0.1"],{stdio:"ignore"});
     await new Promise(resolve=>upstream.listen(0,"127.0.0.1",resolve));
     const oppPort=upstream.address().port;
-    edge=await startSplitEdge({tlsKey,tlsCertificate,oppPort,frontPort:0});
+    // Pin only the disposable worker (never the test runner or database).
+    const edgeCpus=process.platform==="linux"?[cpuMask(fs.readFileSync("/proc/self/status","utf8"))[0]]:undefined;
+    edge=await startSplitEdge({tlsKey,tlsCertificate,oppPort,frontPort:0,edgeCpus});
     const ca=fs.readFileSync(tlsCertificate);
     const request=()=>new Promise((resolve,reject)=>{
       const req=https.get({hostname:"127.0.0.1",port:edge.port,path:"/probe",ca,agent:false,timeout:3000},res=>{

@@ -188,6 +188,22 @@ try {
   assert.notEqual(fixtureRun().status,0,"Alternate topology must not be mixed");
   write("candidate",3,{...singleCandidate,fixtureCpuMetrics});
   assert.notEqual(splitRun().status,0,"Partial split evidence must fail");
+  const cpuPartition={client:[0],edge:[1],opp:[2],pg:[3]};
+  const partitionRecord={...splitRecord,fixtureTopology:"cpu-partitioned-split-edge",cpuPartition};
+  for(let i=1;i<=4;i++){
+    write("baseline",i,{...singleBaseline,...partitionRecord});
+    write("candidate",i,{...singleCandidate,...partitionRecord});
+  }
+  const partitionRun=()=>spawnSync(process.execPath,[script,dir,a,b,"32","single-handler-historical-precision"],{
+    encoding:"utf8",timeout:10000,env:{...process.env,OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC:"1",
+      OPENPROOF_E2E_SPLIT_TLS_EDGE:"1",OPENPROOF_E2E_CPU_PARTITION:JSON.stringify(cpuPartition)}});
+  r=partitionRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.fixtureTopology,"cpu-partitioned-split-edge");
+  assert.deepEqual(report.cpuPartition,cpuPartition);
+  assert.notEqual(splitRun().status,0,"Partitioned results are not unpinned results");
+  write("candidate",3,{...singleCandidate,...partitionRecord,cpuPartition:{...cpuPartition,pg:[4]}});
+  assert.notEqual(partitionRun().status,0,"CPU budgets must agree on both sides");
   const mutationRecord={...singleCandidate,benchmark:"openproof-isolated-e2e-mixed-mutation",
     routes:singleCandidate.routes.map(r=>r.name==="discovery"?{...r,name:"profile-mutation"}:r)};
   for(let i=1;i<=4;i++){write("baseline",i,{...mutationRecord,commit:a});write("candidate",i,mutationRecord);}
