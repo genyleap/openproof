@@ -45,6 +45,7 @@ const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
 const partitionJson=process.env.OPENPROOF_E2E_CPU_PARTITION;
 const directEngine=process.env.OPENPROOF_E2E_DIRECT_ENGINE==="1";
 const directSaturation=process.env.OPENPROOF_E2E_DIRECT_SATURATION==="1";
+const persistentTls=process.env.OPENPROOF_E2E_PERSISTENT_TLS==="1";
 const openLoopRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(process.env.OPENPROOF_E2E_OPEN_LOOP_RATE);
 const holdOpen = process.env.OPENPROOF_E2E_HOLD_OPEN === "1";
 const connectionFile = process.env.OPENPROOF_E2E_CONNECTION_FILE ?? "";
@@ -287,6 +288,7 @@ async function main() {
   const pgAccounting = pgCpuConfig(process.env, databaseName);
   const partition=partitionJson?validatePartition(JSON.parse(partitionJson)):null;
   if(openLoopRate!==null && (!partition || !allowedOfferedRate(openLoopRate,directEngine,directSaturation) || mixedLoadConcurrency!==128 || mixedLoadRequests!==6144 || mixedMutation || holdOpen))fail("Open-loop requires guarded CPU-partitioned historical matrix");
+  if(persistentTls && (directEngine || openLoopRate===null || !partition || !splitEdge || !fixtureDiagnostic || !pgAccounting || process.env.OPENPROOF_E2E_ADMISSION_128!=="1"))fail("Persistent TLS requires guarded isolated open-loop fixture");
   if(directSaturation && (!directEngine || process.env.OPENPROOF_E2E_ADMISSION_128!=="1"))fail("Direct saturation requires explicit bounded admission profile");
   if(directEngine && (openLoopRate===null || !partition || !pgAccounting || !fixtureDiagnostic || !splitEdge))fail("Direct engine requires guarded partitioned open-loop fixture");
   if(partition && (!splitEdge || !fixtureDiagnostic || !pgAccounting))fail("CPU partition requires guarded split edge matrix");
@@ -458,7 +460,7 @@ async function main() {
     fail("OPENPROOF_E2E_FRONT_PORT must be a valid TCP port");
   }
   if(splitEdge){
-    isolatedEdge=await startSplitEdge({tlsKey,tlsCertificate,oppPort,frontPort:requestedFrontPort,edgeCpus:partition?.edge});
+    isolatedEdge=await startSplitEdge({tlsKey,tlsCertificate,oppPort,frontPort:requestedFrontPort,edgeCpus:partition?.edge,persistentClient:persistentTls});
     if(partition)pinCurrentThread(partition.client);
     frontPort=isolatedEdge.port;
   }else frontPort = await listen(edgeServer, requestedFrontPort);
@@ -599,6 +601,7 @@ async function main() {
     }
   }
 
+  const persistentAgent=persistentTls?new https.Agent({keepAlive:true,maxSockets:128,maxTotalSockets:128,maxFreeSockets:32,timeout:4000}):undefined;
   let measureOpenLoop=false,measureDirect=false;
   const directConnections=createConnectionAccounting(["clientToOpp"]);
   function edgeRequest(requestPath, options = {}) {
@@ -614,7 +617,7 @@ async function main() {
         path: requestPath,
         method,
         headers:measureDirect?{...headers,host:`127.0.0.1:${oppPort}`,"x-forwarded-for":"127.0.0.1"}:headers,
-        ...(measureDirect?{agent:false}:{ca:certificate,rejectUnauthorized:true}),
+        ...(measureDirect?{agent:false}:{ca:certificate,rejectUnauthorized:true,...(persistentAgent?{agent:persistentAgent}:{})}),
         ...(measureOpenLoop?{signal:AbortSignal.timeout(10000)}:{}),
       }, (response) => {
         const chunks = [];
@@ -2061,14 +2064,14 @@ async function main() {
     if (metricsFile) {
       // Only non-sensitive aggregate metrics; no tokens, passwords or addresses.
       fs.writeFileSync(metricsFile, JSON.stringify({
-        benchmark: directSaturation?"openproof-isolated-direct-engine-saturation":directEngine?"openproof-isolated-direct-engine-open-loop":openLoopRate!==null?"openproof-isolated-e2e-open-loop":mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
+        benchmark: persistentTls?"openproof-isolated-persistent-tls-open-loop":directSaturation?"openproof-isolated-direct-engine-saturation":directEngine?"openproof-isolated-direct-engine-open-loop":openLoopRate!==null?"openproof-isolated-e2e-open-loop":mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
         commit: process.env.OPENPROOF_E2E_COMMIT ?? process.env.GITHUB_SHA ?? "local",
         timestamp: new Date().toISOString(),
         ...loadResult,
         ...loadResourceMetrics,
         ...(edgePhaseMetrics ? { edgePhaseMetrics } : {}),
         ...(fixtureCpuMetrics ? {fixtureCpuMetrics} : {}),
-        ...(splitEdgeCpuMetrics?{splitEdgeCpuMetrics,fixtureTopology:partition?"cpu-partitioned-split-edge":"split-tls-edge-worker"}:{}),
+        ...(splitEdgeCpuMetrics?{splitEdgeCpuMetrics,fixtureTopology:persistentTls?"cpu-partitioned-persistent-tls":partition?"cpu-partitioned-split-edge":"split-tls-edge-worker"}:{}),
         ...(partition?{cpuPartition:partition}:{}),
         ...(directEngine?{fixtureTopology:"cpu-partitioned-direct-engine"}:{}),
         connectionMetrics,
@@ -2111,6 +2114,7 @@ async function main() {
       });
     }
   } finally {
+    persistentAgent?.destroy();
     await stopOpp().catch(() => {});
     await ldapFixture?.close();
     await Promise.all([

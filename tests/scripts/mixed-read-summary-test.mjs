@@ -234,6 +234,25 @@ try {
   assert.notEqual(openRun().status,0,"Different admission budgets require explicit profile");
   write("candidate",3,{...singleCandidate,...openRecord});
   assert.notEqual(admissionRun().status,0,"Admission profile must match every pair");
+  const persistentRecord={...openRecord,benchmark:"openproof-isolated-persistent-tls-open-loop",
+    fixtureTopology:"cpu-partitioned-persistent-tls",connectionMetrics:{
+      clientToEdge:{assignments:6144,distinctSockets:24,firstSeenSockets:24,reusedAssignments:6120},
+      edgeToOpp:{assignments:6144,distinctSockets:6144,firstSeenSockets:6144,reusedAssignments:0}}};
+  for(let i=1;i<=4;i++){
+    write("baseline",i,{...singleBaseline,...persistentRecord,commit:a,executionProfile:singleBaseline.executionProfile});
+    write("candidate",i,{...singleCandidate,...persistentRecord,executionProfile:admissionProfile});
+  }
+  const persistentRun=()=>spawnSync(process.execPath,[script,dir,a,b,"128","single-handler-historical-open-loop"],{
+    encoding:"utf8",timeout:10000,env:{...process.env,OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC:"1",
+      OPENPROOF_E2E_SPLIT_TLS_EDGE:"1",OPENPROOF_E2E_CPU_PARTITION:JSON.stringify(cpuPartition),
+      OPENPROOF_E2E_OPEN_LOOP_RATE:"600",OPENPROOF_E2E_ADMISSION_128:"1",OPENPROOF_E2E_PERSISTENT_TLS:"1"}});
+  r=persistentRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.fixtureTopology,"cpu-partitioned-persistent-tls");
+  assert.notEqual(admissionRun().status,0,"Persistent TLS cannot be relabeled as original fixture");
+  write("candidate",3,{...singleCandidate,...persistentRecord,executionProfile:admissionProfile,
+    connectionMetrics:{...persistentRecord.connectionMetrics,clientToEdge:persistentRecord.connectionMetrics.edgeToOpp}});
+  assert.notEqual(persistentRun().status,0,"Require actual TLS socket reuse");
   const directRecord={...openRecord,benchmark:"openproof-isolated-direct-engine-open-loop",
     fixtureTopology:"cpu-partitioned-direct-engine",
     connectionMetrics:{clientToOpp:singleCandidate.connectionMetrics.edgeToOpp}};

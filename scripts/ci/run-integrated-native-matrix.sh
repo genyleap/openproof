@@ -88,10 +88,14 @@ if [[ "$mode" == historical-open-loop ]]; then
     matrix_dir=historical-open-loop-matrix
     if [[ "${OPENPROOF_E2E_DIRECT_ENGINE:-}" == 1 ]]; then matrix_dir=historical-direct-engine-matrix; fi
     if [[ "${OPENPROOF_E2E_DIRECT_SATURATION:-}" == 1 ]]; then matrix_dir=historical-direct-saturation-matrix; fi
+    if [[ "${OPENPROOF_E2E_PERSISTENT_TLS:-}" == 1 ]]; then
+      [[ "${OPENPROOF_E2E_DIRECT_ENGINE:-}" != 1 && "${OPENPROOF_E2E_ADMISSION_128:-}" == 1 ]] || exit 2
+      matrix_dir=historical-persistent-tls-matrix
+    fi
     mkdir -p "$ROOT/$matrix_dir"
     OUT="$ROOT/$matrix_dir/rate-$OPENPROOF_E2E_OPEN_LOOP_RATE"
 else
-    unset OPENPROOF_E2E_OPEN_LOOP_RATE OPENPROOF_E2E_DIRECT_ENGINE OPENPROOF_E2E_DIRECT_SATURATION
+    unset OPENPROOF_E2E_OPEN_LOOP_RATE OPENPROOF_E2E_DIRECT_ENGINE OPENPROOF_E2E_DIRECT_SATURATION OPENPROOF_E2E_PERSISTENT_TLS
 fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/prepared-single-handler-historical-matrix"; fi
 mkdir "$OUT"

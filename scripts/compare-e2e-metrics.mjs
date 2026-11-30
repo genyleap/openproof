@@ -10,6 +10,8 @@ const openRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(
 
 const directEngine=process.env.OPENPROOF_E2E_DIRECT_ENGINE==="1";
 const directSaturation=process.env.OPENPROOF_E2E_DIRECT_SATURATION==="1";
+const persistentTls=process.env.OPENPROOF_E2E_PERSISTENT_TLS==="1";
+if(persistentTls)assert.ok(!directEngine&&openRate!==null&&process.env.OPENPROOF_E2E_ADMISSION_128==="1");
 if(openRate!==null)assert.ok(allowedOfferedRate(openRate,directEngine,directSaturation));
 if(directSaturation)assert.ok(directEngine&&openRate!==null&&process.env.OPENPROOF_E2E_ADMISSION_128==="1");
 const legs=directEngine?["clientToOpp"]:connectionLegs;
@@ -22,7 +24,7 @@ if (!baselinePath || !candidatePath) {
 
 function readMetrics(file) {
   const metrics = JSON.parse(fs.readFileSync(file, "utf8"));
-  assert.equal(metrics.benchmark, directSaturation?"openproof-isolated-direct-engine-saturation":directEngine?"openproof-isolated-direct-engine-open-loop":openRate!==null?"openproof-isolated-e2e-open-loop":process.env.OPENPROOF_E2E_MIXED_MUTATION==="1"
+  assert.equal(metrics.benchmark, persistentTls?"openproof-isolated-persistent-tls-open-loop":directSaturation?"openproof-isolated-direct-engine-saturation":directEngine?"openproof-isolated-direct-engine-open-loop":openRate!==null?"openproof-isolated-e2e-open-loop":process.env.OPENPROOF_E2E_MIXED_MUTATION==="1"
     ?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
     "Unrecognized benchmark type");
   for (const field of ["requests", "concurrency", "requestsPerSecond",

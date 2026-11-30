@@ -1,20 +1,29 @@
 import http from "node:http";
 import https from "node:https";
-export function createTlsEdge({privateTlsKey,certificate,getPort,getCollector,connections}) {
-  return https.createServer(
+// RFC 9110 section 7.6.1: connection options belong to one hop only.
+export function endToEndHeaders(headers){
+  const copy={...headers};
+  const nominated=String(copy.connection??"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
+  for(const key of [...nominated,"connection","keep-alive","proxy-connection","proxy-authenticate",
+    "proxy-authorization","te","trailer","transfer-encoding","upgrade"])delete copy[key];
+  return copy;
+}
+export function createTlsEdge({privateTlsKey,certificate,getPort,getCollector,connections,persistentClient=false}) {
+  const server=https.createServer(
     { key: privateTlsKey, cert: certificate },
     (request, response) => {
       const oppPort=getPort();
       const phase = getCollector()?.start(performance.now());
       connections.observe("clientToEdge",request.socket);
       const headers = {
-        ...request.headers,
+        ...(persistentClient?endToEndHeaders(request.headers):request.headers),
         // Preserve the public TLS authority for the same-origin POST
         // contract; other fixture routes retain their historical Host.
         host: request.method === "POST" && request.url === "/account/password/upgrade"
           ? request.headers.host : `127.0.0.1:${oppPort}`,
         "x-forwarded-for": request.socket.remoteAddress,
       };
+      if(persistentClient)headers.connection="close";
       const forwarded = http.request({
         hostname: "127.0.0.1",
         port: oppPort,
@@ -25,11 +34,19 @@ export function createTlsEdge({privateTlsKey,certificate,getPort,getCollector,co
         // Connection: close. Use a fresh upstream socket to exclude stale
         // pooled-socket races, without changing the existing Agent behavior
         // in the default E2E or pinned comparative benchmark workload.
-        ...(process.env.OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_CONNECTIONS === "1"
+        ...(persistentClient || process.env.OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_CONNECTIONS === "1"
           ? { agent: false } : {}),
       }, (upstream) => {
         if (phase) phase.headers(performance.now());
-        const responseHeaders = { ...upstream.headers };
+        const responseHeaders = persistentClient?endToEndHeaders(upstream.headers):{...upstream.headers};
+        if(persistentClient){
+          // Only successful, length-delimited responses may retain the TLS hop.
+          // Preserve close on unknown framing or incomplete/error responses.
+          if(upstream.statusCode!==200 || !/^\d+$/.test(String(responseHeaders["content-length"]??"")))
+            response.setHeader("connection","close");
+          upstream.once("error",()=>response.destroy());
+          upstream.once("aborted",()=>response.destroy());
+        }
         responseHeaders["strict-transport-security"] = "max-age=31536000";
         response.writeHead(upstream.statusCode, responseHeaders);
         upstream.pipe(response);
@@ -60,14 +77,19 @@ export function createTlsEdge({privateTlsKey,certificate,getPort,getCollector,co
         const category = permitted.has(error?.code) ? error.code : "OTHER";
         const stage = !upstreamConnected ? "connect"
           : !upstreamRequestSent ? "send" : "response";
+        if(persistentClient && response.headersSent){response.destroy();return;}
         if (!response.headersSent) response.writeHead(502, {
+          ...(persistentClient?{connection:"close"}:{}),
           "content-type": "text/plain",
           "x-openproof-e2e-upstream-failure": category,
           "x-openproof-e2e-upstream-stage": stage,
         });
         response.end("identity upstream unavailable");
       });
+      if(persistentClient)response.once("close",()=>{if(!response.writableFinished)forwarded.destroy();});
       request.pipe(forwarded);
     },
   );
+  if(persistentClient){server.keepAliveTimeout=5000;server.maxRequestsPerSocket=256;}
+  return server;
 }

@@ -21,7 +21,7 @@ parentPort.on("message",async ({id,action,args})=>{
         assert.equal(typeof process.threadCpuUsage,"function");
         oppPort=target;
         server=createTlsEdge({privateTlsKey:fs.readFileSync(tlsKey),certificate:fs.readFileSync(tlsCertificate),
-          getPort:()=>oppPort,getCollector:()=>collector,connections});
+          getPort:()=>oppPort,getCollector:()=>collector,connections,persistentClient:workerData.persistentClient===true});
         await new Promise((resolve,reject)=>{server.once("error",reject);server.listen(frontPort,"127.0.0.1",resolve);});
         result={port:server.address().port};break;
       }
