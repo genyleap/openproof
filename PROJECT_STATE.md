@@ -157,3 +157,24 @@ gate, delayed and mutation gates. Do not substitute direct evidence for the
 original TLS gate. Native linked-only federated login compatibility distinction,
 release build/profile parity and stable schema artifact/upgrade qualification
 remain explicit release obligations. No main/dev merge, tag or deployment.
+
+### Frozen candidate qualification run 46437637223
+
+All five independent jobs (Debug, ASan, static, schema, LDAPS) passed, as did
+delayed I/O (12,000 responses). Historical and mixed-mutation gates failed;
+all 294,912 normalized responses verified. Historical C1/C8/C32/C128 paired
+median throughput +22.95/+4.64/+3.38/+5.64%, combined CPU
+-54.83/-58.41/-55.31/-56.62%, p99 -19.08/+4.94/-22.57/-9.67%.
+C8 p99 increased in all four pairs (worst +12.58%).
+Mixed mutation C1/C32 throughput +124.76/+7.20%, combined CPU -85.81/-2.22%,
+p99 -17.32/+0.38%, worst p99 +175.95/+16.75%. C1 first pair's profile
+mutation route p99 113.15 -> 281.60ms; cause not established. Keep all pairs.
+Persistent TLS #195 succeeded on rerun, 147,456 responses, 899.51 -> 899.88
+req/s at 900 offered, combined CPU -62.91%; C600 p99 +43.15%. Diagnostic only.
+
+Resolve build-profile drift: put both already measured compiler overrides in
+the checked-in gcc-release preset shared by ordinary CI and tagged release
+packaging; remove branch-dependent CI switches. CMake module defaults and
+Debug/ASan presets remain unchanged. No runtime defaults, gate thresholds,
+or production services changed. Requires full requalification and architecture
+package parity; do not treat this as a performance fix. NOT_APPROVED.

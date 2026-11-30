@@ -77,6 +77,12 @@ configured connection limit). Without it the historical admission formula
 is unchanged. The measured single-handler/admission-128 profile is not a
 production recommendation or a new default.
 
+The checked-in GCC 16 release preset selects the same limited-inlining
+compiler settings as the measured candidate. CI and tagged package builds
+must use that preset rather than branch-dependent overrides. Debug and
+sanitizer configurations retain their existing settings. This aligns build
+configuration, not executable provenance or cross-architecture approval.
+
 Direct loopback capacity evidence is separate from the original end-to-end
 historical efficiency gate. Do not relabel that evidence as release acceptance.
 The release candidate must pass its existing full correctness, security,

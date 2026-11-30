@@ -36,12 +36,14 @@
     {
       "name": "gcc-release",
       "displayName": "GCC 16 Release (production stability)",
-      "description": "Optimized production-stability build with experimental Contracts disabled.",
+      "description": "GCC 16 optimized release candidate with the measured Gateway and PostgreSQL transport inlining profile; experimental Contracts disabled.",
       "inherits": "gcc",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "RelWithDebInfo",
         "OPENPROOF_BUILD_TESTS": "ON",
-        "OPENPROOF_ENABLE_EXPERIMENTAL_CONTRACTS": "OFF"
+        "OPENPROOF_ENABLE_EXPERIMENTAL_CONTRACTS": "OFF",
+        "OPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING": "ON",
+        "OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING": "ON"
       }
     },
     {

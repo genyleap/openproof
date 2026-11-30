@@ -27,3 +27,18 @@ test("preserve each attempted qualification, not artifacts from skipped jobs",()
     assert.match(s,/if-no-files-found: error/);
   }
 });
+
+test("release CI and packaging use the same checked-in optimized preset",()=>{
+  const presets=JSON.parse(fs.readFileSync(new URL("../../CMakePresets.json",import.meta.url),"utf8"));
+  const release=presets.configurePresets.find(x=>x.name==="gcc-release");
+  for(const flag of ["OPENPROOF_EXPERIMENTAL_GATEWAY_LIMITED_INLINING","OPENPROOF_EXPERIMENTAL_POSTGRES_IO_LIMITED_INLINING"]){
+    assert.equal(release.cacheVariables[flag],"ON");
+    for(const preset of presets.configurePresets.filter(x=>x.name!=="gcc-release"))
+      assert.notEqual(preset.cacheVariables?.[flag],"ON");
+    assert.doesNotMatch(workflow,new RegExp("github.head_ref[^\\n]*"+flag));
+  }
+  const packaging=fs.readFileSync(new URL("../../.github/workflows/release.yml",import.meta.url),"utf8");
+  assert.match(workflow,/cmake --preset gcc-release/);
+  assert.match(packaging,/cmake --preset gcc-release/);
+  assert.doesNotMatch(packaging,/-DOPENPROOF_EXPERIMENTAL_(?:GATEWAY|POSTGRES_IO)_LIMITED_INLINING=OFF/);
+});
