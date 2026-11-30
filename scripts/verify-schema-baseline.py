@@ -243,6 +243,39 @@ def verify_runtime_upgrades(root, active, candidate_directory, binary, work, run
         ledger_query = ("SELECT version,encode(checksum,'hex'),applied_at::text "
                         "FROM openproof.schema_migrations ORDER BY version")
         before = set(query(ledger_query).splitlines())
+        # Rehearse the exact supported backup/restore tools on the RC7
+        # historical fixture. Keep the original RC7 database untouched.
+        # All DSNs point to this process's private Unix socket.
+        rc7_original = None
+        rc7_snapshot = None
+        def snapshot(database):
+            return tuple(canonical_dump(client("pg_dump", database, *options))
+                         for options in (("--schema-only", "--no-owner", "--no-privileges"),
+                                         ("--data-only", "--no-owner", "--no-privileges", "--inserts")))
+        if tag == "v1.1.0-rc7":
+            rc7_original = db
+            rc7_snapshot = snapshot(db)
+            restored = "rc7_restored_upgrade"
+            run("createdb", "-h", str(work), "-p", PORT, "-U", "postgres",
+                "-T", "template0", restored)
+            backup = work / "rc7-rehearsal.dump"
+            def local_dsn(database):
+                return f"host={work} port={PORT} user=postgres dbname={database}"
+            subprocess.run(["/usr/bin/bash", str(root / "scripts/backup-postgres.sh"), str(backup)],
+                           env={**env, "OPENPROOF_DATABASE_URL": local_dsn(db)},
+                           check=True, timeout=120)
+            if backup.stat().st_mode & 0o077:
+                raise ValueError("RC7 fixture backup is not private")
+            subprocess.run(["/usr/bin/bash", str(root / "scripts/restore-postgres.sh"), str(backup)],
+                           env={**env, "OPENPROOF_RESTORE_DATABASE_URL": local_dsn(restored),
+                                "OPENPROOF_RESTORE_ACK": "YES_RESTORE_TO_EMPTY_DATABASE"},
+                           check=True, timeout=120)
+            if snapshot(restored) != rc7_snapshot:
+                raise ValueError("RC7 restored schema/data differs from backup source")
+            db = restored
+            if set(query(ledger_query).splitlines()) != before:
+                raise ValueError("RC7 restore changed migration ledger")
+            print("PASS RC7 private backup/checksum/restore rehearsal", file=sys.stderr)
         test_env = dict(env)
         # The subprocess receives only the private Unix socket DSN, never the
         # ambient test/staging/production connection string.
@@ -274,6 +307,8 @@ def verify_runtime_upgrades(root, active, candidate_directory, binary, work, run
         actual_schema = canonical_dump(client("pg_dump", db, *schema_options))
         if actual_schema != expected_schema:
             raise ValueError(f"Historical upgraded schema differs from fresh schema: {tag}")
+        if rc7_original is not None and snapshot(rc7_original) != rc7_snapshot:
+            raise ValueError("RC7 source fixture changed during restored-copy upgrade")
         print(f"PASS historical upgrade {tag}: {len(neutral)} neutral, "
               f"{len(archived)} archived ledger records, {len(active)-len(neutral)} pending",
               file=sys.stderr)

@@ -178,3 +178,19 @@ packaging; remove branch-dependent CI switches. CMake module defaults and
 Debug/ASan presets remain unchanged. No runtime defaults, gate thresholds,
 or production services changed. Requires full requalification and architecture
 package parity; do not treat this as a performance fix. NOT_APPROVED.
+
+
+### RC7 isolated migration rehearsal (2026-12-01)
+
+Qualification-only branch based on d02373e. No runtime or production changes.
+Check actual official RC7 deb/bundle digests and pinned SQL on AMD64/ARM64.
+For the RC7 historical fixture, call supported backup and restore scripts on a
+private Unix-socket cluster, compare complete logical schema/data and ledger,
+upgrade only the restored copy with the existing compiled runtime migration
+test, then verify that the original fixture is unchanged. Existing historical
+schema, profile, owner membership, session and idempotence assertions remain.
+This is synthetic fixture data, not a production snapshot or full live-provider
+journey. Production backup, actual installed-binary/configuration parity,
+restore on a separately controlled host, consumer service tests and rollback
+rehearsal remain mandatory. The production identity service is read-only via
+Remote Ops; never bypass that policy. No release approval or cutover.

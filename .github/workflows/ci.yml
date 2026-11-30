@@ -38,6 +38,20 @@ jobs:
         run: python3 scripts/check-protocol-neutrality.py
       - name: Pinned release schema checksum inventory
         run: python3 scripts/inventory-release-schema.py --check
+      - name: Verify actual published RC7 packages on both architectures
+        if: github.head_ref == 'qualify/rc7-restore-rehearsal-20261201' || github.ref == 'refs/heads/qualify/rc7-restore-rehearsal-20261201'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets="$RUNNER_TEMP/openproof-rc7-official"
+          mkdir -p "$assets"
+          gh release download v1.1.0-rc7 --repo "$GITHUB_REPOSITORY" --dir "$assets"
+          for arch in amd64 arm64; do
+            python3 scripts/verify-migration-artifacts.py --release-tag v1.1.0-rc7 \
+              --sha256sums "$assets/SHA256SUMS" \
+              --deb "$assets/openproof_1.1.0-rc7_${arch}.deb" \
+              --bundle "$assets/openproof_1.1.0-rc7_linux_${arch}.tar.gz"
+          done
       - name: CSPRNG temporary entropy and zeroization regression
         run: node scripts/test-security-random-wipe.mjs
       - name: OpenAPI coverage
