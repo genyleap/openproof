@@ -5,6 +5,23 @@ import assert from "node:assert/strict";
 import {performance} from "node:perf_hooks";
 import {setTimeout as sleep} from "node:timers/promises";
 export const offeredRates=[300,600,900];
+const transportCodes=new Set(["ECONNRESET","ECONNREFUSED","EPIPE","ETIMEDOUT","EHOSTUNREACH","ENETUNREACH","ERR_STREAM_PREMATURE_CLOSE","ABORT_ERR"]);
+const stages=new Set(["connect","send","response"]);
+const routeNames=new Set(["readiness","discovery","jwks","userinfo","protected-proxy","introspection"]);
+function failure(kind,route,detail){
+  const name=routeNames.has(route)?route:"other";
+  return new Error("Open-loop "+kind+" failure: "+name+" "+detail);
+}
+function transportFailure(route,error){
+  return failure("transport",route,transportCodes.has(error?.code)?error.code:"OTHER");
+}
+function statusFailure(route,response){
+  const status=Number.isInteger(response?.status)&&response.status>=100&&response.status<=599?response.status:"invalid";
+  const code=response?.headers?.["x-openproof-e2e-upstream-failure"];
+  const stage=response?.headers?.["x-openproof-e2e-upstream-stage"];
+  return failure("HTTP",route,String(status)+(status===502?" "+(transportCodes.has(code)?code:"OTHER")+"/"+(stages.has(stage)?stage:"unknown"):""));
+}
+
 const quantiles=values=>{
   const sorted=[...values].sort((a,b)=>a-b);
   assert.ok(sorted.length>0);
@@ -31,13 +48,15 @@ export async function openLoopLoad(operations,{requests,rate,concurrency,validat
     const route=index%operations.length;
     lag.push(dispatched-due);
     let job;
+    const name=operations[route].name;
     job=Promise.resolve().then(()=>operations[route].run(index)).then(response=>{
       const end=performance.now();
-      assert.equal(response.status,200,"Open-loop HTTP status mismatch");
-      validate(operations[route].name,response,index);
+      if(response?.status!==200){error??=statusFailure(name,response);return;}
+      try{validate(name,response,index);}
+      catch{error??=failure("semantic",name,"response mismatch");return;}
       scheduled.push(end-due);service.push(end-dispatched);
       byRoute[route].latencies.push(end-due);
-    }).catch(()=>{error??=new Error("Open-loop response validation or transport failed");})
+    },cause=>{error??=transportFailure(name,cause);})
       .finally(()=>pending.delete(job));
     pending.add(job);maxInFlight=Math.max(maxInFlight,pending.size);
   }

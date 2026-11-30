@@ -19,11 +19,25 @@ test("fixed deadlines count queued work and retain every response under bounded 
 });
 test("transport, response validation and malformed evidence fail closed",async()=>{
   await assert.rejects(openLoopLoad([{name:"bad",run:async()=>({status:500})}],
-    {requests:4,rate:300,concurrency:2,validate:()=>{}}),/validation or transport failed/);
+    {requests:4,rate:300,concurrency:2,validate:()=>{}}),/HTTP failure: other 500/);
   await assert.rejects(openLoopLoad([{name:"bad",run:async()=>({status:200})}],
-    {requests:4,rate:300,concurrency:2,validate:()=>{throw new Error("private");}}),/validation or transport failed/);
+    {requests:4,rate:300,concurrency:2,validate:()=>{throw new Error("private");}}),/semantic failure: other response mismatch/);
   const r=await openLoopLoad([{name:"ok",run:async()=>({status:200})}],
     {requests:12,rate:300,concurrency:2,validate:()=>{}});
   assert.throws(()=>validateOpenLoop({...r,requestsPerSecond:r.requestsPerSecond+1},300,12,2));
   assert.throws(()=>validateOpenLoop({...r,openLoop:{...r.openLoop,dispatchLag:{p50Ms:1,p95Ms:0,p99Ms:2}}},300,12,2));
+});
+
+test("failure reports only allowlisted transport, route and status categories",async()=>{
+  const config={requests:4,rate:300,concurrency:2,validate:()=>{}};
+  const reject=async operation=>assert.rejects(openLoopLoad([operation],config),error=>{
+    assert.doesNotMatch(error.message,/private|token|secret/);
+    assert.match(error.message,/Open-loop/);return true;
+  });
+  await reject({name:"userinfo",run:async()=>{throw Object.assign(new Error("private"),{code:"ECONNRESET"});}});
+  await reject({name:"private",run:async()=>({status:502,headers:{
+    "x-openproof-e2e-upstream-failure":"secret","x-openproof-e2e-upstream-stage":"token"}})});
+  await assert.rejects(openLoopLoad([{name:"protected-proxy",run:async()=>({status:502,headers:{
+    "x-openproof-e2e-upstream-failure":"ECONNRESET","x-openproof-e2e-upstream-stage":"response"}})}],config),
+    /HTTP failure: protected-proxy 502 ECONNRESET\/response/);
 });

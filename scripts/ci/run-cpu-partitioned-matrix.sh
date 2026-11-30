@@ -22,8 +22,15 @@ group="$(systemctl show -p ControlGroup --value "$unit")"
 case "${1:-closed-loop}" in
   closed-loop) bash scripts/ci/run-integrated-native-matrix.sh historical-cpu-partition ;;
   open-loop)
+    failed=0
     for rate in 300 600 900; do
-      OPENPROOF_E2E_OPEN_LOOP_RATE="$rate" bash scripts/ci/run-integrated-native-matrix.sh historical-open-loop
-    done ;;
+      if OPENPROOF_E2E_OPEN_LOOP_RATE="$rate" bash scripts/ci/run-integrated-native-matrix.sh historical-open-loop; then
+        echo "Open-loop rate $rate completed"
+      else
+        echo "Open-loop rate $rate failed; preserving evidence"
+        failed=1
+      fi
+    done
+    exit "$failed" ;;
   *) exit 2 ;;
 esac
