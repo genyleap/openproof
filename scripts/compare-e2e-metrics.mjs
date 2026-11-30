@@ -4,6 +4,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connections.mjs";
+import {validateOpenLoop,offeredRates} from "./ci/open-loop-load.mjs";
+const openRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(process.env.OPENPROOF_E2E_OPEN_LOOP_RATE);
+if(openRate!==null)assert.ok(offeredRates.includes(openRate));
 
 const [baselinePath, candidatePath] = process.argv.slice(2);
 if (!baselinePath || !candidatePath) {
@@ -13,7 +16,7 @@ if (!baselinePath || !candidatePath) {
 
 function readMetrics(file) {
   const metrics = JSON.parse(fs.readFileSync(file, "utf8"));
-  assert.equal(metrics.benchmark, process.env.OPENPROOF_E2E_MIXED_MUTATION==="1"
+  assert.equal(metrics.benchmark, openRate!==null?"openproof-isolated-e2e-open-loop":process.env.OPENPROOF_E2E_MIXED_MUTATION==="1"
     ?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
     "Unrecognized benchmark type");
   for (const field of ["requests", "concurrency", "requestsPerSecond",
@@ -23,6 +26,8 @@ function readMetrics(file) {
       "Non-positive/nonfinite " + field);
   }
   assert.ok(metrics.requests >= metrics.concurrency);
+  if(openRate!==null)validateOpenLoop(metrics,openRate,metrics.requests,metrics.concurrency);
+  else assert.equal(metrics.openLoop,undefined);
   return metrics;
 }
 

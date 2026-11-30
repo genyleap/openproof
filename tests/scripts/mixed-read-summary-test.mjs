@@ -204,6 +204,24 @@ try {
   assert.notEqual(splitRun().status,0,"Partitioned results are not unpinned results");
   write("candidate",3,{...singleCandidate,...partitionRecord,cpuPartition:{...cpuPartition,pg:[4]}});
   assert.notEqual(partitionRun().status,0,"CPU budgets must agree on both sides");
+  const openRecord={...partitionRecord,benchmark:"openproof-isolated-e2e-open-loop",concurrency:128,warmupRequests:258,
+    requestsPerSecond:600,openLoop:{offeredRate:600,elapsedMs:10240,maxInFlight:32,
+      dispatchLag:{p50Ms:1,p95Ms:2,p99Ms:3},service:{p50Ms:1,p95Ms:2,p99Ms:3}}};
+  // These are synthetic schema tests, never benchmark evidence.
+  for(let i=1;i<=4;i++){
+    write("baseline",i,{...singleBaseline,...openRecord,commit:a,executionProfile:singleBaseline.executionProfile});
+    write("candidate",i,{...singleCandidate,...openRecord});
+  }
+  const openRun=()=>spawnSync(process.execPath,[script,dir,a,b,"128","single-handler-historical-open-loop"],{
+    encoding:"utf8",timeout:10000,env:{...process.env,OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC:"1",
+      OPENPROOF_E2E_SPLIT_TLS_EDGE:"1",OPENPROOF_E2E_CPU_PARTITION:JSON.stringify(cpuPartition),OPENPROOF_E2E_OPEN_LOOP_RATE:"600"}});
+  r=openRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.openLoopComparison.offeredRate,600);
+  assert.equal(report.openLoopComparison.delivery.candidate.meetsOfferedRate,true);
+  assert.notEqual(partitionRun().status,0,"Open-loop evidence cannot be relabeled");
+  write("candidate",3,{...singleCandidate,...openRecord,openLoop:{...openRecord.openLoop,offeredRate:900}});
+  assert.notEqual(openRun().status,0,"Offered rates must match");
   const mutationRecord={...singleCandidate,benchmark:"openproof-isolated-e2e-mixed-mutation",
     routes:singleCandidate.routes.map(r=>r.name==="discovery"?{...r,name:"profile-mutation"}:r)};
   for(let i=1;i<=4;i++){write("baseline",i,{...mutationRecord,commit:a});write("candidate",i,mutationRecord);}

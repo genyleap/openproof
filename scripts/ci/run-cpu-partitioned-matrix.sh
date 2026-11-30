@@ -19,4 +19,11 @@ sudo systemctl set-property --runtime "$unit" "AllowedCPUs=$pgMask"
 group="$(systemctl show -p ControlGroup --value "$unit")"
 [[ "$group" =~ ^/system\.slice/(system-postgresql\.slice/)?postgresql@16-main\.service$ ]] || exit 2
 [[ "$(cat "/sys/fs/cgroup$group/cpuset.cpus.effective")" == "$pgMask" ]] || exit 2
-bash scripts/ci/run-integrated-native-matrix.sh historical-cpu-partition
+case "${1:-closed-loop}" in
+  closed-loop) bash scripts/ci/run-integrated-native-matrix.sh historical-cpu-partition ;;
+  open-loop)
+    for rate in 300 600 900; do
+      OPENPROOF_E2E_OPEN_LOOP_RATE="$rate" bash scripts/ci/run-integrated-native-matrix.sh historical-open-loop
+    done ;;
+  *) exit 2 ;;
+esac

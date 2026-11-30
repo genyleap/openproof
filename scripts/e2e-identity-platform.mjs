@@ -20,6 +20,7 @@ import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import {fixtureSnapshot,fixtureDelta} from "./ci/fixture-cpu-accounting.mjs";
 import {createTlsEdge} from "./ci/e2e-tls-edge.mjs";
 import {startSplitEdge} from "./ci/split-tls-edge.mjs";
+import {openLoopLoad,offeredRates} from "./ci/open-loop-load.mjs";
 import {validatePartition,pinCurrentThread,assertThreadAffinity,assertTaskAffinity,assertPgPartition,assertFixtureAffinity} from "./ci/benchmark-cpu-partition.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {isDeepStrictEqual} from "node:util";
@@ -42,6 +43,7 @@ const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
 const fixtureDiagnostic=process.env.OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC==="1";
 const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
 const partitionJson=process.env.OPENPROOF_E2E_CPU_PARTITION;
+const openLoopRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(process.env.OPENPROOF_E2E_OPEN_LOOP_RATE);
 const holdOpen = process.env.OPENPROOF_E2E_HOLD_OPEN === "1";
 const connectionFile = process.env.OPENPROOF_E2E_CONNECTION_FILE ?? "";
 const realAuthMode = holdOpen && process.env.OPENPROOF_E2E_REAL_AUTH === "1";
@@ -282,9 +284,10 @@ async function main() {
   if (tableCount !== 0) fail("the E2E database must contain zero user tables before the run");
   const pgAccounting = pgCpuConfig(process.env, databaseName);
   const partition=partitionJson?validatePartition(JSON.parse(partitionJson)):null;
+  if(openLoopRate!==null && (!partition || !offeredRates.includes(openLoopRate) || mixedLoadConcurrency!==128 || mixedLoadRequests!==6144 || mixedMutation || holdOpen))fail("Open-loop requires guarded CPU-partitioned historical matrix");
   if(partition && (!splitEdge || !fixtureDiagnostic || !pgAccounting))fail("CPU partition requires guarded split edge matrix");
   if(splitEdge && !fixtureDiagnostic) fail("Split TLS edge requires the isolated fixture diagnostic");
-  if(fixtureDiagnostic && (!pgAccounting || mixedMutation || holdOpen || process.env.RUNNER_ENVIRONMENT!=="github-hosted" || !/^opp_e2e_int_[0-9]+_[0-9]+_(8|32)_[1-4]_(baseline|candidate)$/.test(databaseName)))
+  if(fixtureDiagnostic && (!pgAccounting || mixedMutation || holdOpen || process.env.RUNNER_ENVIRONMENT!=="github-hosted" || !(openLoopRate!==null?/^opp_e2e_int_[0-9]+_[0-9]+_128_[1-4]_(baseline|candidate)$/:/^opp_e2e_int_[0-9]+_[0-9]+_(8|32)_[1-4]_(baseline|candidate)$/).test(databaseName)))
     fail("Fixture CPU diagnostic requires an isolated historical CI matrix");
   if (mixedMutation && (!pgAccounting || process.env.RUNNER_ENVIRONMENT!=="github-hosted"
       || holdOpen || !/^opp_e2e_int_[0-9]+_[0-9]+_(1|32)_[1-4]_(baseline|candidate)$/.test(databaseName)))
@@ -592,6 +595,7 @@ async function main() {
     }
   }
 
+  let measureOpenLoop=false;
   function edgeRequest(requestPath, options = {}) {
     const method = options.method ?? "GET";
     const body = options.body ?? "";
@@ -607,8 +611,10 @@ async function main() {
         headers,
         ca: certificate,
         rejectUnauthorized: true,
+        ...(measureOpenLoop?{signal:AbortSignal.timeout(10000)}:{}),
       }, (response) => {
         const chunks = [];
+        response.on("error",reject);
         response.on("data", (chunk) => chunks.push(chunk));
         response.on("end", () => {
           options.jar?.apply(response.headers["set-cookie"]);
@@ -1769,7 +1775,11 @@ async function main() {
     const beforeLoadUsage = readOppUsage(oppProcess?.pid, "/proc", Boolean(pgAccounting));
     const beforePgCpu = pgAccounting && readPgCpu(pgAccounting);
     const fixtureBefore=fixtureDiagnostic?fixtureSnapshot():null;
-    loadResult = await concurrentSmoke(mixedOperations, mixedLoadRequests, mixedLoadConcurrency, validateMixedRead);
+    if(openLoopRate!==null){
+      measureOpenLoop=true;
+      try{loadResult=await openLoopLoad(mixedOperations,{requests:mixedLoadRequests,rate:openLoopRate,concurrency:mixedLoadConcurrency,validate:validateMixedRead});}
+      finally{measureOpenLoop=false;}
+    }else loadResult = await concurrentSmoke(mixedOperations, mixedLoadRequests, mixedLoadConcurrency, validateMixedRead);
     if(fixtureBefore) fixtureCpuMetrics=fixtureDelta(fixtureBefore,fixtureSnapshot(),loadResult.requests);
     const afterPgCpu = pgAccounting && readPgCpu(pgAccounting);
     if(partition){assertThreadAffinity(partition.client);assertFixtureAffinity([...partition.client,...partition.edge]);assertTaskAffinity(oppProcess.pid,partition.opp);assertPgPartition(pgAccounting.group,partition.pg);}
@@ -2041,7 +2051,7 @@ async function main() {
     if (metricsFile) {
       // Only non-sensitive aggregate metrics; no tokens, passwords or addresses.
       fs.writeFileSync(metricsFile, JSON.stringify({
-        benchmark: mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
+        benchmark: openLoopRate!==null?"openproof-isolated-e2e-open-loop":mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
         commit: process.env.OPENPROOF_E2E_COMMIT ?? process.env.GITHUB_SHA ?? "local",
         timestamp: new Date().toISOString(),
         ...loadResult,

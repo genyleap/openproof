@@ -8,17 +8,22 @@ import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connecti
 import {profiles} from "./ci/executor-profiles.mjs";
 import {validateFixtureMetrics} from "./ci/fixture-cpu-accounting.mjs";
 import {validatePartition} from "./ci/benchmark-cpu-partition.mjs";
+import {validateOpenLoop,offeredRates} from "./ci/open-loop-load.mjs";
 
 const [dir, baselineCommit, candidateCommit, load, comparison] = process.argv.slice(2);
 assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
 const matrix = load !== undefined;
-assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","single-handler-historical-precision","single-handler-native-mutation"].includes(comparison)), "Unsupported comparison");
-const singleHistorical=comparison==="single-handler-historical-precision";
+assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","single-handler-historical-precision","single-handler-native-mutation","single-handler-historical-open-loop"].includes(comparison)), "Unsupported comparison");
+const openLoop=comparison==="single-handler-historical-open-loop";
+const openRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(process.env.OPENPROOF_E2E_OPEN_LOOP_RATE);
+assert.equal(openLoop,openRate!==null);
+if(openLoop)assert.ok(offeredRates.includes(openRate)&&load==="128");
+const singleHistorical=comparison==="single-handler-historical-precision"||openLoop;
 const singleMutation=comparison==="single-handler-native-mutation";
 const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
 assert.equal(mixedMutation,singleMutation,"Mutation workload requires its distinct comparison");
 if(singleMutation) assert.ok(["1","32"].includes(load));
-const benchmark=mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read";
+const benchmark=openLoop?"openproof-isolated-e2e-open-loop":mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read";
 const precision = comparison === "scheduler-precision" || comparison === "native-precision" || singleHistorical || singleMutation;
 const nativePair = comparison === "native-native" || comparison === "native-precision";
 if (matrix) assert.ok(["1","8","32","128"].includes(load), "Unsupported matrix load");
@@ -66,6 +71,8 @@ function validate(record, commit) {
     assert.equal(matching[0].requests,requests/routes.length);
     latency(matching[0]);
   }
+  if(openLoop)validateOpenLoop(record,openRate,requests,concurrency);
+  else assert.equal(record.openLoop,undefined);
   return record;
 }
 const pairs=Array.from({length:pairCount},(_,i)=>{
@@ -146,7 +153,7 @@ const edgePhaseComparison = records.every(validEdge)
 const fixtureDiagnostic=process.env.OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC==="1";
 let fixtureCpuComparison;
 if(fixtureDiagnostic || records.some(r=>r.fixtureCpuMetrics!==undefined)){
-  assert.ok(singleHistorical && ["8","32"].includes(load),"Fixture CPU data is diagnostic only");
+  assert.ok(singleHistorical && (openLoop?load==="128":["8","32"].includes(load)),"Fixture CPU data is diagnostic only");
   for(const r of records) validateFixtureMetrics(r.fixtureCpuMetrics,requests);
   fixtureCpuComparison=Object.fromEntries(["wallMs","userCpuUsec","systemCpuUsec","cpuUsec","loopActiveMs","loopIdleMs","loopUtilization"].map(k=>[k,summarize(k,r=>r.fixtureCpuMetrics)]));
 }
@@ -154,8 +161,9 @@ const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
 let splitEdgeCpuComparison;
 const partition=process.env.OPENPROOF_E2E_CPU_PARTITION?validatePartition(JSON.parse(process.env.OPENPROOF_E2E_CPU_PARTITION)):null;
 const fixtureTopology=partition?"cpu-partitioned-split-edge":"split-tls-edge-worker";
+if(openLoop)assert.ok(partition&&splitEdge&&fixtureDiagnostic,"Open-loop requires verified partition topology");
 if(splitEdge || records.some(r=>r.splitEdgeCpuMetrics!==undefined||r.fixtureTopology!==undefined)){
-  assert.ok(splitEdge&&fixtureDiagnostic&&singleHistorical&&["8","32"].includes(load));
+  assert.ok(splitEdge&&fixtureDiagnostic&&singleHistorical&&(openLoop?load==="128":["8","32"].includes(load)));
   for(const r of records){
     assert.equal(r.fixtureTopology,fixtureTopology);
     if(partition)assert.deepEqual(validatePartition(r.cpuPartition),partition);
@@ -164,14 +172,28 @@ if(splitEdge || records.some(r=>r.splitEdgeCpuMetrics!==undefined||r.fixtureTopo
   }
   splitEdgeCpuComparison=Object.fromEntries(["wallMs","cpuUsec","loopActiveMs","loopIdleMs","loopUtilization"].map(k=>[k,summarize(k,r=>r.splitEdgeCpuMetrics)]));
 }
+const openLoopComparison=openLoop?{
+  offeredRate:openRate,
+  inFlightLimit:concurrency,
+  maxInFlight:summarize("maxInFlight",r=>r.openLoop),
+  dispatchLag:Object.fromEntries(["p50Ms","p95Ms","p99Ms"].map(k=>[k,summarize(k,r=>r.openLoop.dispatchLag)])),
+  service:Object.fromEntries(["p50Ms","p95Ms","p99Ms"].map(k=>[k,summarize(k,r=>r.openLoop.service)])),
+  // Diagnostic delivery criterion, NOT a release or application latency SLO.
+  delivery:Object.fromEntries(["baseline","candidate"].map(side=>[side,{
+    achievedRateMin:Math.min(...pairs.map(p=>p[side].requestsPerSecond)),
+    dispatchP99MaxMs:Math.max(...pairs.map(p=>p[side].openLoop.dispatchLag.p99Ms)),
+    meetsOfferedRate:pairs.every(p=>p[side].requestsPerSecond>=.98*openRate&&p[side].openLoop.dispatchLag.p99Ms<=5)
+  }]))
+}:null;
 const report={benchmark,baselineCommit,candidateCommit,
   pairCount,requestsPerRun:requests,concurrency,
-  ...(matrix ? {warmupRequests,comparison:singleMutation?"single-handler-native-mutation":singleHistorical?"single-handler-historical-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
+  ...(matrix ? {warmupRequests,comparison:openLoop?"single-handler-historical-open-loop":singleMutation?"single-handler-native-mutation":singleHistorical?"single-handler-historical-precision":precision?(nativePair?"native-precision":"scheduler-precision"):nativePair?"native-native":"historical-native"} : {}),
   metrics:Object.fromEntries(fields.map(k=>[k,summarize(k)])),
   diagnosticMetrics,
   ...(fixtureCpuComparison?{fixtureCpuComparison}:{}),
   ...(splitEdgeCpuComparison?{splitEdgeCpuComparison,fixtureTopology}:{}),
   ...(partition?{cpuPartition:partition}:{}),
+  ...(openLoopComparison?{openLoopComparison}:{}),
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
   ...(edgePhaseComparison ? {edgePhaseComparison} : {}),
   routes:Object.fromEntries(routes.map(name=>[name,Object.fromEntries(
