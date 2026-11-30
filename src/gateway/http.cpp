@@ -108,7 +108,7 @@ ServerConfig::ServerConfig(std::string bindAddress, std::uint16_t port,
                            foundation::Duration writeTimeout,
                            std::size_t maximumConnections, std::size_t workerThreads,
                            bool trustProxyClientIp, std::size_t handlerThreads,
-                           bool reactorPublicReads)
+                           bool reactorPublicReads, std::size_t pendingHandlers)
     : m_bindAddress(std::move(bindAddress)), m_port(port),
       m_headerLimitBytes(headerLimitBytes), m_bodyLimitBytes(bodyLimitBytes),
       m_readTimeout(readTimeout), m_writeTimeout(writeTimeout),
@@ -116,7 +116,10 @@ ServerConfig::ServerConfig(std::string bindAddress, std::uint16_t port,
       m_handlerThreads(handlerThreads == 0U
           ? std::clamp<std::size_t>(workerThreads * 4U, 4U, 16U) : handlerThreads),
       m_trustProxyClientIp(trustProxyClientIp),
-      m_reactorPublicReads(reactorPublicReads)
+      m_reactorPublicReads(reactorPublicReads),
+      m_pendingHandlers(pendingHandlers == 0U
+          ? std::min(maximumConnections, std::clamp<std::size_t>(workerThreads * 32U, 64U, 256U))
+          : pendingHandlers)
 {
 }
 
@@ -125,7 +128,7 @@ foundation::Result<ServerConfig> ServerConfig::create(
     std::size_t bodyLimitBytes, foundation::Duration readTimeout,
     foundation::Duration writeTimeout, std::size_t maximumConnections,
     std::size_t workerThreads, bool trustProxyClientIp,
-    std::size_t handlerThreads, bool reactorPublicReads)
+    std::size_t handlerThreads, bool reactorPublicReads, std::size_t pendingHandlers)
 {
     boost::system::error_code addressError;
     const asio::ip::address bindAddressValue = asio::ip::make_address(
@@ -135,14 +138,15 @@ foundation::Result<ServerConfig> ServerConfig::create(
         || readTimeout <= foundation::Duration::zero()
         || writeTimeout <= foundation::Duration::zero()
         || maximumConnections == 0U || workerThreads == 0U || workerThreads > 256U
-        || handlerThreads > 16U
+        || handlerThreads > 16U || pendingHandlers > 256U
+        || pendingHandlers > maximumConnections
         || (trustProxyClientIp && (addressError || !bindAddressValue.is_loopback()))) {
         return foundation::fail(foundation::ErrorCode::InvalidArgument,
                                 "The HTTP server configuration is invalid.");
     }
     return ServerConfig{std::move(bindAddress), port, headerLimitBytes, bodyLimitBytes,
                         readTimeout, writeTimeout, maximumConnections, workerThreads,
-                        trustProxyClientIp, handlerThreads, reactorPublicReads};
+                        trustProxyClientIp, handlerThreads, reactorPublicReads, pendingHandlers};
 }
 
 std::string_view ServerConfig::bindAddress() const noexcept { return m_bindAddress; }
@@ -156,6 +160,7 @@ std::size_t ServerConfig::workerThreads() const noexcept { return m_workerThread
 std::size_t ServerConfig::handlerThreads() const noexcept { return m_handlerThreads; }
 bool ServerConfig::trustProxyClientIp() const noexcept { return m_trustProxyClientIp; }
 bool ServerConfig::reactorPublicReads() const noexcept { return m_reactorPublicReads; }
+std::size_t ServerConfig::pendingHandlers() const noexcept { return m_pendingHandlers; }
 
 class BeastHttpServer::Implementation final {
 public:
@@ -297,8 +302,7 @@ public:
             }
             // Guard the executor queue: a slow provider/database must not turn
             // the maximum HTTP connection count into an unbounded work backlog.
-            const std::size_t pendingLimit = std::clamp<std::size_t>(
-                m_owner->m_config.workerThreads() * 32U, 64U, 256U);
+            const std::size_t pendingLimit = m_owner->m_config.pendingHandlers();
             const std::size_t outstanding = m_owner->m_pendingHandlers.fetch_add(
                 1U, std::memory_order_acq_rel);
             if (outstanding >= pendingLimit) {

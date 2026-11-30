@@ -113,7 +113,9 @@ run_trial() (
         ;;
       candidate)
         binary="$CAND"; sha="$GITHUB_SHA"; legacy=0
-        if [[ "$mode" == postgres-cpu || "$mode" == native-mutation || "$mode" == historical-fixture || "$mode" == historical-split-edge || "$mode" == historical-cpu-partition || "$mode" == historical-open-loop ]]; then
+        if [[ "$mode" == historical-open-loop && "${OPENPROOF_E2E_ADMISSION_128:-}" == 1 ]]; then
+          overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler-admission-128 OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1 OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS=128)
+        elif [[ "$mode" == postgres-cpu || "$mode" == native-mutation || "$mode" == historical-fixture || "$mode" == historical-split-edge || "$mode" == historical-cpu-partition || "$mode" == historical-open-loop ]]; then
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
         else
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
@@ -127,7 +129,7 @@ run_trial() (
     trap 'sudo -u postgres dropdb --if-exists "$db"' EXIT
     env -u OPENPROOF_EXPERIMENTAL_HANDLER_THREADS -u OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS \
       -u OPENPROOF_EXPERIMENTAL_CPU_BUDGET -u OPENPROOF_EXPERIMENTAL_REACTOR_THREADS \
-      -u OPENPROOF_E2E_EXECUTION_PROFILE "${overrides[@]}" \
+      -u OPENPROOF_E2E_EXECUTION_PROFILE -u OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS "${overrides[@]}" \
       OPENPROOF_E2E_POSTGRES="postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/$db" \
       OPENPROOF_E2E_DATABASE_ACK=YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE \
       OPENPROOF_E2E_OPP="$binary" OPENPROOF_E2E_COMMIT="$sha" OPENPROOF_E2E_EXPECT_LEGACY_AUTH="$legacy" \

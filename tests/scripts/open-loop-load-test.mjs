@@ -41,3 +41,12 @@ test("failure reports only allowlisted transport, route and status categories",a
     "x-openproof-e2e-upstream-failure":"ECONNRESET","x-openproof-e2e-upstream-stage":"response"}})}],config),
     /HTTP failure: protected-proxy 502 ECONNRESET\/response/);
 });
+
+test("listener admission rejection has a distinct fixed signature",async()=>{
+  const config={requests:4,rate:300,concurrency:2,validate:()=>{}};
+  await assert.rejects(openLoopLoad([{name:"jwks",run:async()=>({status:503,headers:{"retry-after":"1"},
+    body:'{"error":{"code":"UNAVAILABLE","message":"The server is busy."}}'})}],config),
+    /HTTP failure: jwks 503 listener-admission/);
+  await assert.rejects(openLoopLoad([{name:"jwks",run:async()=>({status:503,headers:{"retry-after":"1"},body:"private"})}],config),
+    error=>error.message==="Open-loop HTTP failure: jwks 503");
+});

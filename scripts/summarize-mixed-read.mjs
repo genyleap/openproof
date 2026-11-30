@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import {validateConnectionMetrics,connectionLegs} from "./ci/mixed-read-connections.mjs";
-import {profiles} from "./ci/executor-profiles.mjs";
+import {profiles,admissionProfile} from "./ci/executor-profiles.mjs";
 import {validateFixtureMetrics} from "./ci/fixture-cpu-accounting.mjs";
 import {validatePartition} from "./ci/benchmark-cpu-partition.mjs";
 import {validateOpenLoop,offeredRates} from "./ci/open-loop-load.mjs";
@@ -19,6 +19,8 @@ const openRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(
 assert.equal(openLoop,openRate!==null);
 if(openLoop)assert.ok(offeredRates.includes(openRate)&&load==="128");
 const singleHistorical=comparison==="single-handler-historical-precision"||openLoop;
+const admission128=process.env.OPENPROOF_E2E_ADMISSION_128==="1";
+if(admission128)assert.ok(openLoop,"Alternate admission profile requires open-loop diagnostic");
 const singleMutation=comparison==="single-handler-native-mutation";
 const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
 assert.equal(mixedMutation,singleMutation,"Mutation workload requires its distinct comparison");
@@ -50,9 +52,9 @@ function validate(record, commit) {
   if (matrix) {
     assert.equal(record.normalizedResponseChecks,requests,"Missing normalized response evidence");
     validateConnectionMetrics(record.connectionMetrics,requests);
-    const expectedProfile=singleMutation || (singleHistorical && commit===candidateCommit)?"single-handler":nativePair || commit===candidateCommit?"minimal":"auto";
+    const expectedProfile=admission128&&commit===candidateCommit?"single-handler-admission-128":singleMutation || (singleHistorical && commit===candidateCommit)?"single-handler":nativePair || commit===candidateCommit?"minimal":"auto";
     assert.equal(record.executionProfile?.name,expectedProfile,"Execution profile mismatch");
-    if(singleHistorical || singleMutation) assert.deepEqual(record.executionProfile,{name:expectedProfile,requestedOverrides:{...profiles[expectedProfile]}},"Execution profile override mismatch");
+    if(singleHistorical || singleMutation) assert.deepEqual(record.executionProfile,{name:expectedProfile,requestedOverrides:{...(expectedProfile==="single-handler-admission-128"?admissionProfile:profiles[expectedProfile])}},"Execution profile override mismatch");
   }
   for (const key of fields) {
     assert.ok(Number.isFinite(record[key]) && (key==="serverCpuTicksDelta" ? record[key]>=0 : record[key]>0),
@@ -194,6 +196,7 @@ const report={benchmark,baselineCommit,candidateCommit,
   ...(splitEdgeCpuComparison?{splitEdgeCpuComparison,fixtureTopology}:{}),
   ...(partition?{cpuPartition:partition}:{}),
   ...(openLoopComparison?{openLoopComparison}:{}),
+  ...(admission128?{admissionProfile:"single-handler-admission-128"}:{}),
   ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
   ...(edgePhaseComparison ? {edgePhaseComparison} : {}),
   routes:Object.fromEntries(routes.map(name=>[name,Object.fromEntries(

@@ -132,7 +132,7 @@ test("handler pool sizing is bounded, opt-in and preserves the historical defaul
   assert.match(app,/std::getenv\("OPENPROOF_EXPERIMENTAL_HANDLER_THREADS"\)/);
   assert.match(app,/parsed\.ptr != value\.data\(\) \+ value\.size\(\)/);
   assert.match(app,/handlerThreads < 1U \|\| handlerThreads > 16U/);
-  assert.match(app,/platform\.server\(\)\.trustProxyClientIp\(\), handlerThreads, reactorPublicReads\)/);
+  assert.match(app,/platform\.server\(\)\.trustProxyClientIp\(\), handlerThreads, reactorPublicReads, pendingHandlers\)/);
   assert.match(probe,/env -u OPENPROOF_EXPERIMENTAL_HANDLER_THREADS/);
   const order = probe.match(/^profiles=\(([^)]+)\)$/m);
   assert.ok(order, "explicit profile order");
@@ -195,4 +195,13 @@ test("CPU-budget qualification remains startup-only and opt-in",()=>{
   assert.match(capacity,/::sched_getaffinity\(/);
   assert.match(capacity,/current \/ "cpu\.max"/);
   assert.match(capacity,/part == "\.\."/);
+});
+
+test("pending admission budget is independently bounded and defaults to historical policy",()=>{
+  const app=read("apps/opp/main.cpp");
+  assert.match(app,/std::getenv\("OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS"\)/);
+  assert.match(server,/pendingHandlers > 256U/);
+  assert.match(server,/pendingHandlers > maximumConnections/);
+  assert.match(server,/pendingHandlers == 0U[\s\S]*?workerThreads \* 32U, 64U, 256U/);
+  assert.match(server,/pendingLimit = m_owner->m_config.pendingHandlers\(\)/);
 });

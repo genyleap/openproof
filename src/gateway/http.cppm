@@ -68,7 +68,8 @@ public:
            foundation::Duration readTimeout, foundation::Duration writeTimeout,
            std::size_t maximumConnections, std::size_t workerThreads,
            bool trustProxyClientIp = false,
-           std::size_t handlerThreads = 0U, bool reactorPublicReads = false);
+           std::size_t handlerThreads = 0U, bool reactorPublicReads = false,
+           std::size_t pendingHandlers = 0U);
 
     [[nodiscard]] std::string_view bindAddress() const noexcept;
     [[nodiscard]] std::uint16_t port() const noexcept;
@@ -82,6 +83,7 @@ public:
     [[nodiscard]] std::size_t handlerThreads() const noexcept;
     [[nodiscard]] bool trustProxyClientIp() const noexcept;
     [[nodiscard]] bool reactorPublicReads() const noexcept;
+    [[nodiscard]] std::size_t pendingHandlers() const noexcept;
 
 private:
     ServerConfig(std::string bindAddress, std::uint16_t port,
@@ -89,7 +91,7 @@ private:
                  foundation::Duration readTimeout, foundation::Duration writeTimeout,
                  std::size_t maximumConnections, std::size_t workerThreads,
                  bool trustProxyClientIp, std::size_t handlerThreads,
-                 bool reactorPublicReads);
+                 bool reactorPublicReads, std::size_t pendingHandlers);
     std::string m_bindAddress;
     std::uint16_t m_port{};
     std::size_t m_headerLimitBytes{};
@@ -101,6 +103,7 @@ private:
     std::size_t m_handlerThreads{};
     bool m_trustProxyClientIp{};
     bool m_reactorPublicReads{};
+    std::size_t m_pendingHandlers{};
 };
 
 class BeastHttpServer final {

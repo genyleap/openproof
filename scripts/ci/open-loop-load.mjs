@@ -19,7 +19,9 @@ function statusFailure(route,response){
   const status=Number.isInteger(response?.status)&&response.status>=100&&response.status<=599?response.status:"invalid";
   const code=response?.headers?.["x-openproof-e2e-upstream-failure"];
   const stage=response?.headers?.["x-openproof-e2e-upstream-stage"];
-  return failure("HTTP",route,String(status)+(status===502?" "+(transportCodes.has(code)?code:"OTHER")+"/"+(stages.has(stage)?stage:"unknown"):""));
+  const listenerBusy=status===503&&response?.headers?.["retry-after"]==="1"&&
+    response?.body==='{"error":{"code":"UNAVAILABLE","message":"The server is busy."}}';
+  return failure("HTTP",route,String(status)+(listenerBusy?" listener-admission":status===502?" "+(transportCodes.has(code)?code:"OTHER")+"/"+(stages.has(stage)?stage:"unknown"):""));
 }
 
 const quantiles=values=>{

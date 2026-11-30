@@ -1335,11 +1335,21 @@ addProtectedRoutes(gateway::Router& router,
         }
         reactorPublicReads = value == "1";
     }
+    std::size_t pendingHandlers = 0U;
+    if (const char* raw = std::getenv("OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS")) {
+        const auto count = openproof::app::runtime_capacity::positiveCount(raw);
+        if (!count || *count > 256U) {
+            reportStartupFailure(fnd::Error{fnd::ErrorCode::InvalidArgument,
+                "OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS must be an integer from 1 to 256."});
+            return ExitCode::ConfigurationError;
+        }
+        pendingHandlers = *count;
+    }
     auto serverConfig = gatewayHttp::ServerConfig::create(
         std::string{platform.server().bindAddress()}, platform.server().port(),
         64U * 1024U, 8U * 1024U * 1024U, std::chrono::seconds{15},
         std::chrono::seconds{15}, 4'096U, workers,
-        platform.server().trustProxyClientIp(), handlerThreads, reactorPublicReads);
+        platform.server().trustProxyClientIp(), handlerThreads, reactorPublicReads, pendingHandlers);
     if (!serverConfig) {
         reportStartupFailure(serverConfig.error());
         return ExitCode::ConfigurationError;
