@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {test} from "node:test";
 import {setTimeout as sleep} from "node:timers/promises";
-import {openLoopLoad,validateOpenLoop} from "../../scripts/ci/open-loop-load.mjs";
+import {openLoopLoad,validateOpenLoop,allowedOfferedRate,directSaturationRates} from "../../scripts/ci/open-loop-load.mjs";
 test("fixed deadlines count queued work and retain every response under bounded concurrency",async()=>{
   const seen=[];
   const operations=["first","second"].map(name=>({name,run:async index=>{await sleep(8);return {status:200,index};}}));
@@ -49,4 +49,21 @@ test("listener admission rejection has a distinct fixed signature",async()=>{
     /HTTP failure: jwks 503 listener-admission/);
   await assert.rejects(openLoopLoad([{name:"jwks",run:async()=>({status:503,headers:{"retry-after":"1"},body:"private"})}],config),
     error=>error.message==="Open-loop HTTP failure: jwks 503");
+});
+
+test("extended rates are confined to explicitly selected direct saturation",async()=>{
+  for(const rate of directSaturationRates){
+    assert.equal(allowedOfferedRate(rate,true,true),true);
+    assert.equal(allowedOfferedRate(rate,false,true),false);
+    assert.equal(allowedOfferedRate(rate,true,false),false);
+  }
+  assert.equal(allowedOfferedRate(900,true,true),false);
+  assert.equal(allowedOfferedRate(900,false,false),true);
+  assert.equal(allowedOfferedRate(2401,true,true),false);
+  const r=await openLoopLoad([{name:"jwks",run:async()=>({status:200})}],
+    {requests:24,rate:2400,concurrency:2,validate:()=>{}});
+  validateOpenLoop(r,2400,24,2);
+  assert.equal(r.normalizedResponseChecks,24);
+  await assert.rejects(openLoopLoad([{name:"jwks",run:async()=>({status:200})}],
+    {requests:24,rate:2401,concurrency:2,validate:()=>{}}));
 });

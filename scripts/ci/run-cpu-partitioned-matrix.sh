@@ -23,7 +23,12 @@ case "${1:-closed-loop}" in
   closed-loop) bash scripts/ci/run-integrated-native-matrix.sh historical-cpu-partition ;;
   open-loop)
     failed=0
-    for rate in 300 600 900; do
+    rates=(300 600 900)
+    if [[ "${OPENPROOF_E2E_DIRECT_SATURATION:-}" == 1 ]]; then
+      [[ "${OPENPROOF_E2E_DIRECT_ENGINE:-}" == 1 && "${OPENPROOF_E2E_ADMISSION_128:-}" == 1 ]] || exit 2
+      rates=(1200 1800 2400)
+    fi
+    for rate in "${rates[@]}"; do
       if OPENPROOF_E2E_OPEN_LOOP_RATE="$rate" bash scripts/ci/run-integrated-native-matrix.sh historical-open-loop; then
         echo "Open-loop rate $rate completed"
       else

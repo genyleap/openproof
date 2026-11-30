@@ -80,13 +80,18 @@ else
     unset OPENPROOF_E2E_CPU_PARTITION
 fi
 if [[ "$mode" == historical-open-loop ]]; then
-    [[ "${OPENPROOF_E2E_OPEN_LOOP_RATE:-}" =~ ^(300|600|900)$ ]] || exit 2
+    if [[ "${OPENPROOF_E2E_DIRECT_SATURATION:-}" == 1 ]]; then
+      [[ "${OPENPROOF_E2E_DIRECT_ENGINE:-}" == 1 && "${OPENPROOF_E2E_ADMISSION_128:-}" == 1 && "${OPENPROOF_E2E_OPEN_LOOP_RATE:-}" =~ ^(1200|1800|2400)$ ]] || exit 2
+    else
+      [[ "${OPENPROOF_E2E_OPEN_LOOP_RATE:-}" =~ ^(300|600|900)$ ]] || exit 2
+    fi
     matrix_dir=historical-open-loop-matrix
     if [[ "${OPENPROOF_E2E_DIRECT_ENGINE:-}" == 1 ]]; then matrix_dir=historical-direct-engine-matrix; fi
+    if [[ "${OPENPROOF_E2E_DIRECT_SATURATION:-}" == 1 ]]; then matrix_dir=historical-direct-saturation-matrix; fi
     mkdir -p "$ROOT/$matrix_dir"
     OUT="$ROOT/$matrix_dir/rate-$OPENPROOF_E2E_OPEN_LOOP_RATE"
 else
-    unset OPENPROOF_E2E_OPEN_LOOP_RATE OPENPROOF_E2E_DIRECT_ENGINE
+    unset OPENPROOF_E2E_OPEN_LOOP_RATE OPENPROOF_E2E_DIRECT_ENGINE OPENPROOF_E2E_DIRECT_SATURATION
 fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/prepared-single-handler-historical-matrix"; fi
 mkdir "$OUT"

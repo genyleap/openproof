@@ -20,7 +20,7 @@ import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
 import {fixtureSnapshot,fixtureDelta} from "./ci/fixture-cpu-accounting.mjs";
 import {createTlsEdge} from "./ci/e2e-tls-edge.mjs";
 import {startSplitEdge} from "./ci/split-tls-edge.mjs";
-import {openLoopLoad,offeredRates} from "./ci/open-loop-load.mjs";
+import {openLoopLoad,allowedOfferedRate} from "./ci/open-loop-load.mjs";
 import {validatePartition,pinCurrentThread,assertThreadAffinity,assertTaskAffinity,assertPgPartition,assertFixtureAffinity} from "./ci/benchmark-cpu-partition.mjs";
 import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {isDeepStrictEqual} from "node:util";
@@ -44,6 +44,7 @@ const fixtureDiagnostic=process.env.OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC==="1";
 const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
 const partitionJson=process.env.OPENPROOF_E2E_CPU_PARTITION;
 const directEngine=process.env.OPENPROOF_E2E_DIRECT_ENGINE==="1";
+const directSaturation=process.env.OPENPROOF_E2E_DIRECT_SATURATION==="1";
 const openLoopRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(process.env.OPENPROOF_E2E_OPEN_LOOP_RATE);
 const holdOpen = process.env.OPENPROOF_E2E_HOLD_OPEN === "1";
 const connectionFile = process.env.OPENPROOF_E2E_CONNECTION_FILE ?? "";
@@ -285,7 +286,8 @@ async function main() {
   if (tableCount !== 0) fail("the E2E database must contain zero user tables before the run");
   const pgAccounting = pgCpuConfig(process.env, databaseName);
   const partition=partitionJson?validatePartition(JSON.parse(partitionJson)):null;
-  if(openLoopRate!==null && (!partition || !offeredRates.includes(openLoopRate) || mixedLoadConcurrency!==128 || mixedLoadRequests!==6144 || mixedMutation || holdOpen))fail("Open-loop requires guarded CPU-partitioned historical matrix");
+  if(openLoopRate!==null && (!partition || !allowedOfferedRate(openLoopRate,directEngine,directSaturation) || mixedLoadConcurrency!==128 || mixedLoadRequests!==6144 || mixedMutation || holdOpen))fail("Open-loop requires guarded CPU-partitioned historical matrix");
+  if(directSaturation && (!directEngine || process.env.OPENPROOF_E2E_ADMISSION_128!=="1"))fail("Direct saturation requires explicit bounded admission profile");
   if(directEngine && (openLoopRate===null || !partition || !pgAccounting || !fixtureDiagnostic || !splitEdge))fail("Direct engine requires guarded partitioned open-loop fixture");
   if(partition && (!splitEdge || !fixtureDiagnostic || !pgAccounting))fail("CPU partition requires guarded split edge matrix");
   if(splitEdge && !fixtureDiagnostic) fail("Split TLS edge requires the isolated fixture diagnostic");
@@ -2059,7 +2061,7 @@ async function main() {
     if (metricsFile) {
       // Only non-sensitive aggregate metrics; no tokens, passwords or addresses.
       fs.writeFileSync(metricsFile, JSON.stringify({
-        benchmark: directEngine?"openproof-isolated-direct-engine-open-loop":openLoopRate!==null?"openproof-isolated-e2e-open-loop":mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
+        benchmark: directSaturation?"openproof-isolated-direct-engine-saturation":directEngine?"openproof-isolated-direct-engine-open-loop":openLoopRate!==null?"openproof-isolated-e2e-open-loop":mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
         commit: process.env.OPENPROOF_E2E_COMMIT ?? process.env.GITHUB_SHA ?? "local",
         timestamp: new Date().toISOString(),
         ...loadResult,

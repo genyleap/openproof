@@ -4,7 +4,11 @@
 import assert from "node:assert/strict";
 import {performance} from "node:perf_hooks";
 import {setTimeout as sleep} from "node:timers/promises";
-export const offeredRates=[300,600,900];
+export const offeredRates=Object.freeze([300,600,900]);
+export const directSaturationRates=Object.freeze([1200,1800,2400]);
+export function allowedOfferedRate(rate,direct,saturation){
+  return saturation?direct&&directSaturationRates.includes(rate):offeredRates.includes(rate);
+}
 const transportCodes=new Set(["ECONNRESET","ECONNREFUSED","EPIPE","ETIMEDOUT","EHOSTUNREACH","ENETUNREACH","ERR_STREAM_PREMATURE_CLOSE","ABORT_ERR"]);
 const stages=new Set(["connect","send","response"]);
 const routeNames=new Set(["readiness","discovery","jwks","userinfo","protected-proxy","introspection"]);
@@ -31,7 +35,7 @@ const quantiles=values=>{
 };
 export async function openLoopLoad(operations,{requests,rate,concurrency,validate}){
   assert.ok(Number.isSafeInteger(requests)&&requests>0&&requests<=6144);
-  assert.ok(Number.isSafeInteger(rate)&&rate>0&&rate<=900);
+  assert.ok(Number.isSafeInteger(rate)&&rate>0&&rate<=2400);
   assert.ok(Number.isSafeInteger(concurrency)&&concurrency>0&&concurrency<=128);
   assert.ok(operations.length>0&&requests%operations.length===0&&typeof validate==="function");
   const pending=new Set(),scheduled=[],service=[],lag=[];
