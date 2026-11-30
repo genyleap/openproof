@@ -8,6 +8,9 @@ import {validateOpenLoop,offeredRates} from "./ci/open-loop-load.mjs";
 const openRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(process.env.OPENPROOF_E2E_OPEN_LOOP_RATE);
 if(openRate!==null)assert.ok(offeredRates.includes(openRate));
 
+const directEngine=process.env.OPENPROOF_E2E_DIRECT_ENGINE==="1";
+const legs=directEngine?["clientToOpp"]:connectionLegs;
+if(directEngine)assert.ok(openRate!==null);
 const [baselinePath, candidatePath] = process.argv.slice(2);
 if (!baselinePath || !candidatePath) {
   console.error("Usage: node scripts/compare-e2e-metrics.mjs <baseline.json> <candidate.json>");
@@ -16,7 +19,7 @@ if (!baselinePath || !candidatePath) {
 
 function readMetrics(file) {
   const metrics = JSON.parse(fs.readFileSync(file, "utf8"));
-  assert.equal(metrics.benchmark, openRate!==null?"openproof-isolated-e2e-open-loop":process.env.OPENPROOF_E2E_MIXED_MUTATION==="1"
+  assert.equal(metrics.benchmark, directEngine?"openproof-isolated-direct-engine-open-loop":openRate!==null?"openproof-isolated-e2e-open-loop":process.env.OPENPROOF_E2E_MIXED_MUTATION==="1"
     ?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read",
     "Unrecognized benchmark type");
   for (const field of ["requests", "concurrency", "requestsPerSecond",
@@ -113,11 +116,11 @@ if (baseline.routes || candidate.routes) {
 }
 console.log("");
 if (baseline.connectionMetrics !== undefined || candidate.connectionMetrics !== undefined) {
-  validateConnectionMetrics(baseline.connectionMetrics,baseline.requests);
-  validateConnectionMetrics(candidate.connectionMetrics,candidate.requests);
+  validateConnectionMetrics(baseline.connectionMetrics,baseline.requests,legs);
+  validateConnectionMetrics(candidate.connectionMetrics,candidate.requests,legs);
   console.log("\n| Transport leg | Baseline first-seen / reused assignments | Candidate first-seen / reused assignments |");
   console.log("|---|---:|---:|");
-  for(const leg of connectionLegs){
+  for(const leg of legs){
     const a=baseline.connectionMetrics[leg],b=candidate.connectionMetrics[leg];
     console.log(`| ${leg} | ${a.firstSeenSockets} / ${a.reusedAssignments} | ${b.firstSeenSockets} / ${b.reusedAssignments} |`);
   }

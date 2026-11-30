@@ -15,6 +15,9 @@ assert.ok(process.argv.length >= 5 && process.argv.length <= 7);
 const matrix = load !== undefined;
 assert.ok(comparison === undefined || (matrix && ["native-native","scheduler-precision","native-precision","single-handler-historical-precision","single-handler-native-mutation","single-handler-historical-open-loop"].includes(comparison)), "Unsupported comparison");
 const openLoop=comparison==="single-handler-historical-open-loop";
+const directEngine=process.env.OPENPROOF_E2E_DIRECT_ENGINE==="1";
+const legs=directEngine?["clientToOpp"]:connectionLegs;
+if(directEngine)assert.ok(openLoop);
 const openRate=process.env.OPENPROOF_E2E_OPEN_LOOP_RATE===undefined?null:Number(process.env.OPENPROOF_E2E_OPEN_LOOP_RATE);
 assert.equal(openLoop,openRate!==null);
 if(openLoop)assert.ok(offeredRates.includes(openRate)&&load==="128");
@@ -25,7 +28,7 @@ const singleMutation=comparison==="single-handler-native-mutation";
 const mixedMutation=process.env.OPENPROOF_E2E_MIXED_MUTATION==="1";
 assert.equal(mixedMutation,singleMutation,"Mutation workload requires its distinct comparison");
 if(singleMutation) assert.ok(["1","32"].includes(load));
-const benchmark=openLoop?"openproof-isolated-e2e-open-loop":mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read";
+const benchmark=directEngine?"openproof-isolated-direct-engine-open-loop":openLoop?"openproof-isolated-e2e-open-loop":mixedMutation?"openproof-isolated-e2e-mixed-mutation":"openproof-isolated-e2e-mixed-read";
 const precision = comparison === "scheduler-precision" || comparison === "native-precision" || singleHistorical || singleMutation;
 const nativePair = comparison === "native-native" || comparison === "native-precision";
 if (matrix) assert.ok(["1","8","32","128"].includes(load), "Unsupported matrix load");
@@ -51,7 +54,7 @@ function validate(record, commit) {
   assert.equal(record.warmupRequests ?? 0,warmupRequests,"Warmup mismatch");
   if (matrix) {
     assert.equal(record.normalizedResponseChecks,requests,"Missing normalized response evidence");
-    validateConnectionMetrics(record.connectionMetrics,requests);
+    validateConnectionMetrics(record.connectionMetrics,requests,legs);
     const expectedProfile=admission128&&commit===candidateCommit?"single-handler-admission-128":singleMutation || (singleHistorical && commit===candidateCommit)?"single-handler":nativePair || commit===candidateCommit?"minimal":"auto";
     assert.equal(record.executionProfile?.name,expectedProfile,"Execution profile mismatch");
     if(singleHistorical || singleMutation) assert.deepEqual(record.executionProfile,{name:expectedProfile,requestedOverrides:{...(expectedProfile==="single-handler-admission-128"?admissionProfile:profiles[expectedProfile])}},"Execution profile override mismatch");
@@ -162,7 +165,7 @@ if(fixtureDiagnostic || records.some(r=>r.fixtureCpuMetrics!==undefined)){
 const splitEdge=process.env.OPENPROOF_E2E_SPLIT_TLS_EDGE==="1";
 let splitEdgeCpuComparison;
 const partition=process.env.OPENPROOF_E2E_CPU_PARTITION?validatePartition(JSON.parse(process.env.OPENPROOF_E2E_CPU_PARTITION)):null;
-const fixtureTopology=partition?"cpu-partitioned-split-edge":"split-tls-edge-worker";
+const fixtureTopology=directEngine?"cpu-partitioned-direct-engine":partition?"cpu-partitioned-split-edge":"split-tls-edge-worker";
 if(openLoop)assert.ok(partition&&splitEdge&&fixtureDiagnostic,"Open-loop requires verified partition topology");
 if(splitEdge || records.some(r=>r.splitEdgeCpuMetrics!==undefined||r.fixtureTopology!==undefined)){
   assert.ok(splitEdge&&fixtureDiagnostic&&singleHistorical&&(openLoop?load==="128":["8","32"].includes(load)));
@@ -170,9 +173,10 @@ if(splitEdge || records.some(r=>r.splitEdgeCpuMetrics!==undefined||r.fixtureTopo
     assert.equal(r.fixtureTopology,fixtureTopology);
     if(partition)assert.deepEqual(validatePartition(r.cpuPartition),partition);
     else assert.equal(r.cpuPartition,undefined);
-    validateFixtureMetrics(r.splitEdgeCpuMetrics,requests);
+    if(directEngine){assert.equal(r.splitEdgeCpuMetrics,undefined);assert.equal(r.edgePhaseMetrics,undefined);}
+    else validateFixtureMetrics(r.splitEdgeCpuMetrics,requests);
   }
-  splitEdgeCpuComparison=Object.fromEntries(["wallMs","cpuUsec","loopActiveMs","loopIdleMs","loopUtilization"].map(k=>[k,summarize(k,r=>r.splitEdgeCpuMetrics)]));
+  if(!directEngine)splitEdgeCpuComparison=Object.fromEntries(["wallMs","cpuUsec","loopActiveMs","loopIdleMs","loopUtilization"].map(k=>[k,summarize(k,r=>r.splitEdgeCpuMetrics)]));
 }
 const openLoopComparison=openLoop?{
   offeredRate:openRate,
@@ -195,9 +199,10 @@ const report={benchmark,baselineCommit,candidateCommit,
   ...(fixtureCpuComparison?{fixtureCpuComparison}:{}),
   ...(splitEdgeCpuComparison?{splitEdgeCpuComparison,fixtureTopology}:{}),
   ...(partition?{cpuPartition:partition}:{}),
+  ...(directEngine?{fixtureTopology}:{}),
   ...(openLoopComparison?{openLoopComparison}:{}),
   ...(admission128?{admissionProfile:"single-handler-admission-128"}:{}),
-  ...(matrix ? {connectionMetrics:Object.fromEntries(connectionLegs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
+  ...(matrix ? {connectionMetrics:Object.fromEntries(legs.map(leg=>[leg,Object.fromEntries(["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].map(key=>[key,summarize(key,r=>r.connectionMetrics[leg])]))]))} : {}),
   ...(edgePhaseComparison ? {edgePhaseComparison} : {}),
   routes:Object.fromEntries(routes.map(name=>[name,Object.fromEntries(
     ["p50Ms","p95Ms","p99Ms"].map(k=>[k,summarize(k,r=>r.routes.find(x=>x.name===name))]))])),

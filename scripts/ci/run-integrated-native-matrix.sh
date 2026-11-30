@@ -81,10 +81,12 @@ else
 fi
 if [[ "$mode" == historical-open-loop ]]; then
     [[ "${OPENPROOF_E2E_OPEN_LOOP_RATE:-}" =~ ^(300|600|900)$ ]] || exit 2
-    mkdir -p "$ROOT/historical-open-loop-matrix"
-    OUT="$ROOT/historical-open-loop-matrix/rate-$OPENPROOF_E2E_OPEN_LOOP_RATE"
+    matrix_dir=historical-open-loop-matrix
+    if [[ "${OPENPROOF_E2E_DIRECT_ENGINE:-}" == 1 ]]; then matrix_dir=historical-direct-engine-matrix; fi
+    mkdir -p "$ROOT/$matrix_dir"
+    OUT="$ROOT/$matrix_dir/rate-$OPENPROOF_E2E_OPEN_LOOP_RATE"
 else
-    unset OPENPROOF_E2E_OPEN_LOOP_RATE
+    unset OPENPROOF_E2E_OPEN_LOOP_RATE OPENPROOF_E2E_DIRECT_ENGINE
 fi
 if [[ "$mode" == postgres-cpu ]]; then OUT="$ROOT/prepared-single-handler-historical-matrix"; fi
 mkdir "$OUT"

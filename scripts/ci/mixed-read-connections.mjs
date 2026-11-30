@@ -3,10 +3,10 @@
 // connection: a socket already seen before measurement is reused.
 import assert from "node:assert/strict";
 export const connectionLegs=["clientToEdge","edgeToOpp"];
-export function validateConnectionMetrics(metrics,requests) {
+export function validateConnectionMetrics(metrics,requests,legs=connectionLegs) {
   assert.ok(Number.isSafeInteger(requests)&&requests>0);
-  assert.deepEqual(Object.keys(metrics).sort(),[...connectionLegs].sort());
-  for(const leg of connectionLegs){
+  assert.deepEqual(Object.keys(metrics).sort(),[...legs].sort());
+  for(const leg of legs){
     const value=metrics[leg];
     assert.deepEqual(Object.keys(value).sort(),["assignments","distinctSockets","firstSeenSockets","reusedAssignments"].sort());
     for(const n of Object.values(value)) assert.ok(Number.isSafeInteger(n)&&n>=0);
@@ -16,8 +16,8 @@ export function validateConnectionMetrics(metrics,requests) {
     assert.ok(value.distinctSockets>0);
   }
 }
-export function createConnectionAccounting(){
-  const seen=new Map(connectionLegs.map(leg=>[leg,new WeakSet()]));
+export function createConnectionAccounting(legs=connectionLegs){
+  const seen=new Map(legs.map(leg=>[leg,new WeakSet()]));
   let window;
   return {
     observe(leg,socket){
@@ -34,13 +34,13 @@ export function createConnectionAccounting(){
     },
     begin(){
       assert.equal(window,undefined,"Connection window already active");
-      window=new Map(connectionLegs.map(leg=>[leg,{assignments:0,distinctSockets:0,firstSeenSockets:0,reusedAssignments:0,sockets:new WeakSet()}]));
+      window=new Map(legs.map(leg=>[leg,{assignments:0,distinctSockets:0,firstSeenSockets:0,reusedAssignments:0,sockets:new WeakSet()}]));
     },
     finish(requests){
       assert.ok(window,"Connection window not active");
       const result=Object.fromEntries([...window].map(([leg,{sockets,...counts}])=>[leg,counts]));
       window=undefined;
-      validateConnectionMetrics(result,requests);
+      validateConnectionMetrics(result,requests,legs);
       return result;
     },
   };

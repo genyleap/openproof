@@ -234,6 +234,29 @@ try {
   assert.notEqual(openRun().status,0,"Different admission budgets require explicit profile");
   write("candidate",3,{...singleCandidate,...openRecord});
   assert.notEqual(admissionRun().status,0,"Admission profile must match every pair");
+  const directRecord={...openRecord,benchmark:"openproof-isolated-direct-engine-open-loop",
+    fixtureTopology:"cpu-partitioned-direct-engine",
+    connectionMetrics:{clientToOpp:singleCandidate.connectionMetrics.edgeToOpp}};
+  delete directRecord.splitEdgeCpuMetrics;
+  delete directRecord.edgePhaseMetrics;
+  for(let i=1;i<=4;i++){
+    const baseline={...singleBaseline,...directRecord,commit:a,executionProfile:singleBaseline.executionProfile};
+    const candidate={...singleCandidate,...directRecord,executionProfile:admissionProfile};
+    for(const r of [baseline,candidate]){delete r.splitEdgeCpuMetrics;delete r.edgePhaseMetrics;}
+    write("baseline",i,baseline);write("candidate",i,candidate);
+  }
+  const directRun=()=>spawnSync(process.execPath,[script,dir,a,b,"128","single-handler-historical-open-loop"],{
+    encoding:"utf8",timeout:10000,env:{...process.env,OPENPROOF_E2E_FIXTURE_CPU_DIAGNOSTIC:"1",
+      OPENPROOF_E2E_SPLIT_TLS_EDGE:"1",OPENPROOF_E2E_CPU_PARTITION:JSON.stringify(cpuPartition),
+      OPENPROOF_E2E_OPEN_LOOP_RATE:"600",OPENPROOF_E2E_ADMISSION_128:"1",OPENPROOF_E2E_DIRECT_ENGINE:"1"}});
+  r=directRun();assert.equal(r.status,0,r.stderr);
+  report=JSON.parse(fs.readFileSync(path.join(dir,"summary.json"),"utf8"));
+  assert.equal(report.fixtureTopology,"cpu-partitioned-direct-engine");
+  assert.ok(report.connectionMetrics.clientToOpp);
+  assert.equal(report.splitEdgeCpuComparison,undefined);
+  assert.notEqual(admissionRun().status,0,"Direct measurements cannot be relabeled as TLS evidence");
+  write("candidate",3,{...singleCandidate,...directRecord,executionProfile:admissionProfile,splitEdgeCpuMetrics:fixtureCpuMetrics});
+  assert.notEqual(directRun().status,0,"Direct measurement must not report nonexistent TLS phases");
   const mutationRecord={...singleCandidate,benchmark:"openproof-isolated-e2e-mixed-mutation",
     routes:singleCandidate.routes.map(r=>r.name==="discovery"?{...r,name:"profile-mutation"}:r)};
   for(let i=1;i<=4;i++){write("baseline",i,{...mutationRecord,commit:a});write("candidate",i,mutationRecord);}
