@@ -1,0 +1,37 @@
+# OpenProof internal C++ API reference; run from the repository root.
+PROJECT_NAME           = OpenProof
+PROJECT_BRIEF          = Native C++26 identity runtime
+OUTPUT_DIRECTORY       = build/doxygen
+INPUT                  = src apps docs/SOURCE_DOCUMENTATION.md
+FILE_PATTERNS          = *.cpp *.cppm *.hpp *.md
+EXTENSION_MAPPING      = cppm=C++
+RECURSIVE              = YES
+STRIP_FROM_PATH        = .
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = NO
+HIDE_UNDOC_MEMBERS     = NO
+HIDE_UNDOC_CLASSES     = NO
+JAVADOC_AUTOBRIEF      = YES
+MARKDOWN_SUPPORT       = YES
+USE_MDFILE_AS_MAINPAGE = docs/SOURCE_DOCUMENTATION.md
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_XML           = YES
+XML_OUTPUT             = xml
+GENERATE_LATEX         = NO
+HAVE_DOT               = YES
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO
+QUIET                  = YES
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = YES
+# Existing API gaps are recorded during adoption, not silently suppressed.
+WARN_AS_ERROR          = NO
+WARN_LOGFILE           = build/doxygen/warnings.log

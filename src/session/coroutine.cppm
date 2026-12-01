@@ -18,8 +18,8 @@ export namespace openproof::session {
 
 /** A bearer that was persisted by a native asynchronous session service. */
 struct CoroutineIssuedSession final {
-    SessionId id;
-    foundation::SecretString token;
+    SessionId id; ///< Persisted session identifier.
+    foundation::SecretString token; ///< Owned bearer; never log it.
 };
 
 /**
@@ -36,6 +36,11 @@ public:
     CoroutineSessionIssuer& operator=(const CoroutineSessionIssuer&) = delete;
     virtual ~CoroutineSessionIssuer() = default;
 
+    /** @brief Persists a session for trusted verified authentication.
+     * @param verification Borrowed proof; retain through completion.
+     * @param client Owned client context.
+     * @return Persisted grant or typed failure; no bearer on failed persistence.
+     */
     [[nodiscard]] virtual boost::asio::awaitable<
         foundation::Result<CoroutineIssuedSession>>
     issueAsync(const authentication::VerifiedAuthentication& verification,

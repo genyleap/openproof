@@ -11,6 +11,7 @@ operations:
 
 | Document | Purpose |
 |---|---|
+| [SOURCE_DOCUMENTATION.md](SOURCE_DOCUMENTATION.md) | C++ API documentation standard and Doxygen generation |
 | [BENCHMARKS.md](BENCHMARKS.md) | visual before/after performance comparison |
 | [HANDBOOK.md](HANDBOOK.md) | deployment + developer handbook, from install to language integration |
 | [AI_AND_MCP.md](AI_AND_MCP.md) | LLM/RAG guidance and the public documentation MCP boundary |

@@ -19,6 +19,7 @@ import openproof.session;
 
 namespace openproof::storage::postgres {
 
+/** @brief Move-only first-party session grant with an owned bearer secret. */
 class CoroutineSessionGrant final {
 public:
     CoroutineSessionGrant(session::SessionId id,
@@ -40,12 +41,11 @@ private:
 };
 
 /**
- * Nonblocking first-party session service backed by the native libpq
+ * @brief Nonblocking first-party session service backed by the native libpq
  * coroutine repository. Mirrors the security-relevant legacy SessionService
  * behavior, without implementing the delegated OAuth fallback.
  *
- * Not wired to live HTTP yet. Repository, clock and this service must
- * outlive every outstanding coroutine.
+ * Repository, clock and this service must outlive every outstanding coroutine.
  */
 class CoroutinePostgresSessionService final : public session::CoroutineReplacingSessionIssuer {
 public:
@@ -59,7 +59,7 @@ public:
     CoroutinePostgresSessionService(CoroutinePostgresSessionService&&) = delete;
     CoroutinePostgresSessionService& operator=(CoroutinePostgresSessionService&&) = delete;
 
-    // Provider-neutral native capability used by HTTP authentication.
+    /** @brief Persists a verified session before transferring its bearer to HTTP. */
     [[nodiscard]] boost::asio::awaitable<
         foundation::Result<session::CoroutineIssuedSession>>
     issueAsync(const authentication::VerifiedAuthentication& verification,
@@ -80,12 +80,15 @@ public:
                    const identity::provider::ClientContext& client,
                    const foundation::SecretString* previousToken);
 
+    /** @brief Validates an owned first-party bearer against the live repository. */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<session::Session>>
     authenticate(foundation::SecretString bearer);
 
+    /** @brief Rotates a live bearer using its keyed digest, not its raw bytes in SQL. */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<CoroutineSessionGrant>>
     rotate(foundation::SecretString bearer);
 
+    /** @brief Revokes a session by ID; callers enforce the appropriate authorization. */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     revoke(session::SessionId id);
 
@@ -95,6 +98,7 @@ public:
     [[nodiscard]] boost::asio::awaitable<foundation::Result<std::vector<session::Session>>>
     list(identity::core::IdentityId identity);
 
+    /** @brief Atomically revokes only a session owned by the supplied identity. */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     revokeOwned(identity::core::IdentityId identity, session::SessionId id);
 

@@ -17,16 +17,22 @@ struct pg_conn;
 
 namespace openproof::storage::postgres::async_detail {
 
-// A closed set of SQL operations is the only capability on a fixed-mode
-// connection. No request-derived SQL, session commands or migration scripts.
+/** @brief Closed set of operations permitted on a fixed-mode connection.
+ * @warning Request-derived SQL, session commands and migration scripts are excluded.
+ */
 enum class FixedOperation { None, Access, UserInfo, Client, Membership, SessionUse, Readiness, Count };
 
+/** @brief Owned SQL result projection; SQL NULL differs from an empty string. */
 struct QueryRows final {
     // SQL NULL is semantically distinct from an empty string.
     std::vector<std::vector<std::optional<std::string>>> rows;
     std::string commandTag;
 };
 
+/** @brief Single-owner asynchronous libpq session.
+ * @pre No two operations may overlap on the same session.
+ * @note Retain the connection until the pending awaitable completes.
+ */
 class AsyncConnection final {
 public:
     AsyncConnection(const AsyncConnection&) = delete;
@@ -35,22 +41,31 @@ public:
     AsyncConnection& operator=(AsyncConnection&&) = delete;
     ~AsyncConnection();
 
-    // PQconnectStart/PQconnectPoll use nonblocking socket polling. libpq's
-    // hostname resolution may still be synchronous on some platforms; fully
-    // async DNS must be verified separately before the release gate passes.
-    // Connection string remains owned by the coroutine until it completes.
+    /** @brief Establishes a libpq session using nonblocking socket polling.
+     * @param connectionString Owned parameters; may contain credentials.
+     * @param timeout Positive establishment budget including asynchronous hostname resolution.
+     * @return Exclusive ownership of the connected session on success.
+     * @note Setup is serialized on an Asio strand. Conninfo scrubbing is best-effort.
+     */
     static boost::asio::awaitable<std::unique_ptr<AsyncConnection>> connect(
         std::string connectionString, std::chrono::milliseconds timeout);
 
-    // Implements the nonblocking libpq send/flush/consume/result protocol.
-    // Throws sanitized errors; a timeout or cancellation invalidates the
-    // connection rather than returning a PGconn with unknown transaction state.
+    /** @brief Executes parameterized SQL through nonblocking libpq I/O.
+     * @param sql Trusted single statement; never concatenate untrusted input.
+     * @param params Owned values, with nullopt representing SQL NULL.
+     * @param timeout Positive operation budget.
+     * @return Owned result rows and command tag.
+     * @note Throws sanitized errors. Timeout or cancellation invalidates a
+     * connection whose transaction state cannot safely be reused.
+     */
     boost::asio::awaitable<QueryRows> query(
         std::string sql, std::vector<std::optional<std::string>> params,
         std::chrono::milliseconds timeout);
 
-    // Fixed-mode operation: statement identity and parameter count are
-    // selected internally. Only values are supplied by repository callers.
+    /** @brief Executes a closed-catalog operation on a fixed-mode connection.
+     * @details Statement identity and parameter arity are selected internally;
+     * repository callers supply values only.
+     */
     boost::asio::awaitable<QueryRows> queryFixed(
         FixedOperation operation, std::vector<std::optional<std::string>> params,
         std::chrono::milliseconds timeout);
@@ -58,17 +73,19 @@ public:
     // Internal diagnostics, valid only while owning the exclusive lease.
     [[nodiscard]] std::size_t preparedOperationCount() const noexcept;
 
-    // Startup-only trusted migration artifacts. Request data must always use
-    // the single-statement parameterized query API above. The caller must
-    // own an open transaction and check the final COMMIT command tag.
+    /** @brief Executes trusted startup migration SQL, never request-derived SQL.
+     * @pre Caller owns an open transaction and checks the final COMMIT command tag.
+     * @warning Use query() for single-statement parameterized request work.
+     */
     boost::asio::awaitable<void> executeMigrationScript(
         std::string sql,std::chrono::milliseconds timeout);
 
     [[nodiscard]] bool healthy() const noexcept;
     [[nodiscard]] bool inTransaction() const noexcept;
 
-    // Pool admission must require an idle transaction boundary, not merely
-    // CONNECTION_OK. No caller may share the same lease concurrently.
+    /** @brief Tests whether the session is healthy and transaction-idle for reuse.
+     * @pre The caller has exclusive ownership; no concurrent lease sharing.
+     */
     [[nodiscard]] bool reusable() const noexcept;
 
 private:

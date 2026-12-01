@@ -35,7 +35,7 @@ namespace async_detail { class AsyncConnection; }
 class CoroutineSessionAuthenticator;
 
 /**
- * Native PostgreSQL canonical identity finalizer.
+ * @brief Native PostgreSQL canonical identity finalizer.
  *
  * This opt-in adapter handles existing, explicitly linked identities only.
  * It denies self-provisioning rather than implicitly creating new identities.
@@ -121,6 +121,12 @@ public:
         return true;
     }
 
+    /** @brief Resolves an existing active external link in the configured tenant.
+     * @param outcome Verified provider proof; keep it alive until completion.
+     * @param completedAt Timestamp of the completed proof.
+     * @return Canonical owner after committed link/profile refresh, or typed failure.
+     * @warning Never provisions a new identity or converges by email equality.
+     */
     [[nodiscard]] boost::asio::awaitable<
         foundation::Result<identity::core::IdentityId>>
     finishLoginAsync(const identity::provider::AuthenticationOutcome& outcome,
@@ -157,9 +163,10 @@ public:
                   std::vector<identity::core::ExternalIdentityRef>>>>
     readConnectionsAsync(identity::core::IdentityId owner);
 
-    // Atomically detach an owned, registered authentication connection only
-    // when another registered sign-in method survives. Reset avatar selection
-    // in the same transaction; the provider catalog is an immutable snapshot.
+    /** @brief Atomically detaches an owned connection if another sign-in method survives.
+     * @details Resets avatar selection in the same transaction. The supplied
+     * provider catalog is an immutable snapshot.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     disconnectAsync(identity::core::IdentityId owner,
         identity::core::ExternalIdentityRef external,
@@ -208,8 +215,9 @@ public:
     revokeOAuthTokenAsync(std::string clientId,std::optional<std::string> clientDigest,
         std::string tokenDigest,foundation::Instant now);
 
-    // Rotate one refresh credential under the family lock. Return its
-    // immutable scopes only after commit. Reuse/expiry revokes the family.
+    /** @brief Rotates a refresh credential under its family lock.
+     * @return Immutable scopes only after commit. Reuse or expiry revokes the family.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<std::vector<std::string>>>
     rotateOAuthRefreshAsync(std::string clientId,std::optional<std::string> clientDigest,
         std::string presentedDigest,std::string accessDigest,std::string refreshDigest,

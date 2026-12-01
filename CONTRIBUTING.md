@@ -25,6 +25,13 @@ PostgreSQL integration tests require an explicitly configured disposable test
 database. Never point destructive test fixtures at production, staging or a
 shared development database.
 
+## C++ source documentation
+
+Follow [the Doxygen source documentation standard](docs/SOURCE_DOCUMENTATION.md).
+Every new or changed exported declaration must document its public contract in
+English, including ownership, lifetime and failure semantics where applicable.
+Generate and review the reference with Doxygen; do not hide documentation gaps.
+
 ## Security changes
 
 For security fixes, avoid publishing exploit details before a coordinated fix is

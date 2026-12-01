@@ -200,6 +200,11 @@ public:
         const CoroutineCanonicalIdentityFinalizer&) = delete;
     virtual ~CoroutineCanonicalIdentityFinalizer() = default;
 
+    /** @brief Completes native login for an explicitly linked verified subject.
+     * @param outcome Borrowed verified provider outcome; retain until completion.
+     * @param completedAt Proof completion time.
+     * @return Canonical identity or failure; never a successful unlinked login.
+     */
     [[nodiscard]] virtual boost::asio::awaitable<
         foundation::Result<identity::core::IdentityId>>
     finishLoginAsync(const provider::AuthenticationOutcome& outcome,
@@ -354,8 +359,10 @@ public:
     [[nodiscard]] foundation::Result<VerifiedAuthentication>
     acceptVerifiedEmail(const identity::core::ExternalIdentityRef& external);
 
-    // Called only by the trusted signup activation boundary, after its
-    // atomic proof consumption. Never resolve a different current owner.
+    /** @brief Accepts email verification only after trusted signup activation.
+     * @pre The signup activation boundary has atomically consumed the proof.
+     * @warning Never resolve a different owner than expectedOwner.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<VerifiedAuthentication>>
     acceptVerifiedEmailAsync(identity::core::ExternalIdentityRef external,
         identity::core::IdentityId expectedOwner);

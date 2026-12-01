@@ -27,13 +27,17 @@ struct PoolPermitDeleter final {
     }
 };
 
-// Internal, bounded coroutine pool. A channel token represents exactly one
-// exclusive connection slot, even when its physical PGconn must be replaced.
-// No condition_variable or blocking pool wait is permitted on the reactor.
-// Must outlive in-progress acquire() calls; leases can outlive the pool owner.
+/**
+ * @brief Bounded, nonblocking PostgreSQL connection admission.
+ * @details A channel token owns one exclusive slot independently of its physical
+ * connection. Admission never blocks the reactor on a condition variable.
+ * @note Keep the pool alive until pending acquire calls finish. Leases retain
+ * shared state and can outlive the pool owner.
+ */
 class AsyncConnectionPool final {
     struct State;
 public:
+    /** @brief Move-only exclusive connection permit; destruction returns its slot. */
     class Lease final {
     public:
         Lease(const Lease&) = delete;
@@ -42,6 +46,10 @@ public:
         Lease& operator=(Lease&&) = delete;
         ~Lease() noexcept;
 
+        /** @brief Borrows the connection; never retain it beyond the lease.
+         * @pre The lease owns a connection and has not been moved from.
+         * @note Do not overlap operations on the same connection.
+         */
         [[nodiscard]] AsyncConnection& connection() const noexcept;
     private:
         friend class AsyncConnectionPool;
@@ -56,6 +64,14 @@ public:
         std::unique_ptr<AsyncConnection> m_connection;
     };
 
+    /** @brief Creates a bounded pool with separate admission and connect budgets.
+     * @param executor Executor for asynchronous admission and connections.
+     * @param connectionString Owned libpq parameters; may contain secrets.
+     * @param maximumConnections Slot count in [1, 64].
+     * @param acquireTimeout Positive admission timeout.
+     * @param connectTimeout Positive connection establishment timeout.
+     * @throws std::invalid_argument Invalid connection string, capacity or timeout.
+     */
     AsyncConnectionPool(boost::asio::any_io_executor executor,
                         std::string connectionString, std::size_t maximumConnections,
                         std::chrono::milliseconds acquireTimeout,
@@ -64,19 +80,24 @@ public:
     AsyncConnectionPool& operator=(const AsyncConnectionPool&) = delete;
     ~AsyncConnectionPool() = default;
 
+    /** @brief Awaits an exclusive slot using configured admission/connect limits. */
     [[nodiscard]] boost::asio::awaitable<Lease> acquire();
 
-    // Operation-wide monotonic deadline: cap queue admission, connection
-    // establishment and session reset against the SAME caller budget.
-    // Existing callers retain acquire() compatibility behavior.
+    /** @brief Acquires a slot within the caller monotonic deadline.
+     * @param deadline Shared budget for queue admission, connect and session reset.
+     * @note The budget is never restarted between these phases.
+     */
     [[nodiscard]] boost::asio::awaitable<Lease> acquire(
         std::chrono::steady_clock::time_point deadline);
 
-    // Same bounded slots; fixed mode is isolated from general SQL by
-    // replacing the physical connection on a mode transition.
+    /** @brief Acquires a fixed-operation connection within the shared deadline.
+     * @details Replaces the physical connection on mode transitions to isolate SQL state.
+     */
     [[nodiscard]] boost::asio::awaitable<Lease> acquireFixed(
         std::chrono::steady_clock::time_point deadline);
+    /** @brief Returns the configured slot limit, not the current idle count. */
     [[nodiscard]] std::size_t capacity() const noexcept;
+    /** @brief Compares conninfo and admission/connect timeouts, not capacity. */
     [[nodiscard]] bool sameConnectionPolicy(const AsyncConnectionPool& other) const noexcept;
 
 private:

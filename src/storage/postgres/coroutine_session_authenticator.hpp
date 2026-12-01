@@ -11,8 +11,15 @@ namespace openproof::storage::postgres {
 namespace async_detail { class AsyncConnection; }
 class CoroutinePostgresCanonicalFinalizer;
 
+/** @brief Native first-party bearer verification backed by PostgreSQL.
+ * @note Repository, clock and authenticator must outlive pending awaitables.
+ * @warning Never send raw bearers or HMAC keys to SQL or client errors.
+ */
 class CoroutineSessionAuthenticator final : private session::SessionVerificationSource {
 public:
+    /** @brief Binds repository and clock and takes ownership of the HMAC key.
+     * @throws std::invalid_argument The key contains fewer than 32 bytes.
+     */
     CoroutineSessionAuthenticator(
         CoroutinePostgresSessionRepository& repository,
         const foundation::ClockSource& clock,
@@ -22,9 +29,10 @@ public:
     CoroutineSessionAuthenticator(CoroutineSessionAuthenticator&&) = delete;
     CoroutineSessionAuthenticator& operator=(CoroutineSessionAuthenticator&&) = delete;
 
-    // Own the raw bearer until its HMAC is calculated (before suspension).
-    // Return the real domain Session, validated by the native SQL repository.
-    // The public SessionService / HTTP path is NOT wired to this yet.
+    /** @brief Fingerprints a bearer before suspension and validates its live session.
+     * @param bearer Owned secret, destroyed before asynchronous SQL lookup.
+     * @return Validated domain session or typed authentication, crypto or storage error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<session::Session>>
     authenticate(foundation::SecretString bearer) const;
 
