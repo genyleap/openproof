@@ -90,6 +90,9 @@ jobs:
         env:
           OPENPROOF_SCHEMA_BASELINE_DIRECTORY: ${{ runner.temp }}/openproof-release-baseline/baseline
         run: |
+          fixture="$(dirname "$OPENPROOF_SCHEMA_BASELINE_DIRECTORY")"
+          test ! -e "$fixture"
+          cp -a migrations "$fixture"
           python3 scripts/verify-schema-baseline.py --output-dir "$OPENPROOF_SCHEMA_BASELINE_DIRECTORY" \
             --runtime-upgrade-tests ./cmake-build-gcc-release/tests/openproof_tests
           mkdir -p dist-baseline

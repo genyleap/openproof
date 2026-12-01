@@ -5,10 +5,10 @@
  * @details
  * Provides the library implementation used by the authentication HTTP target.
  *
- * @author      OpenProof contributors
+ * @author      Kambiz Asadzadeh
  * @since       11 Aug 2026
- * @copyright   Copyright (c) 2026 OpenProof contributors.
- * @license     No project-wide license is declared in this repository.
+ * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+ * @license     See LICENSE in repository root (MIT).
  */
 
 #include <boost/json/src.hpp>

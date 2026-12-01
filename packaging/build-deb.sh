@@ -78,6 +78,7 @@ if [[ -n "${OPENPROOF_SCHEMA_BASELINE_DIRECTORY:-}" ]]; then
 fi
 find "$PKG/opt/openproof/migrations" -type d -exec chmod 0755 {} +
 find "$PKG/opt/openproof/migrations" -type f -exec chmod 0644 {} +
+install -m 0644 "$ROOT/LICENSE" "$PKG/opt/openproof/LICENSE"
 install -m 0644 "$ROOT/docs/OPERATIONS.md" "$PKG/opt/openproof/docs/OPERATIONS.md"
 install -m 0644 "$ROOT/docs/CONFIGURATION.md" "$PKG/opt/openproof/docs/CONFIGURATION.md"
 install -m 0644 "$ROOT/docs/password-hashing-migration.md" "$PKG/opt/openproof/docs/password-hashing-migration.md"

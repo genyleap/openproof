@@ -5,10 +5,10 @@
  * @details
  * Provides asynchronous persistence operations for recovery-code state.
  *
- * @author      OpenProof contributors
+ * @author      Kambiz Asadzadeh
  * @since       08 Nov 2026
- * @copyright   Copyright (c) 2026 OpenProof contributors.
- * @license     No project-wide license is declared in this repository.
+ * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+ * @license     See LICENSE in repository root (MIT).
  */
 
 #include "async_recovery_code.hpp"

@@ -242,3 +242,7 @@ or production configuration secrets.
 
 Small, focused changes are preferred. Build and test the affected surface before
 opening a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+OpenProof is licensed under the [MIT License](LICENSE). Third-party components retain their respective licenses.

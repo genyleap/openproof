@@ -34,6 +34,10 @@ def main():
                 values[field] = matches[0].strip()
         if values.get("file") != name:
             failures.append(f"{name}: @file must match the repository-relative path")
+        if values.get("author") != "Kambiz Asadzadeh":
+            failures.append(f"{name}: incorrect project author")
+        if values.get("license") != "See LICENSE in repository root (MIT).":
+            failures.append(f"{name}: incorrect license notice")
         if not re.search(r"^ \* @details\n \* \S", header, re.M):
             failures.append(f"{name}: missing details text")
         try:

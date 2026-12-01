@@ -5,10 +5,10 @@
  * @details
  * Checks provider response data before it is used by authentication.
  *
- * @author      OpenProof contributors
+ * @author      Kambiz Asadzadeh
  * @since       20 Sep 2026
- * @copyright   Copyright (c) 2026 OpenProof contributors.
- * @license     No project-wide license is declared in this repository.
+ * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+ * @license     See LICENSE in repository root (MIT).
  */
 
 #pragma once

@@ -8,10 +8,10 @@
  * is the boundary that turns the provider SPI's documented obligations into
  * centrally enforced invariants.
  *
- * @author      OpenProof contributors
+ * @author      Kambiz Asadzadeh
  * @since       11 Aug 2026
- * @copyright   Copyright (c) 2026 OpenProof contributors.
- * @license     No project-wide license is declared in this repository.
+ * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+ * @license     See LICENSE in repository root (MIT).
  */
 
 export module openproof.authentication;

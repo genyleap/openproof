@@ -5,10 +5,10 @@
  * @details
  * Adapts readiness and liveness probes to asynchronous runtime checks.
  *
- * @author      OpenProof contributors
+ * @author      Kambiz Asadzadeh
  * @since       26 Nov 2026
- * @copyright   Copyright (c) 2026 OpenProof contributors.
- * @license     No project-wide license is declared in this repository.
+ * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+ * @license     See LICENSE in repository root (MIT).
  */
 
 #include <exception>

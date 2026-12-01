@@ -5,5 +5,6 @@
   "exports": "./openproof.js",
   "scripts": {
     "test": "node test.mjs"
-  }
+  },
+  "license": "MIT"
 }

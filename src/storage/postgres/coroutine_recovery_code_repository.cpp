@@ -5,10 +5,10 @@
  * @details
  * Adapts recovery-code domain storage to asynchronous PostgreSQL.
  *
- * @author      OpenProof contributors
+ * @author      Kambiz Asadzadeh
  * @since       08 Nov 2026
- * @copyright   Copyright (c) 2026 OpenProof contributors.
- * @license     No project-wide license is declared in this repository.
+ * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+ * @license     See LICENSE in repository root (MIT).
  */
 
 #include "async_pool.hpp"

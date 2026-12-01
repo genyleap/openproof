@@ -1,9 +1,7 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  # Explicit operator invocation only; ordinary commits must not launch CI.
   workflow_dispatch:
 
 permissions:

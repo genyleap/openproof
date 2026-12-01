@@ -26,10 +26,10 @@
  * the OpenProof gateway, when it exists, will depend on this module. This module will never
  * depend on the OpenProof gateway.
  *
- * @author      OpenProof contributors
+ * @author      Kambiz Asadzadeh
  * @since       05 Aug 2026
- * @copyright   Copyright (c) 2026 OpenProof contributors.
- * @license     No project-wide license is declared in this repository.
+ * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+ * @license     See LICENSE in repository root (MIT).
  */
 
 export module openproof.identity.core;

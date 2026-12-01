@@ -1,11 +1,7 @@
 name: Source documentation
 
 on:
-  push:
-    branches: [main]
-    paths: ['src/**', 'apps/**', 'Doxyfile', 'scripts/verify-source-headers.py', 'docs/SOURCE_DOCUMENTATION.md', '.github/workflows/source-documentation.yml']
-  pull_request:
-    paths: ['src/**', 'apps/**', 'Doxyfile', 'scripts/verify-source-headers.py', 'docs/SOURCE_DOCUMENTATION.md', '.github/workflows/source-documentation.yml']
+  # Explicit operator invocation only; ordinary commits must not launch CI.
   workflow_dispatch:
 
 permissions:

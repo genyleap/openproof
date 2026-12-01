@@ -35,17 +35,16 @@ brief and details:
      * Defines opaque internal identity keys and subject lifecycle
      * independent of providers.
      *
-     * @author      OpenProof contributors
+     * @author      Kambiz Asadzadeh
      * @since       05 Aug 2026
-     * @copyright   Copyright (c) 2026 OpenProof contributors.
-     * @license     No project-wide license is declared in this repository.
+     * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+     * @license     See LICENSE in repository root (MIT).
      */
 
 For existing files, the date is the earliest recorded Git addition of the
-current path (not the last modification date). Contributors are credited
-collectively; Git history retains individual attribution. Do not copy a
-license from another project or infer a license from repository visibility.
-Update the license notice only after an explicit licensing decision.
+current path (not the last modification date). The project author is
+Kambiz Asadzadeh. OpenProof is licensed under MIT; see the root LICENSE.
+Preserve any separate third-party notices and individual Git attribution.
 
 Run python3 scripts/verify-source-headers.py to check file header structure.
 
@@ -57,7 +56,7 @@ Install Doxygen and Graphviz. From the repository root:
     doxygen Doxyfile
 
 Open build/doxygen/html/index.html. XML output is under build/doxygen/xml.
-The Source documentation workflow uploads HTML, XML and warnings as an
+The manually triggered Source documentation workflow uploads HTML, XML and warnings as an
 Actions artifact. Generated output stays out of the Git repository.
 No public website or production service is changed.
 
