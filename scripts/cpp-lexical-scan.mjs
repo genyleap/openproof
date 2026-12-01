@@ -67,3 +67,20 @@ export function cppExecutableText(source) {
   }
   return result;
 }
+
+
+// The provider-neutrality audit deliberately inspects literals as well as
+// executable code. Exempt only the exact legal notice inside the leading
+// file-level Doxygen block, preserving offsets and every other reference.
+export function withoutFileCopyrightNotice(source) {
+  const lines = source.split("\n");
+  if (lines[0] !== "/*!" || !lines[1]?.startsWith(" * @file ")) return source;
+  const end = lines.indexOf(" */", 1);
+  if (end < 0) return source;
+  const notice = " * @copyright   Copyright (c) 2026 Genyleap.";
+  const matches = lines.slice(1, end).flatMap((line, index) =>
+    line === notice ? [index + 1] : []);
+  if (matches.length !== 1) return source;
+  lines[matches[0]] = " ".repeat(notice.length);
+  return lines.join("\n");
+}

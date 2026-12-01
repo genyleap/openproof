@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cppExecutableText } from "./cpp-lexical-scan.mjs";
+import { cppExecutableText, withoutFileCopyrightNotice } from "./cpp-lexical-scan.mjs";
 
 test("does not accept co_await or blocking calls in comments and literals", () => {
   const source = [
@@ -57,4 +57,25 @@ test("empty and unterminated comments cannot manufacture coroutine coverage", ()
     cppExecutableText("int main() {} /* co_await unreachable();"),
     /\bco_await\b/
   );
+});
+
+
+test("only the leading legal copyright notice is exempt from provider neutrality", () => {
+  const notice = " * @copyright   Copyright (c) 2026 Genyleap.";
+  const header = ["/*!", " * @file        src/example.cpp", notice, " */", ""].join("\n");
+  const forbidden = /\b(?:telegram|genycaster|genyleap)\b/i;
+  assert.doesNotMatch(withoutFileCopyrightNotice(header), forbidden);
+  assert.equal(withoutFileCopyrightNotice(header).length, header.length);
+  for (const body of [
+    'const char* tenant = "genyleap";',
+    'const char* provider = "telegram";',
+    'auto client = "genycaster";',
+    "// genyleap-specific policy",
+    notice
+  ]) {
+    assert.match(withoutFileCopyrightNotice(header + body), forbidden);
+  }
+  assert.match(withoutFileCopyrightNotice(header.replace(" */", notice + "\n */")), forbidden);
+  assert.match(withoutFileCopyrightNotice("int x;\n" + header), forbidden);
+  assert.match(withoutFileCopyrightNotice(header.replace(" */", "")), forbidden);
 });

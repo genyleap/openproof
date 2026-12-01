@@ -5,7 +5,7 @@
 // are independent mandatory gates documented in COROUTINE_ACCEPTANCE.md.
 import fs from "node:fs";
 import path from "node:path";
-import { cppExecutableText } from "./cpp-lexical-scan.mjs";
+import { cppExecutableText, withoutFileCopyrightNotice } from "./cpp-lexical-scan.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const segments = [
@@ -599,7 +599,7 @@ const checked = segments.map(([name, relative]) => {
     for(const [kind, regex] of checks)
       if(!regex.test(source))
         issues.push({line:0,kind:"missing "+kind,expression:regex.source});
-    if(/\b(?:telegram|genycaster|genyleap)\b/i.test(source))
+    if(/\b(?:telegram|genycaster|genyleap)\b/i.test(withoutFileCopyrightNotice(source)))
       issues.push({line:0,kind:"provider-specific canonical storage dependency",
         expression:"native canonical storage must be provider-neutral"});
   }
