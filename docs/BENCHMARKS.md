@@ -1,66 +1,54 @@
-# Native coroutine benchmark results
+# Performance: blocking vs coroutine
 
-Measured on the hosted CI runner, not the production server. Results compare
-the tested development bundle with the pinned historical blocking runtime;
-the historical reference is **not** the official RC7 release.
+**Overall: better throughput and substantially lower CPU. Higher memory use.
+One tail-latency regression. The strict performance gate was not met.**
 
-## Mixed-read historical comparison
+[Open the interactive dashboard](https://docs.genyleap.com/openproof/benchmarks.html) ·
+[فارسی](https://docs.genyleap.com/openproof/benchmarks.html?lang=fa) ·
+[Data](benchmark-data.json)
 
-[CI run 46460612714](https://github.com/genyleap/openproof/actions/runs/46460612714)
-· [artifact 15405148526](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15405148526)
+![Mixed-read comparison at concurrency 32 and delayed gateway throughput](benchmark-overview.svg)
 
-Candidate merge: 8cb95301cddf64bffc224cce6409f69fd5cb42ed.
-Source head: d02373e32292543b12b6bb374ed5ab0c949ada86.
-Candidate ELF SHA-256: 953acf47fdbb0937fce948a1518c97c91bd1991a9f055bf3f1fe4a88339a1c8f.
-Historical reference: ccb396182936d717960fdca319999baf2f580ff9.
-Historical ELF SHA-256: 68e0a5d23bd4fcd790175fff12a90760d0f01b3f1f962f9f07619a163a8ea699.
+## Mixed reads
 
-Four alternating matched pairs at each of C1, C8, C32 and C128;
-6,144 normalized response checks per trial, 196,608 across 32 trials.
-The benchmark uses its explicit single-reactor, single-handler
-configuration with bounded admission; not every deployment profile.
+| Concurrent requests | Throughput ↑ | Combined CPU ↓ | P99 latency ↓ | Memory ↓ | Strict gate |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | 16.51% more | 47.96% less | 8.53% less | 12.48% more | Pass |
+| 8 | 5.78% more | 53.71% less | 6.69% more | 12.96% more | Not met |
+| 32 | 5.38% more | 52.48% less | 14.40% less | 12.56% more | Not met |
+| 128 | 5.62% more | 53.03% less | 6.42% less | 12.79% more | Not met |
 
-| Concurrency | Historical req/s | Coroutine req/s | Throughput delta | p99 delta | OpenProof CPU/request | PostgreSQL CPU/request | Combined CPU/request | RSS delta |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 350.124 | 407.578 | +16.51% | -8.53% | -19.73% | -69.80% | -47.96% | +12.48% |
-| 8 | 441.257 | 465.602 | +5.78% | +6.69% | -24.33% | -73.13% | -53.71% | +12.96% |
-| 32 | 434.593 | 459.014 | +5.38% | -14.40% | -22.56% | -72.33% | -52.48% | +12.56% |
-| 128 | 434.403 | 458.718 | +5.62% | -6.42% | -24.72% | -72.54% | -53.03% | +12.79% |
+The arrows indicate the desired direction. Throughput improved at every load.
+CPU cost fell by 48–54% per request. P99 worsened at concurrency 8, and RSS
+increased at every load. The gate requires every paired trial to meet +10%
+throughput, at least 10% lower OpenProof CPU and no more than 5% P99 regression.
+Only concurrency 1 passed all three.
 
-Reported medians; paired percentage medians need not equal the ratio of
-separately aggregated medians. CPU reductions are normalized per request;
-combined CPU includes the OpenProof process and PostgreSQL service, not
-total host CPU. RSS increased.
+## Other workloads
 
-**Historical efficiency gate: FAIL.** Each matched pair must improve
-throughput by at least 10%, reduce OpenProof CPU/request by at least 10%
-and limit p99 regression to 5%. The C8/C32/C128 throughput results and C8
-p99 do not meet the stated targets. The operator deployment does not turn
-these measurements into a passing general release gate.
+- **Delayed gateway:** 76.84 → 404.61 requests/s (5.27×); P99 79.19% lower.
+- **Mixed reads and writes:** against an earlier native runtime, throughput
+  143.37% higher at C1 and 1.19% higher at C32; mutation gate passed.
 
-## Delayed gateway workload
+<details>
+<summary>Technical details and reproducibility</summary>
 
-Five matched trials, 600 requests per runtime per trial, concurrency 24,
-50 ms delayed upstream, 6,000 requests total, zero errors. Historical
-76.84 req/s vs candidate 404.61 req/s (+426.46%); p99 -79.19%.
-[Gateway artifact 15402270739](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15402270739).
-This is a gateway-specific I/O workload, not a protocol-wide speedup.
+Hosted CI run [46460612714](https://github.com/genyleap/openproof/actions/runs/46460612714).
+The historical blocking baseline is not the official RC7 binary. There are
+four paired runs per mixed-read concurrency (6,144 responses per run;
+196,608 responses across 32 runs). Gateway: five paired runs, 6,000 requests,
+C24 and a 50 ms upstream delay. All gateway requests completed without errors.
+Percent changes are paired medians, not ratios of independent medians.
+Combined CPU means OpenProof + PostgreSQL, not total host CPU.
+The measured profile used one reactor and one handler with bounded admission.
 
-## Authenticated mixed mutations
+- [Historical data artifact](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15405148526)
+- [Gateway artifact](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15402270739)
+- [Mutation artifact](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15406307780)
+- [Full original technical report](https://github.com/genyleap/openproof/blob/546b41667d5ddb0e9862e83c4a20795da184c0af/docs/BENCHMARKS.md)
+- [Migration qualification and operational limitations](RC7_COROUTINE_QUALIFICATION.md)
 
-The separate matched native control (ad6a8f0 prefix) was used for mixed
-reads and profile writes. C1 throughput +143.37%, p99 -69.19%, combined
-CPU/request -86.72%; C32 throughput +1.19%, p99 -0.79%, combined CPU/request
--2.31%. Mutation gate passed.
-[Artifact 15406307780](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15406307780).
+These are benchmark results, not live-server performance or general-release
+approval. The official published package remains RC7.
 
-## Reproduction and limits
-
-Use the pinned runner/build profile and baseline from
-the corresponding CI scripts. Historical matrix command:
-    bash scripts/ci/run-integrated-native-matrix.sh postgres-cpu
-
-Preserve raw workload and paired samples; do not compare directly
-with live server timing or instrumented diagnostics. Hosted artifacts
-are subject to retention limits. Production continuity evidence is in
-[RC7 qualification](RC7_COROUTINE_QUALIFICATION.md).
+</details>
