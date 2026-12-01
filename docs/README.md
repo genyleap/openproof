@@ -11,8 +11,7 @@ operations:
 
 | Document | Purpose |
 |---|---|
-| [Interactive performance dashboard](https://docs.genyleap.com/openproof/benchmarks.html) | visual before/after benchmarks, including trade-offs |
-| [BENCHMARKS.md](BENCHMARKS.md) | concise benchmark results and source data |
+| [BENCHMARKS.md](BENCHMARKS.md) | visual before/after performance comparison |
 | [HANDBOOK.md](HANDBOOK.md) | deployment + developer handbook, from install to language integration |
 | [AI_AND_MCP.md](AI_AND_MCP.md) | LLM/RAG guidance and the public documentation MCP boundary |
 | [INSTALLATION.md](INSTALLATION.md) | packaged installation and setup wizard |

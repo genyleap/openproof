@@ -17,8 +17,7 @@ control.
 >
 > The native runtime was deployed on 2026-12-01 after isolated RC7 migration
 > rehearsals. See [qualification](docs/RC7_COROUTINE_QUALIFICATION.md) and
-> [performance dashboard](https://docs.genyleap.com/openproof/benchmarks.html)
-> for a visual comparison, or [benchmark evidence](docs/BENCHMARKS.md). The installer still uses published releases.
+> [performance benchmarks](docs/BENCHMARKS.md) for a visual before/after comparison. The installer still uses published releases.
 
 ## What OpenProof includes
 
