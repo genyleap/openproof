@@ -94,11 +94,11 @@ curl -fsSL https://genyleap.com/install/openproof | sudo sh -s -- --no-setup
 sudo openproof setup
 ```
 
-Pin a published version (RC7 is the previous release; use 1.1.0 only after publication):
+Pin the current published stable version:
 
 ```bash
 curl -fsSL https://genyleap.com/install/openproof | \
-  sudo sh -s -- --version 1.1.0-rc7
+  sudo sh -s -- --version 1.1.0
 ```
 
 Use the RC channel explicitly:
@@ -337,11 +337,12 @@ sudo openproof config providers
 sudo openproof config delivery
 
 sudo openproof backup /var/backups/openproof.dump
-sudo openproof update
+sudo openproof upgrade --version 1.1.0
+sudo openproof upgrade --channel stable
 sudo openproof upgrade --channel rc
 ```
 
-Run `openproof doctor` after configuration, proxy, DNS or certificate changes.
+Before upgrading a production deployment, follow the [maintenance and backup procedure](INSTALLATION.md#production-upgrade-from-rc7). Run `openproof doctor` after configuration, proxy, DNS or certificate changes.
 
 ## 14. Production checklist
 

@@ -13,6 +13,68 @@ OpenProof on the target host and never installs a compiler, CMake, Boost, or oth
 build dependencies. If a matching prebuilt bundle is unavailable, installation
 fails explicitly instead of falling back to a source build.
 
+## Upgrade an existing installation
+
+OpenProof 1.1.0 is the current stable release. For standard installations,
+upgrade without repeating the setup wizard:
+
+```bash
+sudo openproof upgrade --version 1.1.0
+```
+
+To select the latest stable version automatically:
+
+```bash
+sudo openproof upgrade --channel stable
+```
+
+The updater verifies the bundle against SHA256SUMS, preserves existing
+configuration, and restarts previously running services. See the
+[release notes and downloads](https://github.com/genyleap/openproof/releases/tag/v1.1.0).
+
+### Production upgrade from RC7
+
+Schedule maintenance, block incoming traffic and stop all database writers.
+Back up the database, matching signing/encryption keys, configuration,
+current runtime and custom service/ingress files. Protect backups from
+unauthorized access and verify restoration before proceeding.
+
+```bash
+sudo openproof stop
+sudo install -d -m 0700 /var/backups/openproof
+sudo openproof backup "/var/backups/openproof/pre-1.1.0-$(date +%Y%m%d-%H%M%S).dump"
+```
+
+Verify the checksum and retain the matching secret store. A database dump
+alone is not a complete recovery backup.
+
+For a stopped service, use the package-only bootstrap path and then start
+the service. The management upgrade command itself runs a health check
+that expects a running service. Run the commands in order and continue only
+after each succeeds.
+
+```bash
+upgrade_script=$(mktemp)
+curl -fsSL https://genyleap.com/install/openproof -o "$upgrade_script"
+sudo sh "$upgrade_script" --version 1.1.0 --no-setup
+rm -f "$upgrade_script"
+sudo openproof start
+```
+
+After startup:
+
+```bash
+openproof version
+sudo openproof doctor
+```
+
+Keep traffic blocked until readiness, representative login and token flows
+pass. Do not simply reinstall RC7 against a migrated database. Rollback
+requires the matching pre-upgrade database, runtime, configuration and keys,
+and reconciliation of any writes after the backup. See [Operations](OPERATIONS.md)
+for backup and restore guidance. Custom deployments must use their own paths
+and service names.
+
 ## Supported systems
 
 The packaged installer currently targets:
@@ -98,11 +160,11 @@ curl -fsSL https://genyleap.com/install/openproof | sudo sh -s -- --no-setup
 sudo openproof setup
 \`\`\`
 
-Install an exact published version (for example, the previous RC7):
+Install an exact published stable version:
 
 \`\`\`bash
 curl -fsSL https://genyleap.com/install/openproof | \
-  sudo sh -s -- --version 1.1.0-rc7
+  sudo sh -s -- --version 1.1.0
 \`\`\`
 
 Select the newest release candidate explicitly:
@@ -201,9 +263,9 @@ openproof logs --follow
 sudo openproof config
 sudo openproof config providers
 
-sudo openproof update
+sudo openproof upgrade --channel stable
 sudo openproof upgrade --channel rc
-sudo openproof upgrade --version 1.1.0-rc7
+sudo openproof upgrade --version 1.1.0
 
 sudo openproof backup /var/backups/openproof.dump
 sudo openproof restore /var/backups/openproof.dump POSTGRES_URL
