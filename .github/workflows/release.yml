@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -22,7 +23,7 @@ jobs:
         run: |
           version="$(tr -d '[:space:]' < VERSION)"
           expected="v$version"
-          if [[ "${{ github.ref_name }}" != "$expected" ]]; then
+          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref_name }}" != "$expected" ]]; then
             echo "Tag ${{ github.ref_name }} does not match VERSION ($expected)." >&2
             exit 1
           fi
@@ -84,6 +85,27 @@ jobs:
           ./packaging/build-deb.sh cmake-build-gcc-release dist "${{ matrix.arch }}"
           ./packaging/build-bundle.sh cmake-build-gcc-release dist "${{ matrix.arch }}"
 
+      - name: Build and verify consolidated schema packages (staging)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          OPENPROOF_SCHEMA_BASELINE_DIRECTORY: ${{ runner.temp }}/openproof-release-baseline/baseline
+        run: |
+          python3 scripts/verify-schema-baseline.py --output-dir "$OPENPROOF_SCHEMA_BASELINE_DIRECTORY" \
+            --runtime-upgrade-tests ./cmake-build-gcc-release/tests/openproof_tests
+          mkdir -p dist-baseline
+          ./packaging/build-deb.sh cmake-build-gcc-release dist-baseline "${{ matrix.arch }}"
+          ./packaging/build-bundle.sh cmake-build-gcc-release dist-baseline "${{ matrix.arch }}"
+          python3 scripts/verify-migration-artifacts.py --source migrations \
+            --baseline-directory "$OPENPROOF_SCHEMA_BASELINE_DIRECTORY" \
+            --deb dist-baseline/openproof_*_"${{ matrix.arch }}".deb \
+            --bundle dist-baseline/openproof_*_linux_"${{ matrix.arch }}".tar.gz
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: openproof-consolidated-${{ matrix.arch }}
+          path: dist-baseline/
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         with:
           name: openproof-${{ matrix.arch }}
@@ -93,6 +115,7 @@ jobs:
           if-no-files-found: error
 
   publish:
+    if: github.event_name == 'push'
     name: Publish GitHub Release
     needs: [validate, build]
     runs-on: ubuntu-24.04

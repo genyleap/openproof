@@ -98,7 +98,7 @@ curl -fsSL https://genyleap.com/install/openproof | sudo sh -s -- --no-setup
 sudo openproof setup
 \`\`\`
 
-Install an exact version:
+Install an exact published version (for example, the previous RC7):
 
 \`\`\`bash
 curl -fsSL https://genyleap.com/install/openproof | \

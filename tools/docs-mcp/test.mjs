@@ -8,6 +8,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 const cwd = dirname(fileURLToPath(import.meta.url));
+const expectedRelease = readFileSync(join(cwd, '../../VERSION'), 'utf8').trim();
 // Prevent regression to GHSA-rmxm-3fg6-px4f (CWE-174): the affected
 // transitive Hono adapter could decode a static path twice.
 const lock = JSON.parse(readFileSync(join(cwd, 'package-lock.json'), 'utf8'));
@@ -34,14 +35,14 @@ try {
     try {
       const response = await fetch(endpoint + '/health', { signal: AbortSignal.timeout(600) });
       const health = await response.json();
-      if (response.ok && health.ok === true && health.openproofRelease === '1.1.0-rc7') {
+      if (response.ok && health.ok === true && health.openproofRelease === expectedRelease) {
         ready = true;
         break;
       }
     } catch {}
     await sleep(150);
   }
-  assert.ok(ready, 'docs server must report RC6 health');
+  assert.ok(ready, 'docs server must report the repository version');
   client = new Client({name: 'openproof-docs-regression', version: '1.0.0'});
   const transport = new StreamableHTTPClientTransport(new URL(endpoint + '/mcp'));
   await client.connect(transport);
@@ -57,7 +58,7 @@ try {
   }
   const sources = await client.callTool({name:'get_openproof_sources',arguments:{}});
   assert.equal(sources.isError, undefined);
-  assert.equal(JSON.parse(sources.content[0].text).openproofRelease, '1.1.0-rc7');
+  assert.equal(JSON.parse(sources.content[0].text).openproofRelease, expectedRelease);
   const result = await client.callTool({
     name:'get_openproof_endpoint', arguments:{method:'get',path:'/account/sessions'}});
   assert.notEqual(result.isError,true);

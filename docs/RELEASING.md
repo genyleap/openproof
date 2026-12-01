@@ -181,6 +181,15 @@ schema must be frozen, upgrade history and existing-data transformations
 must be tested, and the migrator, installation packaging and release gate
 must be updated together.
 
+## Stage packages before tagging
+
+Run the Release workflow manually on main to build and test both native
+architectures, including consolidated schema package parity. A manual run
+uploads Actions artifacts only; it does not publish a tag or release.
+Use the verified staged artifacts and complete the existing qualification
+before promoting the stable version. Do not advertise an unpublished
+version in download links.
+
 ## 2. Tag
 
 For a release candidate:

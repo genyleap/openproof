@@ -19,4 +19,4 @@ Gateway: 24 concurrent requests, 50 ms upstream delay. Mixed-read: 32 concurrent
 
 Across all tested mixed-read loads, throughput improved 5–17% and combined CPU cost fell 48–54%. Memory increased 12–13%; P99 latency increased 6.69% at concurrency 8. The strict historical performance gate was not met.
 
-<sub>Source: [CI benchmark run 46460612714](https://github.com/genyleap/openproof/actions/runs/46460612714) · [Full measurements](benchmark-data.json) · [Methodology and qualification](RC7_COROUTINE_QUALIFICATION.md). Changes are paired medians. The historical Blocking baseline is not the official RC7 binary. Results are measured in CI, not on the production server.</sub>
+<sub>Source: [CI benchmark run 46460612714](https://github.com/genyleap/openproof/actions/runs/46460612714) · [Full measurements](benchmark-data.json) · [Methodology and qualification](RC7_COROUTINE_QUALIFICATION.md). Changes are paired medians. The historical Blocking baseline is not the official RC7 binary. Results are measured in CI, not on the production server; the measured executable predates 1.1.0 release packaging.</sub>

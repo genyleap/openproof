@@ -2,7 +2,7 @@
 
 Notable user-facing changes to OpenProof are recorded here.
 
-## Unreleased — native coroutine mainline
+## 1.1.0 — release preparation
 
 - Consolidated native coroutine HTTP, PostgreSQL I/O, gateway and authentication
   paths with bounded execution, cancellation and tenant-bound persistence.

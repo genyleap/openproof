@@ -1,6 +1,6 @@
 # OpenProof Deployment & Developer Handbook
 
-> Version scope: OpenProof 1.1.0-rc7
+> Version scope: OpenProof 1.1.0 (source; install only published packages)
 > Audience: operators, backend engineers, web developers, mobile/desktop developers and security reviewers  
 > Canonical docs: https://docs.genyleap.com/openproof/
 
@@ -34,7 +34,7 @@ TLS ingress / reverse proxy
    +--> your application/API
 ```
 
-Authentication methods converge into one OpenProof identity:
+Explicitly connected authentication methods resolve to one OpenProof identity. Native external sign-in requires an existing active identity link; verified email alone does not create or link an account:
 
 ```text
 email/password ---+
@@ -94,7 +94,7 @@ curl -fsSL https://genyleap.com/install/openproof | sudo sh -s -- --no-setup
 sudo openproof setup
 ```
 
-Pin a version:
+Pin a published version (RC7 is the previous release; use 1.1.0 only after publication):
 
 ```bash
 curl -fsSL https://genyleap.com/install/openproof | \

@@ -13,7 +13,8 @@ proof, trust, sessions, and authorization as separate security boundaries. It is
 designed to run inside your own infrastructure and keep identity data under your
 control.
 
-> Latest published release: **1.1.0-rc7** · Mainline: **native C++26 coroutines** · PostgreSQL · self-hosted
+> Release target: **1.1.0** (native C++26 coroutines) · PostgreSQL · self-hosted
+> Latest published packages: see [GitHub Releases](https://github.com/genyleap/openproof/releases).
 >
 > The native runtime was deployed on 2026-12-01 after isolated RC7 migration
 > rehearsals. See [qualification](docs/RC7_COROUTINE_QUALIFICATION.md) and
