@@ -1,3 +1,16 @@
+/*!
+ * @file        src/organization/repository.cpp
+ * @brief       Organization persistence boundary (implementation).
+ *
+ * @details
+ * Defines tenant and membership storage operations.
+ *
+ * @author      OpenProof contributors
+ * @since       06 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <cstddef>

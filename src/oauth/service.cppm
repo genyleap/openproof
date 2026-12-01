@@ -1,3 +1,16 @@
+/*!
+ * @file        src/oauth/service.cppm
+ * @brief       OAuth authorization orchestration.
+ *
+ * @details
+ * Coordinates client validation, authorization decisions and grant operations.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <string>

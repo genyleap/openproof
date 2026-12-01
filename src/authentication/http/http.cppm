@@ -1,3 +1,16 @@
+/*!
+ * @file        src/authentication/http/http.cppm
+ * @brief       Authentication HTTP interface.
+ *
+ * @details
+ * Maps first-party authentication transactions and session issuance to HTTP.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <string>

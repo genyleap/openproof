@@ -1,3 +1,17 @@
+/*!
+ * @file        src/oauth/jar.cpp
+ * @brief       JWT-secured authorization requests (implementation).
+ *
+ * @details
+ * Represents client request-signing keys and signed authorization request
+ * validation.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <chrono>

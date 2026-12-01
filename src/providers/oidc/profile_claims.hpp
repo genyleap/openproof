@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/oidc/profile_claims.hpp
+ * @brief       OIDC profile claim extraction.
+ *
+ * @details
+ * Maps upstream profile claims to provider-neutral presentation data.
+ *
+ * @author      OpenProof contributors
+ * @since       20 Sep 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <algorithm>

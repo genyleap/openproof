@@ -1,3 +1,16 @@
+/*!
+ * @file        src/oidc/service.cppm
+ * @brief       OpenID Connect issuer service.
+ *
+ * @details
+ * Coordinates identity-token issuance and issuer metadata.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <string>

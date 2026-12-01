@@ -1,3 +1,17 @@
+/*!
+ * @file        src/storage/postgres/coroutine_session_authenticator.hpp
+ * @brief       Native bearer authentication boundary.
+ *
+ * @details
+ * Fingerprints first-party bearer secrets before asynchronous session
+ * validation.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 // Native asynchronous bearer-to-session boundary. No raw bearer or HMAC key

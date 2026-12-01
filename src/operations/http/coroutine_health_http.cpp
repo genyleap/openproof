@@ -1,3 +1,16 @@
+/*!
+ * @file        src/operations/http/coroutine_health_http.cpp
+ * @brief       Native runtime health HTTP routes (implementation).
+ *
+ * @details
+ * Adapts readiness and liveness probes to asynchronous runtime checks.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <exception>
 #include <utility>
 #include "coroutine_health_http.hpp"

@@ -1,3 +1,17 @@
+/*!
+ * @file        src/providers/enterprise/async_ldaps.hpp
+ * @brief       Asynchronous LDAPS transport.
+ *
+ * @details
+ * Implements LDAP message framing and TLS-protected asynchronous directory
+ * operations.
+ *
+ * @author      OpenProof contributors
+ * @since       08 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <boost/asio/awaitable.hpp>

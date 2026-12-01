@@ -1,3 +1,17 @@
+/*!
+ * @file        src/authentication/http/coroutine_recovery_code_http.hpp
+ * @brief       Native recovery-code HTTP routes.
+ *
+ * @details
+ * Adapts recovery-code operations to asynchronous session and credential
+ * services.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 // Provider/storage-neutral native /auth/recovery-codes route. Inject ONLY

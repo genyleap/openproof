@@ -1,3 +1,16 @@
+/*!
+ * @file        src/policy/decision.cpp
+ * @brief       Authorization decision model and engine (implementation).
+ *
+ * @details
+ * Represents policy requests, context and authorization outcomes.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <algorithm>

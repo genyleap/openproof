@@ -1,3 +1,17 @@
+/*!
+ * @file        src/authentication/http/coroutine_recovery_code_http.cpp
+ * @brief       Native recovery-code HTTP routes (implementation).
+ *
+ * @details
+ * Adapts recovery-code operations to asynchronous session and credential
+ * services.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <boost/asio/awaitable.hpp>
 #include <boost/json.hpp>
 

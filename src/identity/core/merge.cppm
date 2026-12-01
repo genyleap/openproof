@@ -1,3 +1,16 @@
+/*!
+ * @file        src/identity/core/merge.cppm
+ * @brief       Explicit identity merge model.
+ *
+ * @details
+ * Represents canonical identity merge records and operations.
+ *
+ * @author      OpenProof contributors
+ * @since       06 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <chrono>

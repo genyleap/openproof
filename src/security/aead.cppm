@@ -1,3 +1,17 @@
+/*!
+ * @file        src/security/aead.cppm
+ * @brief       Authenticated encryption boundary.
+ *
+ * @details
+ * Provides authenticated encryption and decryption through cryptographic
+ * adapters.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <cstddef>

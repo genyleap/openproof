@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/passkey/passkey.cppm
+ * @brief       WebAuthn passkey provider.
+ *
+ * @details
+ * Defines passkey registration, assertion verification and credential models.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <cstdint>

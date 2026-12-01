@@ -1,3 +1,16 @@
+/*!
+ * @file        src/session/service.cpp
+ * @brief       Session lifecycle service (implementation).
+ *
+ * @details
+ * Coordinates issuance, authentication, rotation and revocation.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <chrono>

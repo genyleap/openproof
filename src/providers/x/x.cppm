@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/x/x.cppm
+ * @brief       X authentication provider.
+ *
+ * @details
+ * Coordinates OAuth proof exchange and external X account claims.
+ *
+ * @author      OpenProof contributors
+ * @since       20 Sep 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <memory>

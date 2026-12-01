@@ -1,3 +1,16 @@
+/*!
+ * @file        src/oauth/http/http.cppm
+ * @brief       OAuth HTTP protocol interface.
+ *
+ * @details
+ * Maps authorization and token protocol messages to HTTP endpoints.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <string>

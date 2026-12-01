@@ -1,3 +1,17 @@
+/*!
+ * @file        src/storage/postgres/coroutine_session_service.hpp
+ * @brief       Native first-party session lifecycle.
+ *
+ * @details
+ * Coordinates persisted session grants, bearer validation, rotation and
+ * revocation.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 // Transitional coroutine application service, deliberately outside the

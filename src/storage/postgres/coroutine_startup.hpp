@@ -1,3 +1,17 @@
+/*!
+ * @file        src/storage/postgres/coroutine_startup.hpp
+ * @brief       Native PostgreSQL startup preflight.
+ *
+ * @details
+ * Coordinates migration and startup validation of database-backed runtime
+ * dependencies.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 #include <cstddef>
 #include <filesystem>

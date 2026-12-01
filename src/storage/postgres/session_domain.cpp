@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/session_domain.cpp
+ * @brief       PostgreSQL session domain mapping.
+ *
+ * @details
+ * Reconstructs validated session entities from stored row representations.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "async_session.hpp"
 #include "coroutine_session_repository.hpp"
 

@@ -1,3 +1,17 @@
+/*!
+ * @file        src/storage/postgres/coroutine_account_session_bridge.cpp
+ * @brief       Native account session composition adapter (implementation).
+ *
+ * @details
+ * Connects PostgreSQL session services to the transport-neutral account HTTP
+ * boundary.
+ *
+ * @author      OpenProof contributors
+ * @since       04 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <memory>
 #include <utility>
 

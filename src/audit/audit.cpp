@@ -1,3 +1,16 @@
+/*!
+ * @file        src/audit/audit.cpp
+ * @brief       Security audit event model and service (implementation).
+ *
+ * @details
+ * Represents audit records and their integrity and persistence boundaries.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <optional>

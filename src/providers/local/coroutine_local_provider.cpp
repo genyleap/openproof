@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/local/coroutine_local_provider.cpp
+ * @brief       Native local authentication provider (implementation).
+ *
+ * @details
+ * Connects first-party credential verification to asynchronous proof handling.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <boost/asio/awaitable.hpp>
 #include <optional>
 #include <string>

@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/migration_package.cppm
+ * @brief       Migration package metadata and validation.
+ *
+ * @details
+ * Defines the migration artifact inventory and schema package handling.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 #include <filesystem>
 #include <optional>

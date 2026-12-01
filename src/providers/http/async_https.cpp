@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/http/async_https.cpp
+ * @brief       Asynchronous HTTPS provider transport (implementation).
+ *
+ * @details
+ * Provides network request operations for external authentication providers.
+ *
+ * @author      OpenProof contributors
+ * @since       28 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "../../gateway/asio_service_ids_extern.hpp"
 #include "async_https.hpp"
 

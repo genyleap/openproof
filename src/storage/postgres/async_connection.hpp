@@ -1,3 +1,17 @@
+/*!
+ * @file        src/storage/postgres/async_connection.hpp
+ * @brief       Asynchronous libpq connection.
+ *
+ * @details
+ * Coordinates nonblocking PostgreSQL connection and parameterized query
+ * operations.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <boost/asio/awaitable.hpp>

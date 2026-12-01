@@ -1,3 +1,16 @@
+/*!
+ * @file        src/oauth/repository.cpp
+ * @brief       OAuth grant persistence boundary (implementation).
+ *
+ * @details
+ * Defines authorization-code and related grant storage contracts.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <map>

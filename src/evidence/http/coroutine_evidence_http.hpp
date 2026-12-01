@@ -1,3 +1,16 @@
+/*!
+ * @file        src/evidence/http/coroutine_evidence_http.hpp
+ * @brief       Native evidence HTTP adapter.
+ *
+ * @details
+ * Coordinates evidence account operations and bounded verification work.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 #include <functional>
 #include <memory>

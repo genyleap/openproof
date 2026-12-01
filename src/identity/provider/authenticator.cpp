@@ -1,3 +1,16 @@
+/*!
+ * @file        src/identity/provider/authenticator.cpp
+ * @brief       Authentication provider interface (implementation).
+ *
+ * @details
+ * Defines provider proof challenges, responses and verification capabilities.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <chrono>

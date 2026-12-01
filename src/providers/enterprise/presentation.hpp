@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/enterprise/presentation.hpp
+ * @brief       Enterprise profile presentation helpers.
+ *
+ * @details
+ * Maps enterprise provider presentation attributes.
+ *
+ * @author      OpenProof contributors
+ * @since       20 Sep 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <algorithm>

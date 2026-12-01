@@ -1,3 +1,16 @@
+/*!
+ * @file        src/account/http/coroutine_session_http.hpp
+ * @brief       Asynchronous account session routes.
+ *
+ * @details
+ * Connects first-party session operations to native HTTP dispatch.
+ *
+ * @author      OpenProof contributors
+ * @since       04 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 // Provider-neutral coroutine HTTP entry for account session, profile and

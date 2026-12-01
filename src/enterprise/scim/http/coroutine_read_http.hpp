@@ -1,3 +1,16 @@
+/*!
+ * @file        src/enterprise/scim/http/coroutine_read_http.hpp
+ * @brief       Native SCIM HTTP routes.
+ *
+ * @details
+ * Adapts enterprise provisioning requests to asynchronous storage operations.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 #include <functional>
 #include <boost/asio/detail/call_stack.hpp>

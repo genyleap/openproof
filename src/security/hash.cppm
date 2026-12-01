@@ -1,3 +1,16 @@
+/*!
+ * @file        src/security/hash.cppm
+ * @brief       Digest and keyed hash primitives.
+ *
+ * @details
+ * Provides cryptographic hashing and HMAC operations.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <array>

@@ -1,3 +1,17 @@
+/*!
+ * @file        src/account/model.cppm
+ * @brief       Verification challenge and delivery models.
+ *
+ * @details
+ * Represents single-use contact verification state and move-only delivery
+ * secrets.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <array>

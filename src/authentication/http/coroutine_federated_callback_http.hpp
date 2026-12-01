@@ -1,3 +1,17 @@
+/*!
+ * @file        src/authentication/http/coroutine_federated_callback_http.hpp
+ * @brief       Native federated authentication callbacks.
+ *
+ * @details
+ * Processes provider callback state and proof completion through asynchronous
+ * authentication.
+ *
+ * @author      OpenProof contributors
+ * @since       19 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 // Native OAuth2 browser callback. This adapter never falls back to blocking

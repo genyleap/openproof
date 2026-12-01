@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/async_session.hpp
+ * @brief       Native session SQL.
+ *
+ * @details
+ * Provides asynchronous session row operations and decoding.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 #include "async_connection.hpp"
 #include <boost/asio/awaitable.hpp>

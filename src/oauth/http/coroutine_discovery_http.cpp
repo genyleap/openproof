@@ -1,3 +1,16 @@
+/*!
+ * @file        src/oauth/http/coroutine_discovery_http.cpp
+ * @brief       Native OAuth discovery routes (implementation).
+ *
+ * @details
+ * Serves authorization server metadata on the asynchronous HTTP path.
+ *
+ * @author      OpenProof contributors
+ * @since       17 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "coroutine_discovery_http.hpp"
 
 #include <boost/asio/awaitable.hpp>

@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/github/response_validation.hpp
+ * @brief       GitHub provider response validation.
+ *
+ * @details
+ * Checks provider response data before it is used by authentication.
+ *
+ * @author      OpenProof contributors
+ * @since       20 Sep 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <cctype>

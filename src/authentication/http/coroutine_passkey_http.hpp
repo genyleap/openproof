@@ -1,3 +1,17 @@
+/*!
+ * @file        src/authentication/http/coroutine_passkey_http.hpp
+ * @brief       Native passkey HTTP ceremonies.
+ *
+ * @details
+ * Connects WebAuthn operations to asynchronous account and authentication
+ * boundaries.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 #include <functional>
 #include <optional>

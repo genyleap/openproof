@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/coroutine_consent_store.cpp
+ * @brief       Native consent repository (implementation).
+ *
+ * @details
+ * Adapts consent persistence operations to asynchronous PostgreSQL.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "async_pool.hpp"
 
 #include <charconv>

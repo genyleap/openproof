@@ -1,3 +1,16 @@
+/*!
+ * @file        src/config/config.cppm
+ * @brief       Runtime configuration model and loading.
+ *
+ * @details
+ * Represents deployment settings and validates configuration inputs.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <cstddef>

@@ -21,6 +21,34 @@ tenant boundaries, secret handling, replay prevention and transaction
 commit semantics. Do not copy implementation details into every declaration
 or claim safety properties not verified in code.
 
+## File header
+
+Every tracked C++ source and header in src/ and apps/ begins with the same
+Doxygen file block, using its repository-relative path and a file-specific
+brief and details:
+
+    /*!
+     * @file        src/identity/core/identity.cppm
+     * @brief       Canonical identity and lifecycle.
+     *
+     * @details
+     * Defines opaque internal identity keys and subject lifecycle
+     * independent of providers.
+     *
+     * @author      OpenProof contributors
+     * @since       05 Aug 2026
+     * @copyright   Copyright (c) 2026 OpenProof contributors.
+     * @license     No project-wide license is declared in this repository.
+     */
+
+For existing files, the date is the earliest recorded Git addition of the
+current path (not the last modification date). Contributors are credited
+collectively; Git history retains individual attribution. Do not copy a
+license from another project or infer a license from repository visibility.
+Update the license notice only after an explicit licensing decision.
+
+Run python3 scripts/verify-source-headers.py to check file header structure.
+
 ## Generate locally
 
 Install Doxygen and Graphviz. From the repository root:

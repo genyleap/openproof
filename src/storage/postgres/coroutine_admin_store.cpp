@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/coroutine_admin_store.cpp
+ * @brief       Native tenant administration store (implementation).
+ *
+ * @details
+ * Adapts organization administration persistence to asynchronous PostgreSQL.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "../../gateway/asio_service_ids_extern.hpp"
 #include "async_pool.hpp"
 #include <boost/asio/co_spawn.hpp>

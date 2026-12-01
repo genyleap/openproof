@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/async_pool.cpp
+ * @brief       Bounded asynchronous PostgreSQL pool (implementation).
+ *
+ * @details
+ * Manages exclusive connection leases and asynchronous admission.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "async_pool.hpp"
 
 #include <boost/asio/experimental/concurrent_channel.hpp>

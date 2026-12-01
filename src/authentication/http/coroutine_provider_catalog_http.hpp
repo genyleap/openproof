@@ -1,3 +1,16 @@
+/*!
+ * @file        src/authentication/http/coroutine_provider_catalog_http.hpp
+ * @brief       Native provider catalog HTTP routes.
+ *
+ * @details
+ * Exposes configured authentication provider capabilities to clients.
+ *
+ * @author      OpenProof contributors
+ * @since       18 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 // Read-only public federated provider discovery. Data is snapshotted after

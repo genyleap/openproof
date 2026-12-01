@@ -1,3 +1,17 @@
+/*!
+ * @file        src/storage/postgres/async_connection.cpp
+ * @brief       Asynchronous libpq connection (implementation).
+ *
+ * @details
+ * Coordinates nonblocking PostgreSQL connection and parameterized query
+ * operations.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "../../gateway/asio_service_ids_extern.hpp"
 #include "async_connection.hpp"
 #include "async_fixed_catalog.hpp"

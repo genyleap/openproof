@@ -1,3 +1,17 @@
+/*!
+ * @file        src/credentials/coroutine_recovery_codes.cpp
+ * @brief       Native recovery-code service (implementation).
+ *
+ * @details
+ * Coordinates recovery-code issuance and consumption with asynchronous
+ * persistence.
+ *
+ * @author      OpenProof contributors
+ * @since       08 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <boost/asio/awaitable.hpp>
 #include <cstddef>
 #include <utility>

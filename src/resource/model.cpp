@@ -1,3 +1,16 @@
+/*!
+ * @file        src/resource/model.cpp
+ * @brief       Resource server and service identity models (implementation).
+ *
+ * @details
+ * Represents protected resources and machine identities.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <algorithm>

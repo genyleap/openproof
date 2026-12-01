@@ -1,3 +1,17 @@
+/*!
+ * @file        src/credentials/bounded_password_executor.cpp
+ * @brief       Bounded password work executor (implementation).
+ *
+ * @details
+ * Separates expensive password operations from asynchronous request execution
+ * using bounded admission.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "../gateway/asio_service_ids_extern.hpp"
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/thread_pool.hpp>

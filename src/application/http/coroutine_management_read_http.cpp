@@ -1,3 +1,17 @@
+/*!
+ * @file        src/application/http/coroutine_management_read_http.cpp
+ * @brief       Native application management routes (implementation).
+ *
+ * @details
+ * Adapts application, client and resource management operations to
+ * asynchronous HTTP.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <boost/json.hpp>
 #include <algorithm>
 #include <string_view>

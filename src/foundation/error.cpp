@@ -1,3 +1,16 @@
+/*!
+ * @file        src/foundation/error.cpp
+ * @brief       Typed failure vocabulary (implementation).
+ *
+ * @details
+ * Defines error codes and client-safe versus internal diagnostic information.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <string>

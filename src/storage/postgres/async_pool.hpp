@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/async_pool.hpp
+ * @brief       Bounded asynchronous PostgreSQL pool.
+ *
+ * @details
+ * Manages exclusive connection leases and asynchronous admission.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include "async_connection.hpp"

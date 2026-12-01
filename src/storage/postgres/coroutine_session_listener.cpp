@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/coroutine_session_listener.cpp
+ * @brief       Native session listener adapter (implementation).
+ *
+ * @details
+ * Connects native session request handling to the HTTP listener boundary.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <boost/asio/awaitable.hpp>
 #include <stdexcept>
 #include <string>

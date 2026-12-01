@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/github/github.cppm
+ * @brief       GitHub authentication provider.
+ *
+ * @details
+ * Coordinates GitHub OAuth proof exchange and external account claims.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <memory>

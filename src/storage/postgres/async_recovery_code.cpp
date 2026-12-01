@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/async_recovery_code.cpp
+ * @brief       Native recovery-code SQL (implementation).
+ *
+ * @details
+ * Provides asynchronous persistence operations for recovery-code state.
+ *
+ * @author      OpenProof contributors
+ * @since       08 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "async_recovery_code.hpp"
 
 #include <algorithm>

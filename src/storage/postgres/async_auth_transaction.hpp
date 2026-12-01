@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/async_auth_transaction.hpp
+ * @brief       Native authentication transaction SQL.
+ *
+ * @details
+ * Implements asynchronous persistence of proof transaction state.
+ *
+ * @author      OpenProof contributors
+ * @since       30 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 #include "async_connection.hpp"
 #include <boost/asio/awaitable.hpp>

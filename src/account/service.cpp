@@ -1,3 +1,16 @@
+/*!
+ * @file        src/account/service.cpp
+ * @brief       Account lifecycle orchestration (implementation).
+ *
+ * @details
+ * Coordinates signup, contact verification and credential changes.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <algorithm>

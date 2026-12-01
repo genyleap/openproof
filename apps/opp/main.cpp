@@ -1,3 +1,17 @@
+/*!
+ * @file        apps/opp/main.cpp
+ * @brief       OpenProof server and command-line entry point.
+ *
+ * @details
+ * Composes runtime dependencies, configuration, startup preflight and HTTP
+ * service lifecycle.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 // Composition root of the OpenProof Protocol server.
 //
 // This translation unit is the only place allowed to know how the platform is

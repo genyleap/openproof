@@ -1,3 +1,16 @@
+/*!
+ * @file        src/providers/http/async_https.hpp
+ * @brief       Asynchronous HTTPS provider transport.
+ *
+ * @details
+ * Provides network request operations for external authentication providers.
+ *
+ * @author      OpenProof contributors
+ * @since       28 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <boost/asio/awaitable.hpp>

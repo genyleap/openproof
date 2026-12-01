@@ -1,3 +1,16 @@
+/*!
+ * @file        src/organization/organization.cppm
+ * @brief       Organization lifecycle model.
+ *
+ * @details
+ * Represents tenant identity and lifecycle state.
+ *
+ * @author      OpenProof contributors
+ * @since       06 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <chrono>

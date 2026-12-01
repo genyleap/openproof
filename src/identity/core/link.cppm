@@ -1,3 +1,16 @@
+/*!
+ * @file        src/identity/core/link.cppm
+ * @brief       External identity association model.
+ *
+ * @details
+ * Represents provider subjects linked to canonical identities.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <cstddef>

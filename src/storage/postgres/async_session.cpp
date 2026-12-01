@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/async_session.cpp
+ * @brief       Native session SQL (implementation).
+ *
+ * @details
+ * Provides asynchronous session row operations and decoding.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "async_session.hpp"
 #include "async_fixed_catalog.hpp"
 

@@ -1,3 +1,16 @@
+/*!
+ * @file        src/session/model.cpp
+ * @brief       Revocable session model (implementation).
+ *
+ * @details
+ * Represents session identity, bearer digests, strength and expiry state.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <optional>

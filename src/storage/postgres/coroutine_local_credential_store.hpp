@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/coroutine_local_credential_store.hpp
+ * @brief       Native local credential store.
+ *
+ * @details
+ * Provides asynchronous local credential and TOTP enrollment persistence.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/awaitable.hpp>

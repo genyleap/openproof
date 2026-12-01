@@ -1,3 +1,16 @@
+/*!
+ * @file        src/session/repository.cpp
+ * @brief       Session persistence boundary (implementation).
+ *
+ * @details
+ * Defines storage operations for first-party session lifecycle.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <cstddef>

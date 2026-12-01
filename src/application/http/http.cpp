@@ -1,3 +1,17 @@
+/*!
+ * @file        src/application/http/http.cpp
+ * @brief       Application management HTTP boundary (implementation).
+ *
+ * @details
+ * Translates application registry operations to management requests and
+ * responses.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <algorithm>

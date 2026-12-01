@@ -1,3 +1,17 @@
+/*!
+ * @file        src/authentication/service.cppm
+ * @brief       Trusted authentication orchestration.
+ *
+ * @details
+ * Coordinates bound proof transactions, provider verification and canonical
+ * identity resolution.
+ *
+ * @author      OpenProof contributors
+ * @since       11 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <map>

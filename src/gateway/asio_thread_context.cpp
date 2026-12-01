@@ -1,3 +1,16 @@
+/*!
+ * @file        src/gateway/asio_thread_context.cpp
+ * @brief       Asio thread-context instantiation.
+ *
+ * @details
+ * Centralizes Asio thread-local template storage outside named modules.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 // GCC C++26 module interoperability bridge for Boost.Asio 1.88.
 // Keep the Asio thread-context template instantiation in an ordinary C++
 // translation unit so GCC emits its internal TSS storage as COMDAT, not as a

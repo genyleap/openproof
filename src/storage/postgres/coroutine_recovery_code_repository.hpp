@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/coroutine_recovery_code_repository.hpp
+ * @brief       Native recovery-code repository.
+ *
+ * @details
+ * Adapts recovery-code domain storage to asynchronous PostgreSQL.
+ *
+ * @author      OpenProof contributors
+ * @since       08 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 // PostgreSQL implementation of the storage-neutral coroutine recovery-code

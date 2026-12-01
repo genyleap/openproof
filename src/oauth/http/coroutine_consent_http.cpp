@@ -1,3 +1,16 @@
+/*!
+ * @file        src/oauth/http/coroutine_consent_http.cpp
+ * @brief       Native OAuth consent routes (implementation).
+ *
+ * @details
+ * Adapts consent management to asynchronous authorization and persistence.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <boost/asio/awaitable.hpp>
 
 #include <cstddef>

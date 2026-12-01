@@ -1,3 +1,16 @@
+/*!
+ * @file        src/foundation/encoding.cppm
+ * @brief       Wire encoding primitives.
+ *
+ * @details
+ * Provides shared binary and textual encoding operations.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <cstddef>

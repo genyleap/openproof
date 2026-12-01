@@ -1,3 +1,16 @@
+/*!
+ * @file        src/gateway/http_coroutine.cpp
+ * @brief       Native HTTP routing adapters.
+ *
+ * @details
+ * Implements coroutine dispatch, middleware and gateway composition.
+ *
+ * @author      OpenProof contributors
+ * @since       16 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <chrono>

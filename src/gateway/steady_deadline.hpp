@@ -1,3 +1,16 @@
+/*!
+ * @file        src/gateway/steady_deadline.hpp
+ * @brief       Overflow-safe monotonic deadlines.
+ *
+ * @details
+ * Converts positive timeout durations to saturated steady-clock deadlines.
+ *
+ * @author      OpenProof contributors
+ * @since       17 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <chrono>

@@ -1,3 +1,16 @@
+/*!
+ * @file        src/account/delivery/delivery.cppm
+ * @brief       Verification delivery module.
+ *
+ * @details
+ * Exposes the account delivery adapter boundary.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <cstdint>

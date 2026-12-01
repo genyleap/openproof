@@ -1,3 +1,16 @@
+/*!
+ * @file        src/gateway/http_proxy.cpp
+ * @brief       Asynchronous upstream HTTP transport.
+ *
+ * @details
+ * Implements Beast upstream request and response handling.
+ *
+ * @author      OpenProof contributors
+ * @since       16 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include "asio_service_ids_extern.hpp"

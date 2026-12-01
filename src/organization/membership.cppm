@@ -1,3 +1,16 @@
+/*!
+ * @file        src/organization/membership.cppm
+ * @brief       Organization membership and roles.
+ *
+ * @details
+ * Represents tenant-specific identity membership and assigned roles.
+ *
+ * @author      OpenProof contributors
+ * @since       06 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <chrono>

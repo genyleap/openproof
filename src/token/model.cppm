@@ -1,3 +1,16 @@
+/*!
+ * @file        src/token/model.cppm
+ * @brief       Delegated token model.
+ *
+ * @details
+ * Represents access and refresh credentials, claims and grant context.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <array>

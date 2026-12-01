@@ -1,3 +1,16 @@
+/*!
+ * @file        src/account/http/account_pages.cpp
+ * @brief       Account browser pages (implementation).
+ *
+ * @details
+ * Builds first-party account navigation and HTML responses.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <optional>
 #include <string>
 #include <utility>

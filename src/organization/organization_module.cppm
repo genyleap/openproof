@@ -1,7 +1,8 @@
-/**
- * @file
- * @brief Primary interface of openproof.organization.
+/*!
+ * @file        src/organization/organization_module.cppm
+ * @brief       Primary interface of openproof.organization.
  *
+ * @details
  * Owns multi-tenancy: the tenant itself, who belongs to it, and which roles they
  * hold there.
  *
@@ -18,7 +19,13 @@
  * Dependency direction: policy -> organization.membership -> identity.core ->
  * foundation. Membership owns the Role vocabulary; policy interprets it. The
  * primary organization module re-exports that independently consumable module.
+ *
+ * @author      OpenProof contributors
+ * @since       06 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
  */
+
 export module openproof.organization;
 
 export import :organization;

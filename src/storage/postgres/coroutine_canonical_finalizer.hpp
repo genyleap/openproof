@@ -1,3 +1,17 @@
+/*!
+ * @file        src/storage/postgres/coroutine_canonical_finalizer.hpp
+ * @brief       Native canonical identity finalization.
+ *
+ * @details
+ * Resolves tenant-scoped identity links and coordinates transactional native
+ * account and OAuth operations.
+ *
+ * @author      OpenProof contributors
+ * @since       01 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <boost/asio/any_io_executor.hpp>

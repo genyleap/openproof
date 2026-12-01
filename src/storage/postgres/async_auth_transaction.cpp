@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/async_auth_transaction.cpp
+ * @brief       Native authentication transaction SQL (implementation).
+ *
+ * @details
+ * Implements asynchronous persistence of proof transaction state.
+ *
+ * @author      OpenProof contributors
+ * @since       30 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "async_auth_transaction.hpp"
 
 #include <algorithm>

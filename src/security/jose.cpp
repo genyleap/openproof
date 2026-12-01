@@ -1,3 +1,16 @@
+/*!
+ * @file        src/security/jose.cpp
+ * @brief       JOSE cryptographic boundary (implementation).
+ *
+ * @details
+ * Provides key and signature operations for JSON-based security tokens.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <algorithm>

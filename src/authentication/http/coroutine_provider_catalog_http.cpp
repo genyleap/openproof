@@ -1,3 +1,16 @@
+/*!
+ * @file        src/authentication/http/coroutine_provider_catalog_http.cpp
+ * @brief       Native provider catalog HTTP routes (implementation).
+ *
+ * @details
+ * Exposes configured authentication provider capabilities to clients.
+ *
+ * @author      OpenProof contributors
+ * @since       18 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include "coroutine_provider_catalog_http.hpp"
 
 #include <boost/asio/awaitable.hpp>

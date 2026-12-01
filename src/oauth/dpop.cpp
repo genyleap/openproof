@@ -1,3 +1,17 @@
+/*!
+ * @file        src/oauth/dpop.cpp
+ * @brief       Demonstration of Proof-of-Possession (implementation).
+ *
+ * @details
+ * Defines OAuth sender-constrained proof validation and replay-related
+ * vocabulary.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <chrono>

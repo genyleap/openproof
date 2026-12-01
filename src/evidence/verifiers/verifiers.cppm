@@ -1,3 +1,16 @@
+/*!
+ * @file        src/evidence/verifiers/verifiers.cppm
+ * @brief       Evidence verification adapters.
+ *
+ * @details
+ * Defines proof verification and certificate-related evidence operations.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <memory>

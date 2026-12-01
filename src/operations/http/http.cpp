@@ -1,3 +1,16 @@
+/*!
+ * @file        src/operations/http/http.cpp
+ * @brief       Operational HTTP endpoints (implementation).
+ *
+ * @details
+ * Exposes health and metrics through the operations HTTP boundary.
+ *
+ * @author      OpenProof contributors
+ * @since       14 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <array>

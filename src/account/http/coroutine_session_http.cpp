@@ -1,3 +1,16 @@
+/*!
+ * @file        src/account/http/coroutine_session_http.cpp
+ * @brief       Asynchronous account session routes (implementation).
+ *
+ * @details
+ * Connects first-party session operations to native HTTP dispatch.
+ *
+ * @author      OpenProof contributors
+ * @since       04 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <boost/asio/awaitable.hpp>
 #include <boost/json.hpp>
 

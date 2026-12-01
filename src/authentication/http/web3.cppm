@@ -1,3 +1,16 @@
+/*!
+ * @file        src/authentication/http/web3.cppm
+ * @brief       Web3 authentication HTTP interface.
+ *
+ * @details
+ * Handles wallet proof ceremonies and first-party account connection flows.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <boost/asio/detail/call_stack.hpp>

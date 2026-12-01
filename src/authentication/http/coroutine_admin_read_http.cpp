@@ -1,3 +1,16 @@
+/*!
+ * @file        src/authentication/http/coroutine_admin_read_http.cpp
+ * @brief       Native administration HTTP routes (implementation).
+ *
+ * @details
+ * Adapts tenant administration operations to asynchronous request handling.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <boost/asio/awaitable.hpp>
 #include <boost/json.hpp>
 

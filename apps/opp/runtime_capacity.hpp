@@ -1,3 +1,17 @@
+/*!
+ * @file        apps/opp/runtime_capacity.hpp
+ * @brief       Deployment capacity discovery.
+ *
+ * @details
+ * Derives worker sizing from startup-time CPU affinity and cgroup quota
+ * observations.
+ *
+ * @author      OpenProof contributors
+ * @since       27 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 // Startup-only deployment capacity discovery. No filesystem work on an

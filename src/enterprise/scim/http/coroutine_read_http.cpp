@@ -1,3 +1,16 @@
+/*!
+ * @file        src/enterprise/scim/http/coroutine_read_http.cpp
+ * @brief       Native SCIM HTTP routes (implementation).
+ *
+ * @details
+ * Adapts enterprise provisioning requests to asynchronous storage operations.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #include <exception>
 #include <string>
 #include <string_view>

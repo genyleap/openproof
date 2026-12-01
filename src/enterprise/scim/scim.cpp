@@ -1,3 +1,16 @@
+/*!
+ * @file        src/enterprise/scim/scim.cpp
+ * @brief       SCIM provisioning model and service (implementation).
+ *
+ * @details
+ * Represents enterprise provisioning requests, resources and operations.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <algorithm>

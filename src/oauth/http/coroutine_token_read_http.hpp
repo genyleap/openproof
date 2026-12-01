@@ -1,3 +1,17 @@
+/*!
+ * @file        src/oauth/http/coroutine_token_read_http.hpp
+ * @brief       Native OAuth token and grant routes.
+ *
+ * @details
+ * Coordinates token operations, sender constraints and device-flow requests
+ * through native callbacks.
+ *
+ * @author      OpenProof contributors
+ * @since       26 Nov 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 #include <functional>
 #include <optional>

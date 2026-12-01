@@ -1,3 +1,16 @@
+/*!
+ * @file        src/storage/postgres/coroutine_auth_transaction_store.hpp
+ * @brief       Native authentication transaction repository.
+ *
+ * @details
+ * Adapts proof transaction persistence to asynchronous SQL.
+ *
+ * @author      OpenProof contributors
+ * @since       30 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 #pragma once
 
 #include <boost/asio/any_io_executor.hpp>

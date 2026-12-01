@@ -1,7 +1,8 @@
-/**
- * @file
- * @brief Primary interface of openproof.policy -- the authorization decision contract.
+/*!
+ * @file        src/policy/policy.cppm
+ * @brief       Primary interface of openproof.policy -- the authorization decision contract.
  *
+ * @details
  * Authentication and authorization are separate subsystems and separate
  * questions. Authentication answers "who are you"; this module answers "may you
  * do this, under these conditions". Neither implies the other: a valid session
@@ -21,7 +22,13 @@
  * @endverbatim
  *
  * openproof.policy never depends on the OpenProof gateway, and never on a concrete provider.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
  */
+
 export module openproof.policy;
 
 export import :decision;

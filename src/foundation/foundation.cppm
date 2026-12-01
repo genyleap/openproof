@@ -1,7 +1,8 @@
-/**
- * @file
- * @brief Primary interface of openproof.foundation.
+/*!
+ * @file        src/foundation/foundation.cppm
+ * @brief       Primary interface of openproof.foundation.
  *
+ * @details
  * openproof.foundation is the platform's stable base layer. It depends on nothing
  * else in the project, and every other layer depends on it. It owns only
  * cross-cutting vocabulary: failure representation, identifiers, time, secret
@@ -16,7 +17,13 @@
  * sub-namespace. Independently pluggable components -- authentication
  * providers, gateway subsystems -- are separate dotted modules instead, because
  * they are meant to be swapped, not merely organized.
+ *
+ * @author      OpenProof contributors
+ * @since       05 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
  */
+
 export module openproof.foundation;
 
 export import :error;

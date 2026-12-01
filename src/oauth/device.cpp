@@ -1,3 +1,16 @@
+/*!
+ * @file        src/oauth/device.cpp
+ * @brief       OAuth device authorization flow (implementation).
+ *
+ * @details
+ * Represents device and user codes, polling and approval lifecycle.
+ *
+ * @author      OpenProof contributors
+ * @since       13 Aug 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 #include <optional>

@@ -1,3 +1,16 @@
+/*!
+ * @file        src/session/coroutine.cppm
+ * @brief       Native session issuance capabilities.
+ *
+ * @details
+ * Defines asynchronous persisted session issuance and replacement contracts.
+ *
+ * @author      OpenProof contributors
+ * @since       31 Oct 2026
+ * @copyright   Copyright (c) 2026 OpenProof contributors.
+ * @license     No project-wide license is declared in this repository.
+ */
+
 module;
 
 // Keep Asio's coroutine frame declarations out of the platform-neutral
