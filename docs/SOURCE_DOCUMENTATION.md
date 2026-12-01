@@ -37,7 +37,7 @@ brief and details:
      *
      * @author      Kambiz Asadzadeh
      * @since       05 Aug 2026
-     * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+     * @copyright   Copyright (c) 2026 Genyleap.
      * @license     See LICENSE in repository root (MIT).
      */
 

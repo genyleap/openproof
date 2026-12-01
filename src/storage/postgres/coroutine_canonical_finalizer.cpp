@@ -8,7 +8,7 @@
  *
  * @author      Kambiz Asadzadeh
  * @since       01 Nov 2026
- * @copyright   Copyright (c) 2026 Kambiz Asadzadeh.
+ * @copyright   Copyright (c) 2026 Genyleap.
  * @license     See LICENSE in repository root (MIT).
  */
 
