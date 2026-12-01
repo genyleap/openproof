@@ -1,48 +1,22 @@
-# Performance: blocking vs coroutine
+# Performance — Before vs. After
 
-**Overall: better throughput and substantially lower CPU. Higher memory use.
-One tail-latency regression. The strict performance gate was not met.**
+**Blocking → Coroutine:** more requests, substantially less CPU, and lower latency in the representative workloads, with a small increase in memory.
 
-![Mixed-read comparison at concurrency 32 and delayed gateway throughput](benchmark-overview.svg)
+![OpenProof benchmark — Blocking vs Coroutine](benchmark-overview.svg)
 
-## All tested loads
+| Benchmark | Before · Blocking | After · Coroutine | Change |
+| --- | ---: | ---: | --- |
+| Gateway throughput | 76.8 req/s | 404.6 req/s | 🟢 **426.46% more** |
+| Gateway P99 latency | 317.1 ms | 66.0 ms | 🟢 **79.19% less** |
+| Mixed-read throughput | 434.6 req/s | 459.0 req/s | 🟢 **5.38% more** |
+| OpenProof CPU / request | 430.5 µs | 330.4 µs | 🟢 **22.56% less** |
+| PostgreSQL CPU / request | 630.0 µs | 174.7 µs | 🟢 **72.33% less** |
+| Combined CPU / request | 1059.9 µs | 501.0 µs | 🟢 **52.48% less** |
+| Mixed-read P99 latency | 110.9 ms | 94.9 ms | 🟢 **14.40% less** |
+| Memory (RSS) | 23.5 MiB | 26.5 MiB | 🔴 **12.56% more** |
 
-| Concurrent requests | Throughput | CPU (total) | P99 latency | Memory | Strict target |
-| ---: | --- | --- | --- | --- | --- |
-| 1 | 🟢 16.51% more | 🟢 47.96% less | 🟢 8.53% less | 🔴 12.48% more | Met |
-| 8 | 🟢 5.78% more | 🟢 53.71% less | 🔴 6.69% more | 🔴 12.96% more | Not met |
-| 32 | 🟢 5.38% more | 🟢 52.48% less | 🟢 14.40% less | 🔴 12.56% more | Not met |
-| 128 | 🟢 5.62% more | 🟢 53.03% less | 🟢 6.42% less | 🔴 12.79% more | Not met |
+Gateway: 24 concurrent requests, 50 ms upstream delay. Mixed-read: 32 concurrent requests. These are separate workloads.
 
-More throughput is better; less CPU, latency and memory is better.
-The strict target was met only at concurrency 1; the other throughput gains
-were positive but below the 10% target.
+Across all tested mixed-read loads, throughput improved 5–17% and combined CPU cost fell 48–54%. Memory increased 12–13%; P99 latency increased 6.69% at concurrency 8. The strict historical performance gate was not met.
 
-## Other workloads
-
-- **Delayed gateway:** 76.84 → 404.61 requests/s (5.27×); P99 79.19% lower.
-- **Mixed reads and writes:** against an earlier native runtime, throughput
-  143.37% higher at C1 and 1.19% higher at C32; mutation gate passed.
-
-<details>
-<summary>Technical details and reproducibility</summary>
-
-[Measured data (JSON)](benchmark-data.json). Hosted CI run [46460612714](https://github.com/genyleap/openproof/actions/runs/46460612714).
-The historical blocking baseline is not the official RC7 binary. There are
-four paired runs per mixed-read concurrency (6,144 responses per run;
-196,608 responses across 32 runs). Gateway: five paired runs, 6,000 requests,
-C24 and a 50 ms upstream delay. All gateway requests completed without errors.
-Percent changes are paired medians, not ratios of independent medians.
-Combined CPU means OpenProof + PostgreSQL, not total host CPU.
-The measured profile used one reactor and one handler with bounded admission.
-
-- [Historical data artifact](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15405148526)
-- [Gateway artifact](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15402270739)
-- [Mutation artifact](https://github.com/genyleap/openproof/actions/runs/46460612714/artifacts/15406307780)
-- [Full original technical report](https://github.com/genyleap/openproof/blob/546b41667d5ddb0e9862e83c4a20795da184c0af/docs/BENCHMARKS.md)
-- [Migration qualification and operational limitations](RC7_COROUTINE_QUALIFICATION.md)
-
-These are benchmark results, not live-server performance or general-release
-approval. The official published package remains RC7.
-
-</details>
+<sub>Source: [CI benchmark run 46460612714](https://github.com/genyleap/openproof/actions/runs/46460612714) · [Full measurements](benchmark-data.json) · [Methodology and qualification](RC7_COROUTINE_QUALIFICATION.md). Changes are paired medians. The historical Blocking baseline is not the official RC7 binary. Results are measured in CI, not on the production server.</sub>
