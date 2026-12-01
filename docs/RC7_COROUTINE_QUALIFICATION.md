@@ -8,13 +8,13 @@ or raw logs are included.
 ## Qualified artifacts
 
 - Installed RC7 executable SHA-256:
-  \`73e6fe01609b7d4f31262538e96819b5c7dd8cf066d69ace61bfdd86543ab32c\`.
+  `73e6fe01609b7d4f31262538e96819b5c7dd8cf066d69ace61bfdd86543ab32c`.
 - Candidate: PR #187, CI run 46460612714, tested merge
-  \`8cb95301cddf64bffc224cce6409f69fd5cb42ed\`, tree
-  \`354972829b352314688dafc3c5496d5b431fed42\`.
+  `8cb95301cddf64bffc224cce6409f69fd5cb42ed`, tree
+  `354972829b352314688dafc3c5496d5b431fed42`.
 - Development bundle SHA-256:
-  \`81d397c1e9fb14b366a03d725b7476918286916d5e1e93ed4e014261b63e088b\`.
-- Candidate source head \`d02373e32292543b12b6bb374ed5ab0c949ada86\`.
+  `81d397c1e9fb14b366a03d725b7476918286916d5e1e93ed4e014261b63e088b`.
+- Candidate source head `d02373e32292543b12b6bb374ed5ab0c949ada86`.
 - CI qualification PR #196 run 46523419527: successful correctness checks,
   including official RC7 release artifact and isolated historical schema
   checks; the historical performance gate was not exercised in that run.
@@ -39,13 +39,13 @@ were disabled. RC7 used a private copy of its required GCC 16.2 libraries.
 | Genyleap account API | PASS | Production-shaped provider registration with synthetic external credentials; seven authenticated account/consent reads, local login/logout, invalid/unknown login rejection, no identity/link growth |
 | EOA wallet continuity | PASS | Real synthetic secp256k1/SIWE proofs; RC7 wallet opt-out, existing wallet login, incorrect signature rejection, unlinked wallet denial, callback without ceremony cookie rejection, explicit linking of one wallet with zero new identities |
 
-The two added migrations are \`0020_active_session_recency.sql\` and
-\`0021_verification_reservation_generation.sql\`. Existing table contents were
+The two added migrations are `0020_active_session_recency.sql` and
+`0021_verification_reservation_generation.sql`. Existing table contents were
 compared before deliberate synthetic mutations; the newly introduced nullable
 column is excluded from historical row projection. Results do not establish
 equivalence for untested routes or concurrent workloads.
 
-## Release blockers (NO-GO)
+## Outstanding general-release qualification
 
 1. Native external login finalization requires an existing active canonical
    link; historical RC7 could self-provision or converge by verified email
@@ -74,6 +74,27 @@ equivalence for untested routes or concurrent workloads.
    evidence. They contain sensitive copies of real data and keys; never
    publish or transfer them to the repository.
 
-No replacement of the active RC7 service has been authorized by this record.
+## Operator-authorized production cutover
+
+On 2026-12-01 at 09:16:32 UTC the operator replaced the canonical RC7
+service with the exact tested development executable (SHA-256
+953acf47fdbb0937fce948a1518c97c91bd1991a9f055bf3f1fe4a88339a1c8f).
+A fresh pre-cutover dump, role inventory and configuration archive were
+checksummed and verified. The previous executable and migration directory
+remain preserved. The operator chose deployment despite the failed
+historical efficiency gate; that gate has not passed or been waived for
+general release.
+
+Initial readiness, discovery, JWKS, provider catalog and account page
+checks returned HTTP 200; anonymous profile returned the expected 401.
+In the initial observed window, 84 logged protocol requests had zero 5xx
+and zero related Nginx upstream errors. Authenticated profile and connection
+reads, wallet completion and logout returned success; federation callbacks
+returned redirects, which do not alone prove successful authentication.
+One passkey deletion returned 412; its precise cause was not established.
+These observations are not a long-duration load or full provider test.
+
 Any change to the candidate executable or migration tree requires renewed
-qualification of the changed artifact.
+qualification. Retain the pre-cutover backup; do not restore it over
+post-cutover user writes without reconciliation. Off-host backup verification
+and general-release gates remain outstanding.

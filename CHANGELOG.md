@@ -2,7 +2,23 @@
 
 Notable user-facing changes to OpenProof are recorded here.
 
-## Unreleased — federated registration hardening
+## Unreleased — native coroutine mainline
+
+- Consolidated native coroutine HTTP, PostgreSQL I/O, gateway and authentication
+  paths with bounded execution, cancellation and tenant-bound persistence.
+- Preserve published migration checksums and consolidate the migration baseline;
+  add active-session recency and verification reservation generation.
+- Native external login requires an existing active identity link. Explicit
+  authenticated connections and independent signup remain separate ceremonies.
+- Operator rehearsals validated RC7 restore, rollback, session and OAuth token
+  continuity, registered public clients and EOA wallet linking.
+- See [qualification](docs/RC7_COROUTINE_QUALIFICATION.md) and
+  [benchmarks](docs/BENCHMARKS.md) for the deployed development artifact and
+  the failed historical efficiency gate. No new published release is implied.
+- Update Docs MCP cross-spawn lockfile dependency to fix GHSA-ghv9-86vm-4v8m
+  without changing the C++ runtime.
+
+### Federated registration hardening
 
 - Added `OPENPROOF_EMAIL_CONVERGENCE_DISABLED_PROVIDERS` to reject unsolicited
   account linking by shared verified email without creating duplicate identities.

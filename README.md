@@ -13,7 +13,12 @@ proof, trust, sessions, and authorization as separate security boundaries. It is
 designed to run inside your own infrastructure and keep identity data under your
 control.
 
-> Current release: **1.1.0-rc7** · C++26 · PostgreSQL · self-hosted
+> Latest published release: **1.1.0-rc7** · Mainline: **native C++26 coroutines** · PostgreSQL · self-hosted
+>
+> The native runtime was deployed on 2026-12-01 after isolated RC7 migration
+> rehearsals. See [qualification](docs/RC7_COROUTINE_QUALIFICATION.md) and
+> [benchmarks](docs/BENCHMARKS.md) for provenance and outstanding performance
+> qualification. The installer still uses published releases.
 
 ## What OpenProof includes
 
@@ -34,7 +39,7 @@ control.
 OpenProof sits between **the ways a person can prove who they are** and **the
 applications that need to trust that identity**.
 
-Different sign-in methods converge into one canonical OpenProof identity.
+Explicitly connected sign-in methods resolve to one canonical OpenProof identity.
 Applications receive OAuth/OIDC tokens; they do not need to own provider
 credentials, wallet proofs, passwords, or the OpenProof browser session.
 
@@ -67,8 +72,8 @@ flowchart LR
 The important part is the convergence: the same person can sign in with several
 methods without becoming several unrelated product accounts.
 
-For example, a user can first sign in with GitHub and later attach an Ethereum
-wallet. Both proofs can resolve to the **same OpenProof subject**, so the
+For example, an existing user can sign in using a linked GitHub account and
+later explicitly attach an Ethereum wallet. Both proofs can resolve to the **same OpenProof subject**, so the
 application still sees one user.
 
 ## Sign-in flow

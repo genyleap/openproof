@@ -799,8 +799,9 @@ handoff URL; navigate to that URL in the browser without the Authorization
 header. Native redemption starts the external provider exchange and
 callback completion stays native. Native-required legacy federation
 dispatch denies account start, handoff and completion. This
-candidate is not approved for production until compiled, signed-assertion
-and full federation runtime acceptance are complete.
+runtime has been deployed in one operator-controlled installation; full
+signed-assertion and provider runtime acceptance remain necessary for general
+release. See [qualification](RC7_COROUTINE_QUALIFICATION.md).
 
 ### Wallet and Farcaster login
 Relay-supplied display name, username and profile-picture metadata are presentation-only; malformed values are discarded before persistence.
