@@ -182,6 +182,8 @@ package parity; do not treat this as a performance fix. NOT_APPROVED.
 
 ### RC7 isolated migration rehearsal (2026-12-01)
 
+See [operator rehearsal evidence](docs/RC7_COROUTINE_QUALIFICATION.md) for the separately executed production-snapshot rehearsal and remaining release blockers.
+
 Qualification-only branch based on d02373e. No runtime or production changes.
 Check actual official RC7 deb/bundle digests and pinned SQL on AMD64/ARM64.
 For the RC7 historical fixture, call supported backup and restore scripts on a
