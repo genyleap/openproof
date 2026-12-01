@@ -15,6 +15,24 @@ HISTORICAL = {
     "0022_tegra_cms_browser_client.sql": "529b0db2f75ae80e98c421e252e4462d5a0d6b3265d7798e0823eb9d37379015",
 }
 
+def vendor_lines(text: str):
+    # Permit the exact legal notice in a leading Doxygen file header only.
+    # No executable strings, other comments or SQL are exempted.
+    lines = text.splitlines()
+    allowed = None
+    if lines and lines[0] == "/*!" and len(lines) > 1 and lines[1].startswith(" * @file "):
+        try:
+            end = lines.index(" */", 1)
+        except ValueError:
+            end = 0
+        notice = " * @copyright   Copyright (c) 2026 Genyleap."
+        matches = [i for i in range(1, end) if lines[i] == notice]
+        if len(matches) == 1:
+            allowed = matches[0]
+    return [i + 1 for i, line in enumerate(lines)
+            if i != allowed and CUSTOMER.search(line)]
+
+
 def audit() -> list[str]:
     findings: list[str] = []
     # Runtime and schema migrations are not allowed to embed publisher-specific
@@ -22,9 +40,8 @@ def audit() -> list[str]:
     for prefix in ("src", "apps"):
         for p in (ROOT / prefix).rglob("*"):
             if p.is_file() and p.suffix in {".cpp", ".cppm", ".h", ".hpp"}:
-                for number, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-                    if CUSTOMER.search(line):
-                        findings.append(f"{p.relative_to(ROOT)}:{number}: vendor reference in runtime")
+                for number in vendor_lines(p.read_text(encoding="utf-8")):
+                    findings.append(f"{p.relative_to(ROOT)}:{number}: vendor reference in runtime")
     migration_root = ROOT / "migrations"
     for p in migration_root.glob("*.sql"):
         if CUSTOMER.search(p.read_text(encoding="utf-8")):

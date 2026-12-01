@@ -214,6 +214,21 @@ def verify_runtime_upgrades(root, active, candidate_directory, binary, work, run
     schema_options = ("--schema-only", "--no-owner", "--exclude-table=openproof.schema_migrations")
     expected_schema = canonical_dump(client("pg_dump", "reference", *schema_options))
     checksums = {name: hashlib.sha256(data).hexdigest() for name, data in active.items()}
+    # Exercise the actual native fresh-install path in the same private cluster.
+    fresh = "fresh_runtime_baseline"
+    run("createdb", "-h", str(work), "-p", PORT, "-U", "postgres", "-T", "template0", fresh)
+    fresh_env = dict(env)
+    fresh_env.update({
+        "OPENPROOF_TEST_BASELINE_POSTGRES": f"host={work} port={PORT} user=postgres dbname={fresh}",
+        "OPENPROOF_TEST_BASELINE_DIRECTORY": str(candidate_directory),
+        "OPENPROOF_TEST_BASELINE_ACK": "YES_EXCLUSIVE_DISPOSABLE_DATABASE",
+    })
+    if os.environ.get("LD_LIBRARY_PATH"):
+        fresh_env["LD_LIBRARY_PATH"] = os.environ["LD_LIBRARY_PATH"]
+    subprocess.run([str(binary),
+                    "--gtest_filter=PostgresMigrationBaselineTest.FreshSnapshotRecordsHistoricalChecksumsAndIsIdempotent"],
+                   env=fresh_env, check=True, timeout=120)
+    print("PASS native fresh baseline and repeat migration", file=sys.stderr)
     for index, (tag, neutral, archived) in enumerate(layouts):
         db = f"historical_upgrade_{index}"
         run("createdb", "-h", str(work), "-p", PORT, "-U", "postgres", "-T", "template0", db)

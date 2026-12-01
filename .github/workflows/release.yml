@@ -79,14 +79,7 @@ jobs:
       - name: Test
         run: ctest --preset gcc-release --output-on-failure -E '^PostgresIntegrationTest\.'
 
-      - name: Package
-        run: |
-          mkdir -p dist
-          ./packaging/build-deb.sh cmake-build-gcc-release dist "${{ matrix.arch }}"
-          ./packaging/build-bundle.sh cmake-build-gcc-release dist "${{ matrix.arch }}"
-
-      - name: Build and verify consolidated schema packages (staging)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Build and verify consolidated schema packages
         env:
           OPENPROOF_SCHEMA_BASELINE_DIRECTORY: ${{ runner.temp }}/openproof-release-baseline/baseline
         run: |
@@ -95,20 +88,13 @@ jobs:
           cp -a migrations "$fixture"
           python3 scripts/verify-schema-baseline.py --output-dir "$OPENPROOF_SCHEMA_BASELINE_DIRECTORY" \
             --runtime-upgrade-tests ./cmake-build-gcc-release/tests/openproof_tests
-          mkdir -p dist-baseline
-          ./packaging/build-deb.sh cmake-build-gcc-release dist-baseline "${{ matrix.arch }}"
-          ./packaging/build-bundle.sh cmake-build-gcc-release dist-baseline "${{ matrix.arch }}"
+          mkdir -p dist
+          ./packaging/build-deb.sh cmake-build-gcc-release dist "${{ matrix.arch }}"
+          ./packaging/build-bundle.sh cmake-build-gcc-release dist "${{ matrix.arch }}"
           python3 scripts/verify-migration-artifacts.py --source migrations \
             --baseline-directory "$OPENPROOF_SCHEMA_BASELINE_DIRECTORY" \
-            --deb dist-baseline/openproof_*_"${{ matrix.arch }}".deb \
-            --bundle dist-baseline/openproof_*_linux_"${{ matrix.arch }}".tar.gz
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'workflow_dispatch'
-        with:
-          name: openproof-consolidated-${{ matrix.arch }}
-          path: dist-baseline/
-          if-no-files-found: error
-
+            --deb dist/openproof_*_"${{ matrix.arch }}".deb \
+            --bundle dist/openproof_*_linux_"${{ matrix.arch }}".tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: openproof-${{ matrix.arch }}
@@ -150,6 +136,7 @@ jobs:
             dist/openproof_*.deb
             dist/openproof_*_linux_*.tar.gz
             dist/SHA256SUMS
+          draft: false
           generate_release_notes: true
           prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}
           fail_on_unmatched_files: true

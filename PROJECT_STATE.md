@@ -3,8 +3,7 @@
 The consolidated native coroutine source is the intended mainline. The exact
 development artifact from CI run 46460612714 was deployed by the operator on
 2026-12-01 after successful isolated RC7 rehearsals. The published release tag
-remains v1.1.0-rc7. Version 1.1.0 is prepared for staged package builds;
-public promotion requires the existing release qualification.
+remains v1.1.0-rc7. Version 1.1.0 is prepared for tagged release packaging. Publication depends on the release workflow building and verifying both native architectures. The historical efficiency gate remains unmet; release packaging is not full performance qualification.
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Configuration](docs/CONFIGURATION.md)
