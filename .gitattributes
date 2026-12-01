@@ -1,22 +1,18 @@
-# GitHub Linguist: report maintained OpenProof runtime and SDK languages.
-# C++26 module interface units are C++ source files.
+# Language statistics describe the core OpenProof C++ runtime only.
+# SDKs, build/deployment tooling, examples, tests and documentation are
+# maintained separately; this does not change their contents or highlighting.
+* linguist-detectable=false
 *.cppm linguist-language=C++
 *.qml linguist-language=QML
 
-# Verification, examples, and local development scripts are auxiliary.
-tests/** linguist-detectable=false
-fuzz/** linguist-detectable=false
-examples/** linguist-detectable=false
-scripts/** linguist-detectable=false
-sdk/javascript/test.mjs linguist-detectable=false
-sdk/kotlin/src/test/** linguist-detectable=false
-sdk/swift/Tests/** linguist-detectable=false
-tools/docs-mcp/test.mjs linguist-detectable=false
+src/**/*.cpp linguist-detectable=true
+src/**/*.cppm linguist-detectable=true
+src/**/*.hpp linguist-detectable=true
+apps/**/*.cpp linguist-detectable=true
+apps/**/*.cppm linguist-detectable=true
+apps/**/*.hpp linguist-detectable=true
 
-# Reference documentation does not represent implementation languages.
 docs/** linguist-documentation
-
-# Future imported and generated sources.
 vendor/** linguist-vendored
 third_party/** linguist-vendored
 generated/** linguist-generated
