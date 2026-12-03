@@ -92,6 +92,9 @@ public:
                    security::RsaSha256Signer signer,OidcPolicy policy,
                    std::vector<PublishedVerificationJwk> publishedVerificationJwks = {});
 
+    /** Configure once before publishing the provider to request handlers. */
+    [[nodiscard]] foundation::Status enablePqc(
+        security::MlDsa65Signer signer, std::vector<std::string> clients);
     [[nodiscard]] std::string discoveryDocument() const;
     [[nodiscard]] foundation::Result<std::string> jwksDocument() const;
     [[nodiscard]] foundation::Result<std::string>
@@ -122,6 +125,8 @@ private:
     Issuer m_issuer;
     const foundation::ClockSource* m_clock;
     security::RsaSha256Signer m_signer;
+    std::optional<security::MlDsa65Signer> m_pqcSigner;
+    std::vector<std::string> m_pqcClients;
     std::vector<PublishedVerificationJwk> m_publishedVerificationJwks;
     identity::profile::IdentityProfileRepository* m_profiles{};
     OidcPolicy m_policy;

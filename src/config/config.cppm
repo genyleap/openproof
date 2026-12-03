@@ -239,7 +239,10 @@ public:
     OidcConfig();
     OidcConfig(bool enabled, std::string issuer, std::string keyId,
                foundation::SecretString signingKey,
-               std::string previousSigningKeysDirectory);
+               std::string previousSigningKeysDirectory,
+               std::string pqcKeyId = {},
+               foundation::SecretString pqcSigningKey = {},
+               std::vector<std::string> pqcClients = {});
     OidcConfig(const OidcConfig&) = delete;
     OidcConfig& operator=(const OidcConfig&) = delete;
     OidcConfig(OidcConfig&&) noexcept = default;
@@ -249,12 +252,18 @@ public:
     [[nodiscard]] std::string_view keyId() const noexcept;
     [[nodiscard]] const foundation::SecretString& signingKey() const noexcept;
     [[nodiscard]] std::string_view previousSigningKeysDirectory() const noexcept;
+    [[nodiscard]] std::string_view pqcKeyId() const noexcept;
+    [[nodiscard]] const foundation::SecretString& pqcSigningKey() const noexcept;
+    [[nodiscard]] const std::vector<std::string>& pqcClients() const noexcept;
 private:
     bool m_enabled{};
     std::string m_issuer;
     std::string m_keyId;
     foundation::SecretString m_signingKey;
     std::string m_previousSigningKeysDirectory;
+    std::string m_pqcKeyId;
+    foundation::SecretString m_pqcSigningKey;
+    std::vector<std::string> m_pqcClients;
 };
 
 /** Configuration for the runnable single-upstream reverse-gateway process. */

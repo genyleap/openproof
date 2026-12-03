@@ -229,6 +229,21 @@ OpenIdProvider::OpenIdProvider(Issuer issuer,const foundation::ClockSource& cloc
     :m_issuer(std::move(issuer)),m_clock(&clock),m_signer(std::move(signer)),
      m_publishedVerificationJwks(std::move(publishedVerificationJwks)),m_policy(policy) {}
 
+foundation::Status OpenIdProvider::enablePqc(
+    security::MlDsa65Signer signer, std::vector<std::string> clients)
+{
+    if (m_pqcSigner || signer.keyId() == m_signer.keyId() || clients.empty()
+        || std::ranges::any_of(clients, [](const auto& id) { return id.empty(); })) {
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "Invalid OIDC PQC policy.");
+    }
+    auto jwk = signer.publicJwkJson();
+    if (!jwk) return foundation::fail(jwk.error());
+    m_pqcClients = std::move(clients);
+    m_pqcSigner.emplace(std::move(signer));
+    return {};
+}
+
 std::string OpenIdProvider::discoveryDocument() const
 {
     const auto issuer = m_issuer.value();
@@ -251,7 +266,9 @@ std::string OpenIdProvider::discoveryDocument() const
         + ",\"authorization_signing_alg_values_supported\":[\"RS256\"]"
         + ",\"grant_types_supported\":[\"authorization_code\",\"refresh_token\",\"client_credentials\",\"urn:ietf:params:oauth:grant-type:device_code\",\"urn:ietf:params:oauth:grant-type:token-exchange\"]"
         + ",\"subject_types_supported\":[\"public\"]"
-        + ",\"id_token_signing_alg_values_supported\":[\"RS256\"]"
+        + (m_pqcSigner
+            ? ",\"id_token_signing_alg_values_supported\":[\"RS256\",\"ML-DSA-65\"]"
+            : ",\"id_token_signing_alg_values_supported\":[\"RS256\"]")
         + ",\"scopes_supported\":[\"openid\",\"profile\",\"email\",\"phone\",\"offline_access\",\"account\"]"
         + ",\"token_endpoint_auth_methods_supported\":[\"client_secret_post\",\"none\"]"
         + ",\"code_challenge_methods_supported\":[\"S256\"]"
@@ -266,6 +283,12 @@ foundation::Result<std::string> OpenIdProvider::jwksDocument() const
     if (!jwk.has_value()) return foundation::fail(jwk.error());
     std::string document{"{\"keys\":["};
     document += jwk.value();
+    if (m_pqcSigner) {
+        auto pqcJwk = m_pqcSigner->publicJwkJson();
+        if (!pqcJwk) return foundation::fail(pqcJwk.error());
+        document.push_back(',');
+        document += pqcJwk.value();
+    }
     for (const auto& published : m_publishedVerificationJwks) {
         document.push_back(',');
         document += published.m_json;
@@ -318,6 +341,11 @@ foundation::Result<std::string> OpenIdProvider::signIdToken(
         payload += ",\"nonce\":" + q(nonce.value());
     }
     payload.push_back('}');
+    if (std::ranges::find(m_pqcClients, client.value()) != m_pqcClients.end()) {
+        if (!m_pqcSigner) return foundation::fail(foundation::ErrorCode::FailedPrecondition,
+                                                 "OIDC PQC signing is unavailable.");
+        return m_pqcSigner->signJwt(payload);
+    }
     return m_signer.signJwt(payload);
 }
 

@@ -1,0 +1,13 @@
+# OpenProof Protocol (OPP) — optional PQC transport policy.
+# Include INSIDE the HTTPS server block, replacing its existing ssl_protocols.
+# Nginx must actually load OpenSSL 3.5+; verify with nginx -V and a handshake.
+# Strict staging profile: no classical-only fallback, session resumption or 0-RTT.
+ssl_protocols TLSv1.3;
+ssl_conf_command Groups X25519MLKEM768;
+ssl_session_cache off;
+ssl_session_tickets off;
+ssl_early_data off;
+# For a compatibility deployment, explicitly choose a separate policy:
+# ssl_protocols TLSv1.2 TLSv1.3;
+# ssl_conf_command Groups X25519MLKEM768:X25519:P-256;
+# The compatibility policy permits classical-only sessions.

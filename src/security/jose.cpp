@@ -292,6 +292,84 @@ std::string_view RsaSha256Signer::keyId() const noexcept
 { return m_implementation->m_keyId; }
 
 
+class MlDsa65Signer::Implementation final {
+public:
+    Implementation(PkeyPointer key, std::string keyId)
+        : m_key(std::move(key)), m_keyId(std::move(keyId)) {}
+    PkeyPointer m_key;
+    std::string m_keyId;
+};
+
+MlDsa65Signer::MlDsa65Signer(std::unique_ptr<Implementation> implementation)
+    : m_implementation(std::move(implementation)) {}
+MlDsa65Signer::MlDsa65Signer(MlDsa65Signer&&) noexcept = default;
+MlDsa65Signer& MlDsa65Signer::operator=(MlDsa65Signer&&) noexcept = default;
+MlDsa65Signer::~MlDsa65Signer() = default;
+
+foundation::Result<MlDsa65Signer> MlDsa65Signer::create(
+    foundation::SecretString privateKeyPem, std::string keyId)
+{
+    if (privateKeyPem.empty() || keyId.empty() || keyId.size() > 128U
+        || privateKeyPem.expose().size() > static_cast<std::size_t>(std::numeric_limits<int>::max())) {
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "Invalid ML-DSA-65 signing key configuration.");
+    }
+    BioPointer input{BIO_new_mem_buf(privateKeyPem.expose().data(),
+                                     static_cast<int>(privateKeyPem.expose().size()))};
+    if (!input) return foundation::fail(foundation::ErrorCode::Internal,
+                                        "ML-DSA-65 signing key could not be loaded.");
+    PkeyPointer key{PEM_read_bio_PrivateKey(input.get(), nullptr, nullptr, nullptr)};
+    if (!key || EVP_PKEY_is_a(key.get(), "ML-DSA-65") != 1) {
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "An ML-DSA-65 private key and compatible OpenSSL provider are required.");
+    }
+    PkeyContextPointer check{EVP_PKEY_CTX_new_from_pkey(nullptr, key.get(), nullptr)};
+    if (!check || EVP_PKEY_private_check(check.get()) != 1) {
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "Invalid ML-DSA-65 private key.");
+    }
+    return MlDsa65Signer{std::make_unique<Implementation>(std::move(key), std::move(keyId))};
+}
+
+foundation::Result<std::string> MlDsa65Signer::signJwt(std::string_view payloadJson) const
+{
+    foundation::JsonObjectWriter header;
+    header.add("alg", "ML-DSA-65").add("typ", "JWT").add("kid", m_implementation->m_keyId);
+    const std::string input = foundation::toBase64Url(bytes(header.build())) + "."
+        + foundation::toBase64Url(bytes(payloadJson));
+    ContextPointer context{EVP_MD_CTX_new()};
+    std::vector<std::byte> signature(3309U);
+    std::size_t size = signature.size();
+    if (!context || EVP_DigestSignInit(context.get(), nullptr, nullptr, nullptr,
+                                      m_implementation->m_key.get()) != 1
+        || EVP_DigestSign(context.get(), reinterpret_cast<unsigned char*>(signature.data()),
+                          &size, reinterpret_cast<const unsigned char*>(input.data()),
+                          input.size()) != 1 || size != signature.size()) {
+        return foundation::fail(foundation::ErrorCode::Internal,
+                                "ML-DSA-65 ID Token could not be signed.");
+    }
+    return input + "." + foundation::toBase64Url(signature);
+}
+
+foundation::Result<std::string> MlDsa65Signer::publicJwkJson() const
+{
+    std::vector<std::byte> publicKey(1952U);
+    std::size_t size = 0U;
+    if (EVP_PKEY_get_octet_string_param(m_implementation->m_key.get(), OSSL_PKEY_PARAM_PUB_KEY,
+           reinterpret_cast<unsigned char*>(publicKey.data()), publicKey.size(), &size) != 1
+        || size != publicKey.size()) {
+        return foundation::fail(foundation::ErrorCode::Internal,
+                                "ML-DSA-65 public key could not be exported.");
+    }
+    foundation::JsonObjectWriter jwk;
+    jwk.add("kty", "AKP").add("alg", "ML-DSA-65").add("use", "sig")
+        .add("kid", m_implementation->m_keyId).add("pub", foundation::toBase64Url(publicKey));
+    return jwk.build();
+}
+
+std::string_view MlDsa65Signer::keyId() const noexcept
+{ return m_implementation->m_keyId; }
+
 class Es256Signer::Implementation final {
 public:
     Implementation(PkeyPointer key, std::string keyId)

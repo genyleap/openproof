@@ -218,4 +218,45 @@ await assert.rejects(
   /Invalid OpenProof ID token/,
 );
 
-console.log('OpenProof JavaScript SDK tests passed');
+const { ml_dsa65 } = await import('@noble/post-quantum/ml-dsa.js');
+const pqKeys = ml_dsa65.keygen(crypto.getRandomValues(new Uint8Array(32)));
+const pqJwk = { kty: 'AKP', alg: 'ML-DSA-65', use: 'sig',
+  kid: 'sdk-test-pqc', pub: encode(pqKeys.publicKey) };
+const pqClient = new OpenProofIdentity({
+  issuer, clientId, redirectUri, idTokenSigningAlg: 'ML-DSA-65',
+});
+const beginPq = async () => {
+  const url = await pqClient.beginLogin();
+  const state = url.searchParams.get('state');
+  return { state, nonce: JSON.parse(storage.get(`openproof:${state}`)).nonce };
+};
+const signPq = (nonce, overrides = {}) => {
+  const input = `${jsonPart({ alg: 'ML-DSA-65', kid: pqJwk.kid, typ: 'JWT' })}.${jsonPart(claims(nonce, overrides))}`;
+  return `${input}.${encode(ml_dsa65.sign(new TextEncoder().encode(input), pqKeys.secretKey))}`;
+};
+jwks = [publicJwk, pqJwk];
+let pq = await beginPq();
+tokenResponse = { access_token: 'test', id_token: signPq(pq.nonce) };
+assert.equal((await pqClient.handleCallback(callback(pq.state))).id_token_claims.sub, 'identity-42');
+for (const mode of ['tamper', 'audience', 'rsa-downgrade', 'duplicate-key', 'private-key', 'wrong-alg']) {
+  pq = await beginPq();
+  let idToken = signPq(pq.nonce, mode === 'audience' ? { aud: 'wrong' } : {});
+  jwks = [publicJwk, pqJwk];
+  if (mode === 'tamper') {
+    const parts = idToken.split('.');
+    const sig = Buffer.from(parts[2], 'base64url');
+    sig[0] ^= 1;
+    idToken = `${parts[0]}.${parts[1]}.${encode(sig)}`;
+  }
+  if (mode === 'rsa-downgrade') idToken = await signIdToken(claims(pq.nonce));
+  if (mode === 'duplicate-key') jwks.push({ ...pqJwk });
+  if (mode === 'private-key') jwks = [{ ...pqJwk, priv: 'not-public' }];
+  if (mode === 'wrong-alg') jwks = [{ ...pqJwk, alg: 'ML-DSA-44' }];
+  tokenResponse = { access_token: 'test', id_token: idToken };
+  await assert.rejects(pqClient.handleCallback(callback(pq.state)), /Invalid OpenProof ID token/);
+}
+const legacy = await begin();
+jwks = [publicJwk, pqJwk];
+tokenResponse = { access_token: 'test', id_token: signPq(legacy.nonce) };
+await assert.rejects(client.handleCallback(callback(legacy.state)), /Invalid OpenProof ID token/);
+console.log('OpenProof JavaScript SDK tests passed (RS256 and ML-DSA-65/PQC)');

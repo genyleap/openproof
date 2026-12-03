@@ -64,7 +64,12 @@ const assertConfig = ({ issuer, clientId, redirectUri, scopes }) => {
 };
 
 export class OpenProofIdentity {
-  constructor({ issuer, clientId, redirectUri, scopes = ['openid', 'profile'] }) {
+  constructor({ issuer, clientId, redirectUri, scopes = ['openid', 'profile'],
+    idTokenSigningAlg = 'RS256' }) {
+    if (!['RS256', 'ML-DSA-65'].includes(idTokenSigningAlg)) {
+      throw new TypeError('Unsupported OpenProof ID token signing algorithm');
+    }
+    this.idTokenSigningAlg = idTokenSigningAlg;
     const config = { issuer, clientId, redirectUri, scopes };
     assertConfig(config);
     this.issuer = issuer.replace(/\/$/, '');
@@ -149,7 +154,8 @@ export class OpenProofIdentity {
     if (parts.length !== 3) throw new Error('Invalid OpenProof ID token');
     const header = decodeJsonPart(parts[0]);
     const claims = decodeJsonPart(parts[1]);
-    if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid
+    if (header.alg !== this.idTokenSigningAlg || header.crit !== undefined
+        || header.b64 !== undefined || typeof header.kid !== 'string' || !header.kid
         || claims.iss !== this.issuer || !audienceMatches(claims, this.clientId)
         || claims.nonce !== expectedNonce || typeof claims.sub !== 'string' || !claims.sub
         || typeof claims.exp !== 'number' || !Number.isFinite(claims.exp)
@@ -164,7 +170,7 @@ export class OpenProofIdentity {
       throw new Error('Invalid OpenProof ID token');
     }
     if (claims.at_hash !== undefined
-        && (typeof claims.at_hash !== 'string'
+        && (header.alg !== 'RS256' || typeof claims.at_hash !== 'string'
           || claims.at_hash !== await accessTokenHash(accessToken))) {
       throw new Error('Invalid OpenProof ID token');
     }
@@ -175,19 +181,32 @@ export class OpenProofIdentity {
     if (!response.ok) throw new Error('OpenProof JWKS request failed');
     const document = await response.json();
     const candidates = Array.isArray(document?.keys)
-      ? document.keys.filter(key => key?.kid === header.kid && key.kty === 'RSA'
-        && (!key.alg || key.alg === 'RS256') && (!key.use || key.use === 'sig')
+      ? document.keys.filter(key => key?.kid === header.kid
+        && (header.alg === 'RS256'
+          ? key.kty === 'RSA' && (!key.alg || key.alg === 'RS256')
+          : key.kty === 'AKP' && key.alg === 'ML-DSA-65' && key.priv === undefined)
+        && (!key.use || key.use === 'sig')
         && (!Array.isArray(key.key_ops) || key.key_ops.includes('verify')))
       : [];
     if (candidates.length !== 1) throw new Error('Invalid OpenProof ID token');
     try {
-      const key = await crypto.subtle.importKey(
-        'jwk', candidates[0],
-        { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
-      const verified = await crypto.subtle.verify(
-        'RSASSA-PKCS1-v1_5', key, decodeBase64Url(parts[2]),
-        new TextEncoder().encode(`${parts[0]}.${parts[1]}`));
-      if (!verified) throw new Error();
+      const signature = decodeBase64Url(parts[2]);
+      const input = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+      if (header.alg === 'ML-DSA-65') {
+        const publicKey = decodeBase64Url(candidates[0].pub);
+        if (signature.length !== 3309 || publicKey.length !== 1952
+            || base64Url(signature) !== parts[2]
+            || base64Url(publicKey) !== candidates[0].pub) throw new Error();
+        const { ml_dsa65 } = await import('@noble/post-quantum/ml-dsa.js');
+        if (!ml_dsa65.verify(signature, input, publicKey)) throw new Error();
+      } else {
+        const key = await crypto.subtle.importKey(
+          'jwk', candidates[0],
+          { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
+        if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, signature, input)) {
+          throw new Error();
+        }
+      }
     } catch {
       throw new Error('Invalid OpenProof ID token');
     }

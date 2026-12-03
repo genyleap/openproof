@@ -6,5 +6,6 @@
   "scripts": {
     "test": "node test.mjs"
   },
+  "dependencies": { "@noble/post-quantum": "0.7.0" },
   "license": "MIT"
 }

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <memory>
 #include <set>
 #include <span>
 #include <string>
@@ -85,6 +86,69 @@ TEST(JoseTest, Es256SignerProducesJoseSizedSignatureAndRejectsWrongCurve)
     EXPECT_EQ(signature->size(), 64U);
     EXPECT_FALSE(sec::Es256Signer::create(
         fnd::SecretString{p384}, "wrong-curve"));
+}
+
+
+TEST(JoseTest, MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider)
+{
+    EVP_PKEY_CTX* context = EVP_PKEY_CTX_new_from_name(nullptr, "ML-DSA-65", nullptr);
+    if (context == nullptr) {
+        EXPECT_FALSE(sec::MlDsa65Signer::create(fnd::SecretString{"invalid"}, "pqc-test"));
+        GTEST_SKIP() << "ML-DSA-65 provider unavailable; PQC must not be enabled";
+    }
+    EVP_PKEY* key = nullptr;
+    const bool generated = EVP_PKEY_keygen_init(context) == 1
+        && EVP_PKEY_generate(context, &key) == 1;
+    EVP_PKEY_CTX_free(context);
+    ASSERT_TRUE(generated);
+    ASSERT_NE(key, nullptr);
+    const std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> keyOwner{key, EVP_PKEY_free};
+    const std::unique_ptr<BIO, decltype(&BIO_free)> pem{BIO_new(BIO_s_mem()), BIO_free};
+    ASSERT_TRUE(pem);
+    ASSERT_EQ(PEM_write_bio_PrivateKey(pem.get(), key, nullptr, nullptr, 0, nullptr, nullptr), 1);
+    BUF_MEM* buffer = nullptr;
+    BIO_get_mem_ptr(pem.get(), &buffer);
+    ASSERT_NE(buffer, nullptr);
+    auto signer = sec::MlDsa65Signer::create(
+        fnd::SecretString{std::string{buffer->data, buffer->length}}, "pqc-test");
+    ASSERT_TRUE(signer);
+    auto jwk = signer->publicJwkJson();
+    ASSERT_TRUE(jwk);
+    EXPECT_NE(jwk->find(R"("kty":"AKP")"), std::string::npos);
+    EXPECT_NE(jwk->find(R"("alg":"ML-DSA-65")"), std::string::npos);
+    EXPECT_EQ(jwk->find(R"("priv":)"), std::string::npos);
+    auto jwt = signer->signJwt(R"({"sub":"test-identity","aud":"test-client"})");
+    ASSERT_TRUE(jwt);
+    const auto dot = jwt->rfind('.');
+    ASSERT_NE(dot, std::string::npos);
+    const auto sig = fnd::fromBase64Url(std::string_view{*jwt}.substr(dot + 1U));
+    ASSERT_TRUE(sig);
+    ASSERT_EQ(sig->size(), 3309U);
+    std::vector<unsigned char> publicKey(1952U);
+    std::size_t publicSize = 0U;
+    ASSERT_EQ(EVP_PKEY_get_octet_string_param(key, OSSL_PKEY_PARAM_PUB_KEY,
+        publicKey.data(), publicKey.size(), &publicSize), 1);
+    ASSERT_EQ(publicSize, publicKey.size());
+    const auto encodedPublicKey = fnd::toBase64Url(std::as_bytes(std::span{publicKey}));
+    EXPECT_NE(jwk->find(encodedPublicKey), std::string::npos);
+    const std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> publicOnly{
+        EVP_PKEY_new_raw_public_key_ex(nullptr, "ML-DSA-65", nullptr,
+                                      publicKey.data(), publicKey.size()), EVP_PKEY_free};
+    ASSERT_TRUE(publicOnly);
+    const auto verify = [&](std::string_view input) {
+        const std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx{
+            EVP_MD_CTX_new(), EVP_MD_CTX_free};
+        return ctx && EVP_DigestVerifyInit(ctx.get(), nullptr, nullptr, nullptr, publicOnly.get()) == 1
+            && EVP_DigestVerify(ctx.get(), reinterpret_cast<const unsigned char*>(sig->data()),
+                sig->size(), reinterpret_cast<const unsigned char*>(input.data()), input.size()) == 1;
+    };
+    const std::string signingInput = jwt->substr(0U, dot);
+    EXPECT_TRUE(verify(signingInput));
+    std::string tampered = signingInput;
+    tampered.back() = tampered.back() == 'A' ? 'B' : 'A';
+    EXPECT_FALSE(verify(tampered));
+    EXPECT_FALSE(sec::MlDsa65Signer::create(
+        fnd::SecretString{generatedEcPrivateKey("prime256v1")}, "wrong-key"));
 }
 
 TEST(JoseTest, ExportsPreviousPublicKeyAsPublishableJwk)

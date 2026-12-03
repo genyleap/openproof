@@ -927,7 +927,8 @@ addProtectedRoutes(gateway::Router& router,
 }
 
 [[nodiscard]] fnd::Result<std::vector<oidc::PublishedVerificationJwk>> loadPreviousOidcKeys(
-    std::string_view directory, std::string_view activeKeyId)
+    std::string_view directory, std::string_view activeKeyId,
+    std::string_view pqcKeyId = {})
 {
     if (directory.empty()) return std::vector<oidc::PublishedVerificationJwk>{};
     const std::filesystem::path root{directory};
@@ -966,7 +967,7 @@ addProtectedRoutes(gateway::Router& router,
                    return std::isalnum(byte) != 0 || value == '-' || value == '_' || value == '.';
                });
         const auto size = std::filesystem::file_size(path, error);
-        if (!validKeyId || keyId == activeKeyId || !keyIds.emplace(keyId).second
+        if (!validKeyId || keyId == activeKeyId || keyId == pqcKeyId || !keyIds.emplace(keyId).second
             || error || size == 0U || size > 64U * 1024U) {
             return fnd::fail(fnd::ErrorCode::InvalidArgument,
                              "A previous OIDC verification key entry is invalid.");
@@ -3837,7 +3838,8 @@ addProtectedRoutes(gateway::Router& router,
     auto oidcSigner = security::RsaSha256Signer::create(
         platform.oidc().signingKey().clone(), std::string{platform.oidc().keyId()});
     auto previousOidcKeys = loadPreviousOidcKeys(
-        platform.oidc().previousSigningKeysDirectory(), platform.oidc().keyId());
+        platform.oidc().previousSigningKeysDirectory(), platform.oidc().keyId(),
+        platform.oidc().pqcKeyId());
     if (!clientSecretKey || !authorizationCodeKey || !tokenKey
         || !deviceAuthorizationKey || !tokenPolicy || !oidcIssuer || !oidcPolicy
         || !oidcSigner || !previousOidcKeys) {
@@ -3851,6 +3853,20 @@ addProtectedRoutes(gateway::Router& router,
         std::move(oidcIssuer).value(), clock, std::move(oidcSigner).value(),
         std::move(oidcPolicy).value(),
         std::move(previousOidcKeys).value()};
+    if (!platform.oidc().pqcClients().empty()) {
+        auto pqcSigner = security::MlDsa65Signer::create(
+            platform.oidc().pqcSigningKey().clone(), std::string{platform.oidc().pqcKeyId()});
+        if (!pqcSigner) {
+            reportStartupFailure(pqcSigner.error());
+            return ExitCode::ConfigurationError;
+        }
+        auto enabled = openIdProvider.enablePqc(
+            std::move(pqcSigner).value(), platform.oidc().pqcClients());
+        if (!enabled) {
+            reportStartupFailure(enabled.error());
+            return ExitCode::ConfigurationError;
+        }
+    }
     nativeOidcProvider = &openIdProvider;
     oauth::DpopService dpopService{
         clock, std::chrono::minutes{5}};

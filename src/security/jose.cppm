@@ -53,6 +53,25 @@ private:
 };
 
 
+/** @brief RFC 9964 Pure ML-DSA-65 signer; requires an OpenSSL provider supporting ML-DSA. */
+class MlDsa65Signer final {
+public:
+    [[nodiscard]] static foundation::Result<MlDsa65Signer>
+    create(foundation::SecretString privateKeyPem, std::string keyId);
+    MlDsa65Signer(const MlDsa65Signer&) = delete;
+    MlDsa65Signer& operator=(const MlDsa65Signer&) = delete;
+    MlDsa65Signer(MlDsa65Signer&&) noexcept;
+    MlDsa65Signer& operator=(MlDsa65Signer&&) noexcept;
+    ~MlDsa65Signer();
+    [[nodiscard]] foundation::Result<std::string> signJwt(std::string_view payloadJson) const;
+    [[nodiscard]] foundation::Result<std::string> publicJwkJson() const;
+    [[nodiscard]] std::string_view keyId() const noexcept;
+private:
+    class Implementation;
+    explicit MlDsa65Signer(std::unique_ptr<Implementation> implementation);
+    std::unique_ptr<Implementation> m_implementation;
+};
+
 /**
  * @brief OpenSSL-backed P-256 ECDSA SHA-256 signer for ES256 compact JWTs.
  *

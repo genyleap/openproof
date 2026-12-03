@@ -143,7 +143,7 @@ constexpr std::uint16_t kDefaultPort = 8443;
     if (const toml::table* oidc = document["oidc"].as_table(); oidc != nullptr) {
         const foundation::Status keys =
             validateTableKeys(*oidc, "oidc", {"enabled", "issuer", "key_id", "signing_key",
-                                               "previous_signing_keys_directory"});
+                                               "previous_signing_keys_directory", "pqc_key_id", "pqc_signing_key", "pqc_clients"});
         if (!keys.has_value()) return foundation::fail(keys.error());
     }
     if (const toml::table* gateway = document["gateway"].as_table(); gateway != nullptr) {
@@ -304,7 +304,8 @@ constexpr std::uint16_t kDefaultPort = 8443;
         "oidc", "enabled", [](const auto& node) { return node.is_boolean(); }, "a boolean");
     if (!oidcEnabled.has_value()) return foundation::fail(oidcEnabled.error());
     for (const std::string_view key : {
-             "issuer", "key_id", "signing_key", "previous_signing_keys_directory"}) {
+             "issuer", "key_id", "signing_key", "previous_signing_keys_directory",
+             "pqc_key_id", "pqc_signing_key"}) {
         const foundation::Status type = requireType(
             "oidc", key, [](const auto& node) { return node.is_string(); }, "a string");
         if (!type.has_value()) return foundation::fail(type.error());
@@ -316,6 +317,9 @@ constexpr std::uint16_t kDefaultPort = 8443;
             [](const auto& node) { return node.is_string(); }, "a string");
         if (!type.has_value()) return foundation::fail(type.error());
     }
+    const foundation::Status pqcClientsType = requireType(
+        "oidc", "pqc_clients", [](const auto& node) { return node.is_array(); }, "an array");
+    if (!pqcClientsType) return foundation::fail(pqcClientsType.error());
     const foundation::Status gatewayEnabled = requireType(
         "gateway", "enabled", [](const auto& node) { return node.is_boolean(); }, "a boolean");
     if (!gatewayEnabled.has_value()) return foundation::fail(gatewayEnabled.error());
@@ -714,16 +718,22 @@ bool SecurityConfig::hasDedicatedPersistentKeys() const noexcept
 OidcConfig::OidcConfig() = default;
 OidcConfig::OidcConfig(bool enabled, std::string issuer, std::string keyId,
                        foundation::SecretString signingKey,
-                       std::string previousSigningKeysDirectory)
+                       std::string previousSigningKeysDirectory, std::string pqcKeyId,
+                       foundation::SecretString pqcSigningKey, std::vector<std::string> pqcClients)
     : m_enabled(enabled), m_issuer(std::move(issuer)), m_keyId(std::move(keyId)),
       m_signingKey(std::move(signingKey)),
-      m_previousSigningKeysDirectory(std::move(previousSigningKeysDirectory)) {}
+      m_previousSigningKeysDirectory(std::move(previousSigningKeysDirectory)),
+      m_pqcKeyId(std::move(pqcKeyId)), m_pqcSigningKey(std::move(pqcSigningKey)),
+      m_pqcClients(std::move(pqcClients)) {}
 bool OidcConfig::enabled() const noexcept { return m_enabled; }
 std::string_view OidcConfig::issuer() const noexcept { return m_issuer; }
 std::string_view OidcConfig::keyId() const noexcept { return m_keyId; }
 const foundation::SecretString& OidcConfig::signingKey() const noexcept { return m_signingKey; }
 std::string_view OidcConfig::previousSigningKeysDirectory() const noexcept
 { return m_previousSigningKeysDirectory; }
+std::string_view OidcConfig::pqcKeyId() const noexcept { return m_pqcKeyId; }
+const foundation::SecretString& OidcConfig::pqcSigningKey() const noexcept { return m_pqcSigningKey; }
+const std::vector<std::string>& OidcConfig::pqcClients() const noexcept { return m_pqcClients; }
 
 GatewayConfig::GatewayConfig(bool enabled, std::string routePrefix,
                              std::string upstreamHost, std::uint16_t upstreamPort,
@@ -1242,8 +1252,34 @@ foundation::Result<PlatformConfig> PlatformConfig::loadFromToml(std::string_view
         oidcSigningKey = foundation::SecretString{*value};
     if (const auto value = environment.get("OPENPROOF_OIDC_PREVIOUS_KEYS_DIRECTORY");
         value.has_value()) oidcPreviousKeysDirectory = *value;
+    std::string pqcKeyId = document["oidc"]["pqc_key_id"].value_or(std::string{});
+    foundation::SecretString pqcSigningKey;
+    if (const auto reference = document["oidc"]["pqc_signing_key"].value<std::string>()) {
+        auto resolved = resolveSecretReference(*reference, environment);
+        if (!resolved) return foundation::fail(resolved.error());
+        pqcSigningKey = std::move(resolved).value();
+    }
+    std::vector<std::string> pqcClients;
+    if (const auto* clients = document["oidc"]["pqc_clients"].as_array()) {
+        for (const auto& node : *clients) {
+            const auto id = node.value<std::string>();
+            if (!id || id->empty() || id->size() > 256U
+                || std::ranges::find(pqcClients, *id) != pqcClients.end()) {
+                return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                        "Invalid or duplicate OIDC PQC client ID.");
+            }
+            pqcClients.push_back(*id);
+        }
+    }
+    if ((!pqcKeyId.empty() || !pqcSigningKey.empty() || !pqcClients.empty())
+        && (!oidcEnabled || pqcKeyId.empty() || pqcKeyId.size() > 128U
+            || pqcKeyId == oidcKeyId || pqcSigningKey.empty() || pqcClients.empty())) {
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "OIDC PQC requires a distinct key ID, signing key and explicit clients.");
+    }
     OidcConfig oidc{oidcEnabled, std::move(oidcIssuer), std::move(oidcKeyId),
-                    std::move(oidcSigningKey), std::move(oidcPreviousKeysDirectory)};
+                    std::move(oidcSigningKey), std::move(oidcPreviousKeysDirectory),
+                    std::move(pqcKeyId), std::move(pqcSigningKey), std::move(pqcClients)};
 
     const bool gatewayEnabled = document["gateway"]["enabled"].value_or(false);
     std::uint16_t upstreamPortValue = 0U;
