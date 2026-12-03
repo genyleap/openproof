@@ -37,8 +37,7 @@ pqc_clients = ["registered-pqc-client-id"]
 Use the actual registered client identifier. Keep key IDs unique across
 active and previous keys. Discovery advertises ML-DSA-65 only when enabled;
 JWKS publishes its RFC 9964 AKP public key and never its private material.
-Do not rotate an active PQC key without an explicit verification-key
-overlap plan; the existing previous-key loader is RSA-only in this candidate.
+For rotation, export only the retiring public key with `openssl pkey -in old.pem -pubout -out <old-kid>.pem` into the configured `previous_signing_keys_directory`. Configure a new private key and distinct `pqc_key_id`, then restart. Keep the retired public key available for at least the maximum outstanding ID-token lifetime, clock skew and JWKS cache interval. Never store private keys in that directory. The loader supports both RS256 and ML-DSA-65 public PEMs.
 
 JavaScript SDK clients opt in explicitly:
 
@@ -82,6 +81,4 @@ to production.
 
 Run the SDK tests with `npm ci && npm test` from sdk/javascript. Verify both
 algorithms and negative tests (tamper, audience mismatch, algorithm downgrade,
-ambiguous keys, private key fields). Native issuer and SDK interoperability,
-real OPP staging with strict hybrid TLS, key rollover and performance
-qualification must be completed before claiming production readiness.
+ambiguous keys, private key fields). Native issuer and SDK interoperability, key rollover and signing percentiles are exercised by the dedicated PQC qualification workflow. The strict TLS fixture verifies hybrid negotiation separately; qualification of the actual deployed TLS terminator and broader regression checks are required before production activation.
