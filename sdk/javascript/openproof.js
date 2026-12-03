@@ -64,12 +64,15 @@ const assertConfig = ({ issuer, clientId, redirectUri, scopes }) => {
 };
 
 export class OpenProofIdentity {
+  #idTokenSigningAlg;
+  get idTokenSigningAlg() { return this.#idTokenSigningAlg; }
+
   constructor({ issuer, clientId, redirectUri, scopes = ['openid', 'profile'],
     idTokenSigningAlg = 'RS256' }) {
     if (!['RS256', 'ML-DSA-65'].includes(idTokenSigningAlg)) {
       throw new TypeError('Unsupported OpenProof ID token signing algorithm');
     }
-    this.idTokenSigningAlg = idTokenSigningAlg;
+    this.#idTokenSigningAlg = idTokenSigningAlg;
     const config = { issuer, clientId, redirectUri, scopes };
     assertConfig(config);
     this.issuer = issuer.replace(/\/$/, '');
@@ -154,7 +157,7 @@ export class OpenProofIdentity {
     if (parts.length !== 3) throw new Error('Invalid OpenProof ID token');
     const header = decodeJsonPart(parts[0]);
     const claims = decodeJsonPart(parts[1]);
-    if (header.alg !== this.idTokenSigningAlg || header.crit !== undefined
+    if (header.alg !== this.#idTokenSigningAlg || header.crit !== undefined
         || header.b64 !== undefined || typeof header.kid !== 'string' || !header.kid
         || claims.iss !== this.issuer || !audienceMatches(claims, this.clientId)
         || claims.nonce !== expectedNonce || typeof claims.sub !== 'string' || !claims.sub
@@ -181,14 +184,19 @@ export class OpenProofIdentity {
     if (!response.ok) throw new Error('OpenProof JWKS request failed');
     const document = await response.json();
     const candidates = Array.isArray(document?.keys)
-      ? document.keys.filter(key => key?.kid === header.kid
-        && (header.alg === 'RS256'
-          ? key.kty === 'RSA' && (!key.alg || key.alg === 'RS256')
-          : key.kty === 'AKP' && key.alg === 'ML-DSA-65' && key.priv === undefined)
-        && (!key.use || key.use === 'sig')
-        && (!Array.isArray(key.key_ops) || key.key_ops.includes('verify')))
+      ? document.keys.filter(key => key?.kid === header.kid)
       : [];
     if (candidates.length !== 1) throw new Error('Invalid OpenProof ID token');
+    const candidate = candidates[0];
+    if (!(header.alg === 'RS256'
+          ? candidate.kty === 'RSA' && (candidate.alg === undefined || candidate.alg === 'RS256')
+            && candidate.d === undefined
+          : candidate.kty === 'AKP' && candidate.alg === 'ML-DSA-65' && candidate.priv === undefined)
+        || (candidate.use !== undefined && candidate.use !== 'sig')
+        || (candidate.key_ops !== undefined && (!Array.isArray(candidate.key_ops)
+          || candidate.key_ops.length !== 1 || candidate.key_ops[0] !== 'verify'))) {
+      throw new Error('Invalid OpenProof ID token');
+    }
     try {
       const signature = decodeBase64Url(parts[2]);
       const input = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
