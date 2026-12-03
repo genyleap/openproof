@@ -1,0 +1,102 @@
+name: Qualified OPP PQC deployment artifact
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ops/pqc-live-tls-validation]
+    paths: [.github/workflows/pqc-deployment-artifact.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    env:
+      OPENSSL_VERSION: '3.5.9'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '14c6ede4f08dccdf4a39600b5b66602afa98f662'
+      - name: Cache qualified GCC and Boost
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/openproof/boost-1.88.0
+          key: boost-1.88.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Install build dependencies
+        run: ./scripts/ci/install-build-deps.sh
+      - name: Build isolated OpenSSL 3.5
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP"
+          archive="openssl-$OPENSSL_VERSION.tar.gz"
+          url="https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION"
+          curl -fsSL --retry 3 "$url/$archive" -o "$archive"
+          curl -fsSL --retry 3 "$url/$archive.sha256" -o "$archive.sha256"
+          digest=$(awk 'NR==1 {print $1}' "$archive.sha256")
+          [[ "$digest" =~ ^[[:xdigit:]]{64}$ ]]
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+          tar -xzf "$archive"
+          cd "openssl-$OPENSSL_VERSION"
+          prefix="$RUNNER_TEMP/openssl-pqc"
+          ./Configure --prefix="$prefix" --libdir=lib shared no-tests
+          make -j2
+          make install_sw install_ssldirs
+          test -s "$prefix/ssl/openssl.cnf"
+          echo "OPENSSL_CONF=$prefix/ssl/openssl.cnf" >> "$GITHUB_ENV"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          echo "PQC_OPENSSL_ROOT=$prefix" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$prefix/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+      - name: Strict hybrid TLS handshake and rejection tests
+        shell: bash
+        run: |
+          set -euxo pipefail
+          openssl version -a
+          openssl list -signature-algorithms | grep ML-DSA-65
+          dir=$(mktemp -d)
+          cd "$dir"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost -addext subjectAltName=DNS:localhost -keyout key.pem -out cert.pem
+          openssl s_server -accept 127.0.0.1:18443 -cert cert.pem -key key.pem -tls1_3 -groups X25519MLKEM768 -no_ticket -num_tickets 0 -www > server.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true; rm -rf "$dir"' EXIT
+          sleep 2
+          kill -0 "$pid"
+          args=(-connect 127.0.0.1:18443 -servername localhost -verify_return_error -CAfile cert.pem -tls1_3 -no_ticket -brief)
+          if ! printf 'GET / HTTP/1.0\r\n\r\n' | timeout 15 openssl s_client "${args[@]}" -verify_hostname localhost -groups X25519MLKEM768 -ign_eof > positive.log 2>&1; then
+            cat positive.log server.log
+            exit 1
+          fi
+          cat positive.log
+          grep -q X25519MLKEM768 positive.log
+          grep -q 'Verification: OK' positive.log
+          grep -q 'HTTP/1.0 200' positive.log
+          if timeout 15 openssl s_client "${args[@]}" -verify_hostname localhost -groups X25519 </dev/null > classical.log 2>&1; then exit 1; fi
+          cat classical.log
+          grep -qi 'handshake failure' classical.log
+          if timeout 15 openssl s_client "${args[@]}" -verify_hostname wrong.example -groups X25519MLKEM768 </dev/null > hostname.log 2>&1; then exit 1; fi
+          cat hostname.log
+          grep -qi 'hostname mismatch' hostname.log
+      - name: Configure native OPP with PQC OpenSSL
+        run: |
+          cmake --preset gcc-release -DCMAKE_PREFIX_PATH="$HOME/.cache/openproof/boost-1.88.0/install" -DOPENSSL_ROOT_DIR="$PQC_OPENSSL_ROOT" -DOPENSSL_INCLUDE_DIR="$PQC_OPENSSL_ROOT/include" -DOPENSSL_CRYPTO_LIBRARY="$PQC_OPENSSL_ROOT/lib/libcrypto.so" -DOPENSSL_SSL_LIBRARY="$PQC_OPENSSL_ROOT/lib/libssl.so"
+      - name: Compile native OPP and security tests
+        run: cmake --build --preset gcc-release --target opp --parallel 2 -- -k 0
+      - name: Produce exact-source deployment artifact
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '14c6ede4f08dccdf4a39600b5b66602afa98f662'
+          mkdir -p deployment
+          cp cmake-build-gcc-release/apps/opp/opp deployment/opp
+          strip --strip-debug deployment/opp
+          ldd deployment/opp | tee deployment/runtime-dependencies.txt
+          ! grep -q 'not found' deployment/runtime-dependencies.txt
+          grep "$PQC_OPENSSL_ROOT/lib/libcrypto" deployment/runtime-dependencies.txt
+          printf '%s\n' "$(git rev-parse HEAD)" > deployment/SOURCE_COMMIT
+          (cd deployment && sha256sum opp SOURCE_COMMIT runtime-dependencies.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opp-pqc-14c6ede-linux-amd64
+          path: deployment/
+          if-no-files-found: error
+          retention-days: 14
