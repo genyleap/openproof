@@ -284,7 +284,7 @@ async function main() {
   const tlsKey = path.join(tempRoot, "edge.key");
   const tlsCertificate = path.join(tempRoot, "edge.crt");
   const oldOidcKey = path.join(tempRoot, "oidc-old.key");
-  const pqcOidcKey = path.join(tempRoot, "oidc-pqc.key");
+  let pqcOidcKey = path.join(tempRoot, "oidc-pqc.key");
   const newOidcKey = path.join(tempRoot, "oidc-new.key");
   const replacementCredentialKey = path.join(tempRoot, "credential-encryption-v2.key");
   const replacementMasterKeyFile = path.join(tempRoot, "master-v2.key");
@@ -507,6 +507,7 @@ async function main() {
   const issuer = `https://127.0.0.1:${frontPort}`;
 
   let pqcClientId = "";
+  let pqcKeyId = "e2e-pqc";
   function writeConfiguration(
     signingKey, keyId, includePrevious,
     credentialKey = undefined, credentialKeyVersion = 1, masterKeyVersion = 1,
@@ -558,7 +559,7 @@ async function main() {
       `delivery_authorization = "env:OPENPROOF_VERIFICATION_WEBHOOK_TOKEN"\n\n`+
       `[oidc]\nenabled = true\nissuer = ${tomlString(issuer)}\nkey_id = ${tomlString(keyId)}\n`+
       `signing_key = ${tomlString(`file:${signingKey}`)}\n${previousLine}`+
-      (pqcClientId ? `pqc_key_id = "e2e-pqc"\npqc_signing_key = ${tomlString(`file:${pqcOidcKey}`)}\npqc_clients = [${tomlString(pqcClientId)}]\n` : "");
+      (pqcClientId ? `pqc_key_id = ${tomlString(pqcKeyId)}\npqc_signing_key = ${tomlString(`file:${pqcOidcKey}`)}\npqc_clients = [${tomlString(pqcClientId)}]\n` : "");
     fs.writeFileSync(configurationPath, text, { mode: 0o600 });
   }
 
@@ -2042,17 +2043,45 @@ async function main() {
       assert.equal(pqcJwk.priv, undefined);
       assert.equal(Buffer.from(pqcJwk.pub, "base64url").length, 1952);
       const { verifyIssuedPqcToken } = await import("../sdk/javascript/pqc-e2e.mjs");
+      let originalTransaction;
       const issued = await authorizeAndExchange(nativeClientId, "", ownerJarAfterMasterRotation, pqcJwks, {
         redirectUri: "http://127.0.0.1:54321/oauth/callback",
         scope: "openid profile offline_access account",
         resource: false,
-        verifyPqc: (tokens, transaction) => verifyIssuedPqcToken(tokens, transaction, pqcJwks),
+        verifyPqc: (tokens, transaction) => {
+          originalTransaction = transaction;
+          return verifyIssuedPqcToken(tokens, transaction, pqcJwks);
+        },
       });
       assert.equal(issued.idHeader.alg, "ML-DSA-65");
       assert.equal(issued.idHeader.kid, "e2e-pqc");
       const legacy = await authorizeAndExchange(clientId, clientSecret, ownerJarAfterMasterRotation, pqcJwks);
       assert.equal(legacy.idHeader.alg, "RS256");
-      console.log("PQC E2E: native OPP issuance, real JWKS, SDK verification, tamper/audience/downgrade rejection and RS256 coexistence passed");
+      await stopOpp();
+      command("openssl", ["pkey", "-in", pqcOidcKey, "-pubout", "-out", path.join(previousKeys, "e2e-pqc.pem")]);
+      fs.unlinkSync(pqcOidcKey);
+      pqcOidcKey = path.join(tempRoot, "oidc-pqc-next.key");
+      pqcKeyId = "e2e-pqc-next";
+      command("openssl", ["genpkey", "-algorithm", "ML-DSA-65", "-out", pqcOidcKey]);
+      fs.chmodSync(pqcOidcKey, 0o600);
+      writeConfiguration(newOidcKey, "e2e-new", true, replacementCredentialKey, 2, 2, true);
+      await startOpp();
+      const overlapResponse = await edgeRequest("/.well-known/jwks.json");
+      expectStatus(overlapResponse, 200);
+      const overlap = jsonBody(overlapResponse);
+      assert.deepEqual(new Set(overlap.keys.map(k => k.kid)), new Set(["e2e-new", "e2e-old", "e2e-pqc", "e2e-pqc-next"]));
+      assert.deepEqual(overlap.keys.find(k => k.kid === "e2e-pqc"), pqcJwk);
+      assert.notEqual(overlap.keys.find(k => k.kid === pqcKeyId).pub, pqcJwk.pub);
+      await verifyIssuedPqcToken(issued, originalTransaction, overlap);
+      const next = await authorizeAndExchange(nativeClientId, "", ownerJarAfterMasterRotation, overlap, {
+        redirectUri: "http://127.0.0.1:54321/oauth/callback",
+        scope: "openid profile offline_access account",
+        resource: false,
+        verifyPqc: (tokens, transaction) => verifyIssuedPqcToken(tokens, transaction, overlap),
+      });
+      assert.equal(next.idHeader.kid, pqcKeyId);
+      assert.equal(next.idHeader.alg, "ML-DSA-65");
+      console.log("PQC E2E: native OPP issuance, real JWKS, SDK verification, tamper/audience/downgrade rejection, RS256 coexistence and PQC key rollover passed");
     }
 
     if (nativeAccountRuntime && !holdOpen) {
