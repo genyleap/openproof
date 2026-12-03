@@ -225,6 +225,7 @@ const pqJwk = { kty: 'AKP', alg: 'ML-DSA-65', use: 'sig',
 const pqClient = new OpenProofIdentity({
   issuer, clientId, redirectUri, idTokenSigningAlg: 'ML-DSA-65',
 });
+assert.throws(() => { pqClient.idTokenSigningAlg = 'RS256'; }, TypeError);
 const beginPq = async () => {
   const url = await pqClient.beginLogin();
   const state = url.searchParams.get('state');
@@ -238,7 +239,7 @@ jwks = [publicJwk, pqJwk];
 let pq = await beginPq();
 tokenResponse = { access_token: 'test', id_token: signPq(pq.nonce) };
 assert.equal((await pqClient.handleCallback(callback(pq.state))).id_token_claims.sub, 'identity-42');
-for (const mode of ['tamper', 'audience', 'rsa-downgrade', 'duplicate-key', 'private-key', 'wrong-alg']) {
+for (const mode of ['tamper', 'audience', 'rsa-downgrade', 'duplicate-key', 'cross-alg-duplicate', 'invalid-key-ops', 'private-key', 'wrong-alg']) {
   pq = await beginPq();
   let idToken = signPq(pq.nonce, mode === 'audience' ? { aud: 'wrong' } : {});
   jwks = [publicJwk, pqJwk];
@@ -250,6 +251,8 @@ for (const mode of ['tamper', 'audience', 'rsa-downgrade', 'duplicate-key', 'pri
   }
   if (mode === 'rsa-downgrade') idToken = await signIdToken(claims(pq.nonce));
   if (mode === 'duplicate-key') jwks.push({ ...pqJwk });
+  if (mode === 'cross-alg-duplicate') jwks.push({ ...publicJwk, kid: pqJwk.kid });
+  if (mode === 'invalid-key-ops') jwks = [{ ...pqJwk, key_ops: ['sign', 'verify'] }];
   if (mode === 'private-key') jwks = [{ ...pqJwk, priv: 'not-public' }];
   if (mode === 'wrong-alg') jwks = [{ ...pqJwk, alg: 'ML-DSA-44' }];
   tokenResponse = { access_token: 'test', id_token: idToken };
