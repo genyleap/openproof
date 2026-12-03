@@ -33,6 +33,9 @@ control.
   owner-protected administration surface.
 - Evidence and trust primitives that remain separate from authorization policy.
 - C++, JavaScript, Swift and Kotlin SDK foundations.
+- Opt-in [post-quantum identity-token signing](docs/PQC.md) with ML-DSA-65,
+  JavaScript SDK verification and separately qualified hybrid TLS key exchange.
+  RS256 remains the default; deploying a PQC-capable TLS terminator is separate.
 
 ## What OpenProof does
 
