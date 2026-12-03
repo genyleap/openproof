@@ -127,6 +127,10 @@ private:
 [[nodiscard]] foundation::Result<std::string> rsaPublicJwkJson(
     std::string_view publicKeyPem, std::string keyId);
 
+/** Converts a public ML-DSA-65 PEM into a verification-only RFC 9964 AKP JWK. */
+[[nodiscard]] foundation::Result<std::string> mlDsa65PublicJwkJson(
+    std::string_view publicKeyPem, std::string keyId);
+
 [[nodiscard]] foundation::Result<VerifiedCompactJws> verifyRs256Jwt(
     std::string_view publicKeyPem, std::string_view compactJwt);
 
