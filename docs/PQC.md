@@ -15,6 +15,7 @@ continue receiving RS256. JARM, DPoP and third-party identity providers are
 unchanged. This is an operator-managed policy, not arbitrary algorithm
 negotiation by an untrusted token request.
 
+Published 1.2.0 packages are built with an isolated OpenSSL 3.5.9 runtime.
 Use an OpenSSL 3.5+ provider supporting ML-DSA-65. The default legacy build
 can still use OpenSSL 3.0, but must fail startup if PQC is configured without
 the required provider. Generate an operator-owned, independently protected

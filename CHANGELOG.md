@@ -2,7 +2,25 @@
 
 Notable user-facing changes to OpenProof are recorded here.
 
-## 1.1.0 — release preparation
+## 1.2.0 — Post-quantum cryptography
+
+- Introduce opt-in Pure ML-DSA-65 (FIPS 204) OIDC ID-token signing, with
+  RFC 9964 AKP public JWKs and discovery metadata. Explicitly allowlisted
+  clients fail closed on signing errors; RS256 remains the default.
+- Support retention of retiring ML-DSA public verification keys and key
+  rotation without exposing private material.
+- JavaScript SDK supports explicit ML-DSA-65 verification, pins the expected
+  algorithm and rejects malformed/ambiguous keys, tampering and downgrade.
+- Build release packages against isolated OpenSSL 3.5.9 LTS and include its
+  runtime libraries; do not replace the host's system OpenSSL.
+- Document independent hybrid X25519MLKEM768 TLS termination, operator-owned
+  key management and migration requirements in [PQC](docs/PQC.md).
+- Dedicated native and SDK qualification covers classical compatibility,
+  genuine issuer interoperability, key rollover and negative tests.
+  PQC signing remains opt-in; JARM, DPoP, other SDKs and certificate
+  signatures are not converted to post-quantum cryptography.
+
+## 1.1.0 — 2026-12-01
 
 - Consolidated native coroutine HTTP, PostgreSQL I/O, gateway and authentication
   paths with bounded execution, cancellation and tenant-bound persistence.

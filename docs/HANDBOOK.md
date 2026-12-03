@@ -1,6 +1,6 @@
 # OpenProof Deployment & Developer Handbook
 
-> Version scope: OpenProof 1.1.0 (source; install only published packages)
+> Version scope: OpenProof 1.2.0 (source; install only published packages)
 > Audience: operators, backend engineers, web developers, mobile/desktop developers and security reviewers  
 > Canonical docs: https://docs.genyleap.com/openproof/
 
@@ -98,7 +98,7 @@ Pin the current published stable version:
 
 ```bash
 curl -fsSL https://genyleap.com/install/openproof | \
-  sudo sh -s -- --version 1.1.0
+  sudo sh -s -- --version 1.2.0
 ```
 
 Use the RC channel explicitly:
@@ -337,7 +337,7 @@ sudo openproof config providers
 sudo openproof config delivery
 
 sudo openproof backup /var/backups/openproof.dump
-sudo openproof upgrade --version 1.1.0
+sudo openproof upgrade --version 1.2.0
 sudo openproof upgrade --channel stable
 sudo openproof upgrade --channel rc
 ```

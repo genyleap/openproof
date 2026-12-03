@@ -6,7 +6,7 @@ openproof_configure_darwin_sdk()
 # OpenProof is a vendor-neutral, self-hosted identity platform.
 # Technical identifiers intentionally use the openproof / OPP naming consistently.
 project(openproof
-    VERSION 1.1.0
+    VERSION 1.2.0
     DESCRIPTION "OpenProof Protocol: centralized identity, OAuth/OIDC, API gateway, proof and trust platform"
     LANGUAGES CXX
 )

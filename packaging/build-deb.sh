@@ -38,7 +38,9 @@ install -m 0755 "$BINARY" "$PKG/opt/openproof/bin/opp.real"
 
 cat >"$PKG/opt/openproof/bin/opp" <<'EOF'
 #!/bin/sh
-export LD_LIBRARY_PATH="/opt/openproof/lib:$LD_LIBRARY_PATH"
+export LD_LIBRARY_PATH="/opt/openproof/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export SSL_CERT_FILE="${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}"
+export SSL_CERT_DIR="${SSL_CERT_DIR:-/etc/ssl/certs}"
 exec /opt/openproof/bin/opp.real "$@"
 EOF
 chmod 0755 "$PKG/opt/openproof/bin/opp"
@@ -81,6 +83,13 @@ find "$PKG/opt/openproof/migrations" -type f -exec chmod 0644 {} +
 install -m 0644 "$ROOT/LICENSE" "$PKG/opt/openproof/LICENSE"
 install -m 0644 "$ROOT/docs/OPERATIONS.md" "$PKG/opt/openproof/docs/OPERATIONS.md"
 install -m 0644 "$ROOT/docs/CONFIGURATION.md" "$PKG/opt/openproof/docs/CONFIGURATION.md"
+install -m 0644 "$ROOT/docs/PQC.md" "$PKG/opt/openproof/docs/PQC.md"
+if [[ -n "${PQC_OPENSSL_ROOT:-}" ]]; then
+  for soname in libssl.so.3 libcrypto.so.3; do
+    install -m 0644 "$PQC_OPENSSL_ROOT/lib/$soname" "$PKG/opt/openproof/lib/$soname"
+  done
+  install -m 0644 "$PQC_OPENSSL_ROOT/../openssl-${OPENSSL_VERSION}/LICENSE.txt" "$PKG/opt/openproof/docs/OPENSSL-LICENSE.txt"
+fi
 install -m 0644 "$ROOT/docs/password-hashing-migration.md" "$PKG/opt/openproof/docs/password-hashing-migration.md"
 
 install -m 0755 "$ROOT/installer/openproof" "$PKG/usr/sbin/openproof"

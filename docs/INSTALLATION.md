@@ -15,11 +15,11 @@ fails explicitly instead of falling back to a source build.
 
 ## Upgrade an existing installation
 
-OpenProof 1.1.0 is the current stable release. For standard installations,
-upgrade without repeating the setup wizard:
+For standard installations, upgrade to OpenProof 1.2.0 once its release assets
+are published, without repeating the setup wizard:
 
 ```bash
-sudo openproof upgrade --version 1.1.0
+sudo openproof upgrade --version 1.2.0
 ```
 
 To select the latest stable version automatically:
@@ -30,7 +30,7 @@ sudo openproof upgrade --channel stable
 
 The updater verifies the bundle against SHA256SUMS, preserves existing
 configuration, and restarts previously running services. See the
-[release notes and downloads](https://github.com/genyleap/openproof/releases/tag/v1.1.0).
+[release notes and downloads](https://github.com/genyleap/openproof/releases/tag/v1.2.0).
 
 ### Production upgrade from RC7
 
@@ -42,7 +42,7 @@ unauthorized access and verify restoration before proceeding.
 ```bash
 sudo openproof stop
 sudo install -d -m 0700 /var/backups/openproof
-sudo openproof backup "/var/backups/openproof/pre-1.1.0-$(date +%Y%m%d-%H%M%S).dump"
+sudo openproof backup "/var/backups/openproof/pre-1.2.0-$(date +%Y%m%d-%H%M%S).dump"
 ```
 
 Verify the checksum and retain the matching secret store. A database dump
@@ -56,7 +56,7 @@ after each succeeds.
 ```bash
 upgrade_script=$(mktemp)
 curl -fsSL https://genyleap.com/install/openproof -o "$upgrade_script"
-sudo sh "$upgrade_script" --version 1.1.0 --no-setup
+sudo sh "$upgrade_script" --version 1.2.0 --no-setup
 rm -f "$upgrade_script"
 sudo openproof start
 ```
@@ -164,7 +164,7 @@ Install an exact published stable version:
 
 \`\`\`bash
 curl -fsSL https://genyleap.com/install/openproof | \
-  sudo sh -s -- --version 1.1.0
+  sudo sh -s -- --version 1.2.0
 \`\`\`
 
 Select the newest release candidate explicitly:
@@ -265,7 +265,7 @@ sudo openproof config providers
 
 sudo openproof upgrade --channel stable
 sudo openproof upgrade --channel rc
-sudo openproof upgrade --version 1.1.0
+sudo openproof upgrade --version 1.2.0
 
 sudo openproof backup /var/backups/openproof.dump
 sudo openproof restore /var/backups/openproof.dump POSTGRES_URL

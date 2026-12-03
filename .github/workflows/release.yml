@@ -53,6 +53,9 @@ jobs:
           - runner: ubuntu-24.04-arm
             arch: arm64
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 240
+    env:
+      OPENSSL_VERSION: '3.5.9'
     steps:
       - uses: actions/checkout@v4
 
@@ -65,10 +68,37 @@ jobs:
       - name: Install build dependencies
         run: ./scripts/ci/install-build-deps.sh
 
+      - name: Build isolated OpenSSL 3.5
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP"
+          archive="openssl-$OPENSSL_VERSION.tar.gz"
+          url="https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION"
+          curl -fsSL --retry 3 "$url/$archive" -o "$archive"
+          curl -fsSL --retry 3 "$url/$archive.sha256" -o "$archive.sha256"
+          digest=$(awk 'NR==1 {print $1}' "$archive.sha256")
+          [[ "$digest" =~ ^[[:xdigit:]]{64}$ ]]
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+          tar -xzf "$archive"
+          cd "openssl-$OPENSSL_VERSION"
+          prefix="$RUNNER_TEMP/openssl-pqc"
+          ./Configure --prefix="$prefix" --libdir=lib shared no-tests
+          make -j2
+          make install_sw install_ssldirs
+          test -s "$prefix/ssl/openssl.cnf"
+          echo "OPENSSL_CONF=$prefix/ssl/openssl.cnf" >> "$GITHUB_ENV"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          echo "PQC_OPENSSL_ROOT=$prefix" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$prefix/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+
       - name: Configure
         run: |
           cmake --preset gcc-release \
-            -DCMAKE_PREFIX_PATH="$HOME/.cache/openproof/boost-1.88.0/install"
+            -DCMAKE_PREFIX_PATH="$HOME/.cache/openproof/boost-1.88.0/install" \
+            -DOPENSSL_ROOT_DIR="$PQC_OPENSSL_ROOT" \
+            -DOPENSSL_INCLUDE_DIR="$PQC_OPENSSL_ROOT/include" \
+            -DOPENSSL_CRYPTO_LIBRARY="$PQC_OPENSSL_ROOT/lib/libcrypto.so" \
+            -DOPENSSL_SSL_LIBRARY="$PQC_OPENSSL_ROOT/lib/libssl.so"
 
       - name: Build
         run: cmake --build --preset gcc-release --parallel 2
@@ -78,6 +108,22 @@ jobs:
 
       - name: Test
         run: ctest --preset gcc-release --output-on-failure -E '^PostgresIntegrationTest\.'
+
+      - name: Require ML-DSA-65 native signing (not skipped)
+        run: |
+          set -euo pipefail
+          ldd cmake-build-gcc-release/apps/opp/opp | grep "$PQC_OPENSSL_ROOT/lib/libcrypto"
+          cmake-build-gcc-release/tests/openproof_tests --gtest_filter='JoseTest.MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider' | tee jose.log
+          grep -E '\[ +OK +\] JoseTest.MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider' jose.log
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: SDK tests
+        working-directory: sdk/javascript
+        run: |
+          npm ci --ignore-scripts
+          npm test
 
       - name: Build and verify consolidated schema packages
         env:
@@ -95,6 +141,28 @@ jobs:
             --baseline-directory "$OPENPROOF_SCHEMA_BASELINE_DIRECTORY" \
             --deb dist/openproof_*_"${{ matrix.arch }}".deb \
             --bundle dist/openproof_*_linux_"${{ matrix.arch }}".tar.gz
+      - name: Verify packaged PQC runtime on native architecture
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          mkdir -p "$tmp/deb" "$tmp/bundle"
+          dpkg-deb -x dist/openproof_*_${{ matrix.arch }}.deb "$tmp/deb"
+          tar -xzf dist/openproof_*_linux_${{ matrix.arch }}.tar.gz -C "$tmp/bundle"
+          for kind in deb bundle; do
+            root="$tmp/$kind/opt/openproof"
+            for soname in libssl.so.3 libcrypto.so.3; do
+              cmp "$PQC_OPENSSL_ROOT/lib/$soname" "$root/lib/$soname"
+            done
+            test -s "$root/docs/OPENSSL-LICENSE.txt"
+            test -s "$root/docs/PQC.md"
+            export LD_LIBRARY_PATH="$root/lib:$PQC_OPENSSL_ROOT/lib:$OPENPROOF_GCC_ROOT/lib64"
+            ldd "$root/bin/opp.real" | grep "$root/lib/libcrypto"
+            "$root/bin/opp.real" --version
+            cmake-build-gcc-release/tests/openproof_tests --gtest_filter='JoseTest.MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider' | tee "$tmp/$kind.log"
+            grep -E '\[ +OK +\] JoseTest.MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider' "$tmp/$kind.log"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: openproof-${{ matrix.arch }}
