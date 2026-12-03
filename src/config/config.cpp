@@ -1261,6 +1261,10 @@ foundation::Result<PlatformConfig> PlatformConfig::loadFromToml(std::string_view
     }
     std::vector<std::string> pqcClients;
     if (const auto* clients = document["oidc"]["pqc_clients"].as_array()) {
+        if (clients->size() > 4096U) {
+            return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                    "Too many OIDC PQC client IDs.");
+        }
         for (const auto& node : *clients) {
             const auto id = node.value<std::string>();
             if (!id || id->empty() || id->size() > 256U
@@ -1273,7 +1277,10 @@ foundation::Result<PlatformConfig> PlatformConfig::loadFromToml(std::string_view
     }
     if ((!pqcKeyId.empty() || !pqcSigningKey.empty() || !pqcClients.empty())
         && (!oidcEnabled || pqcKeyId.empty() || pqcKeyId.size() > 128U
-            || pqcKeyId == oidcKeyId || pqcSigningKey.empty() || pqcClients.empty())) {
+            || !std::ranges::all_of(pqcKeyId, [](char c) {
+                return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+                    || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.';
+            }) || pqcKeyId == oidcKeyId || pqcSigningKey.empty() || pqcClients.empty())) {
         return foundation::fail(foundation::ErrorCode::InvalidArgument,
                                 "OIDC PQC requires a distinct key ID, signing key and explicit clients.");
     }
