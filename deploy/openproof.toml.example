@@ -72,3 +72,8 @@ issuer = "https://identity.example.com"
 key_id = "openproof-rs256-1"
 signing_key = "file:/run/openproof/secrets/oidc-private.pem"
 previous_signing_keys_directory = "/etc/openproof/previous-oidc-keys"
+# Optional 1.2.0 PQC signing. Configure all three only for qualified clients.
+# See docs/PQC.md; keep the existing RSA key and issuer.
+# pqc_key_id = "openproof-mldsa65-1"
+# pqc_signing_key = "file:/etc/openproof/credentials/oidc-mldsa65-1.pem"
+# pqc_clients = ["registered-pqc-client-id"]

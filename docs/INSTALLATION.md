@@ -15,8 +15,8 @@ fails explicitly instead of falling back to a source build.
 
 ## Upgrade an existing installation
 
-For standard installations, upgrade to OpenProof 1.2.0 once its release assets
-are published, without repeating the setup wizard:
+OpenProof 1.2.0 is published. For standard installations, upgrade without
+repeating the setup wizard:
 
 ```bash
 sudo openproof upgrade --version 1.2.0
@@ -31,6 +31,18 @@ sudo openproof upgrade --channel stable
 The updater verifies the bundle against SHA256SUMS, preserves existing
 configuration, and restarts previously running services. See the
 [release notes and downloads](https://github.com/genyleap/openproof/releases/tag/v1.2.0).
+
+### Post-quantum cryptography (1.2.0)
+
+Official AMD64 and ARM64 packages include an isolated OpenSSL 3.5.9 runtime.
+Installation or upgrade makes ML-DSA-65 available but does not activate it:
+RS256 remains the default until an operator generates a separate signing key
+and explicitly opts in compatible OAuth clients. Hybrid TLS must be enabled
+and qualified on the HTTPS terminator independently. No system OpenSSL
+replacement or source build is required for packaged OPP.
+
+Follow the [PQC activation, validation and rollback guide](PQC.md) for
+standard installations or adapt its paths for custom deployments.
 
 ### Production upgrade from RC7
 

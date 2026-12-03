@@ -547,12 +547,27 @@ previous_signing_keys_directory = "/run/openproof/previous-oidc-keys"
 `signing_key` is an RSA private key in PEM format. The server derives the public
 JWK and publishes it through `/.well-known/jwks.json`; private key material is
 never returned by an HTTP endpoint. The optional previous-key directory may
-contain up to eight regular RSA public-key files named `<kid>.pem`. Those keys
+contain up to eight regular RSA or ML-DSA-65 public-key files named `<kid>.pem`. Those keys
 are published after the active key so relying parties can validate tokens issued
 before a rotation; they are never used to sign new tokens. Symlinks, duplicate
 or active key IDs and RSA keys below 2048 bits fail startup.
 
-Environment overrides:
+### Optional post-quantum ID-token signing (1.2.0)
+
+| TOML key | Type | Default | Classification |
+|---|---|---|---|
+| `pqc_key_id` | distinct key identifier (1–128 ASCII letters, digits, dot, underscore or hyphen) | unset | Public |
+| `pqc_signing_key` | secret reference to ML-DSA-65 private PEM | unset | Secret |
+| `pqc_clients` | 1–4096 distinct nonempty client IDs (up to 256 bytes each) | empty | Private |
+
+All three fields must be configured together in an enabled OIDC section.
+The ID must not duplicate an active or previous key. Clients outside the
+allowlist remain RS256; signing failures for opted-in clients fail closed.
+These settings are TOML-only in 1.2.0. The official packages include the
+provider; see the [PQC activation guide](PQC.md) for key generation, client
+qualification, deployment and rollback. TLS policy is independent.
+
+Environment overrides (classical OIDC and forwarding):
 
 - `OPENPROOF_OIDC_ENABLED`
 - `OPENPROOF_OIDC_ISSUER`

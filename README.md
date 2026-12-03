@@ -13,7 +13,7 @@ proof, trust, sessions, and authorization as separate security boundaries. It is
 designed to run inside your own infrastructure and keep identity data under your
 control.
 
-> Release target: **1.2.0** (native C++26 coroutines) · PostgreSQL · self-hosted
+> Stable release: **1.2.0** (native C++26 coroutines) · PostgreSQL · self-hosted
 > Latest published packages: see [GitHub Releases](https://github.com/genyleap/openproof/releases).
 >
 > The native runtime was deployed on 2026-12-01 after isolated RC7 migration
@@ -35,7 +35,9 @@ control.
 - C++, JavaScript, Swift and Kotlin SDK foundations.
 - Opt-in [post-quantum identity-token signing](docs/PQC.md) with ML-DSA-65,
   JavaScript SDK verification and separately qualified hybrid TLS key exchange.
-  RS256 remains the default; deploying a PQC-capable TLS terminator is separate.
+  Official packages include OpenSSL 3.5.9. RS256 remains the default;
+  follow the [activation guide](docs/PQC.md) to opt in compatible clients.
+  Deploying a PQC-capable TLS terminator is separate.
 
 ## What OpenProof does
 
