@@ -1,3 +1,7 @@
+#include <utility>
+#include <iostream>
+#include <chrono>
+#include <algorithm>
 #include <gtest/gtest.h>
 
 #include <cstddef>
@@ -149,6 +153,59 @@ TEST(JoseTest, MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider)
     EXPECT_FALSE(verify(tampered));
     EXPECT_FALSE(sec::MlDsa65Signer::create(
         fnd::SecretString{generatedEcPrivateKey("prime256v1")}, "wrong-key"));
+}
+
+TEST(JoseTest, PqcSigningLatencyDistribution)
+{
+    using Clock = std::chrono::steady_clock;
+    auto measure = [](auto& signer, std::string_view algorithm) {
+        constexpr std::string_view payload = R"({"iss":"https://issuer.invalid","sub":"identity","aud":"client","nonce":"synthetic-test-nonce","iat":1786400000,"exp":1786400300})";
+        for (int i = 0; i < 30; ++i) ASSERT_TRUE(signer.signJwt(payload));
+        std::vector<double> samples;
+        std::size_t jwtSize = 0;
+        for (int i = 0; i < 300; ++i) {
+            const auto start = Clock::now();
+            auto jwt = signer.signJwt(payload);
+            const auto elapsed = Clock::now() - start;
+            ASSERT_TRUE(jwt);
+            jwtSize = jwt->size();
+            samples.push_back(std::chrono::duration<double, std::micro>(elapsed).count());
+        }
+        std::ranges::sort(samples);
+        std::cout << "OPP signing benchmark " << algorithm << " samples=" << samples.size()
+                  << " p50_us=" << samples[149] << " p95_us=" << samples[284]
+                  << " p99_us=" << samples[296] << " jwt_bytes=" << jwtSize << '\n';
+    };
+    auto makePem = [](const char* algorithm) -> std::string {
+        std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key{
+            EVP_PKEY_Q_keygen(nullptr, nullptr, algorithm), EVP_PKEY_free};
+        if (!key) return {};
+        std::unique_ptr<BIO, decltype(&BIO_free)> pem{BIO_new(BIO_s_mem()), BIO_free};
+        if (!pem || PEM_write_bio_PrivateKey(pem.get(), key.get(), nullptr, nullptr, 0, nullptr, nullptr) != 1)
+            return {};
+        BUF_MEM* buffer = nullptr;
+        BIO_get_mem_ptr(pem.get(), &buffer);
+        if (!buffer) return {};
+        return std::string{buffer->data, buffer->length};
+    };
+    auto pqcPem = makePem("ML-DSA-65");
+    if (pqcPem.empty()) GTEST_SKIP() << "ML-DSA-65 provider unavailable";
+    auto pqc = sec::MlDsa65Signer::create(fnd::SecretString{std::move(pqcPem)}, "benchmark-pqc");
+    ASSERT_TRUE(pqc);
+    std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> rsaKey{
+        EVP_PKEY_Q_keygen(nullptr, nullptr, "RSA", static_cast<std::size_t>(2048)), EVP_PKEY_free};
+    ASSERT_TRUE(rsaKey);
+    std::unique_ptr<BIO, decltype(&BIO_free)> pem{BIO_new(BIO_s_mem()), BIO_free};
+    ASSERT_TRUE(pem);
+    ASSERT_EQ(PEM_write_bio_PrivateKey(pem.get(), rsaKey.get(), nullptr, nullptr, 0, nullptr, nullptr), 1);
+    BUF_MEM* buffer = nullptr;
+    BIO_get_mem_ptr(pem.get(), &buffer);
+    ASSERT_NE(buffer, nullptr);
+    auto rsa = sec::RsaSha256Signer::create(
+        fnd::SecretString{std::string{buffer->data, buffer->length}}, "benchmark-rsa");
+    ASSERT_TRUE(rsa);
+    measure(rsa.value(), "RS256");
+    measure(pqc.value(), "ML-DSA-65");
 }
 
 TEST(JoseTest, ExportsPreviousPublicKeyAsPublishableJwk)
