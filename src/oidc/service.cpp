@@ -158,32 +158,36 @@ OidcPolicy& OidcPolicy::operator=(OidcPolicy&& other)
 OidcPolicy::~OidcPolicy() {}
 
 PublishedVerificationJwk::PublishedVerificationJwk(
-    const PublishedVerificationJwk& other) : m_json(other.m_json) {}
+    const PublishedVerificationJwk& other) : m_json(other.m_json), m_keyId(other.m_keyId) {}
 PublishedVerificationJwk::PublishedVerificationJwk(
-    PublishedVerificationJwk&& other) : m_json(std::move(other.m_json)) {}
+    PublishedVerificationJwk&& other) : m_json(std::move(other.m_json)), m_keyId(std::move(other.m_keyId)) {}
 PublishedVerificationJwk& PublishedVerificationJwk::operator=(
     const PublishedVerificationJwk& other)
 {
-    if (this != &other) m_json = other.m_json;
+    if (this != &other) { m_json = other.m_json; m_keyId = other.m_keyId; }
     return *this;
 }
 PublishedVerificationJwk& PublishedVerificationJwk::operator=(
     PublishedVerificationJwk&& other)
 {
-    if (this != &other) m_json = std::move(other.m_json);
+    if (this != &other) { m_json = std::move(other.m_json); m_keyId = std::move(other.m_keyId); }
     return *this;
 }
 PublishedVerificationJwk::~PublishedVerificationJwk() {}
 
-PublishedVerificationJwk::PublishedVerificationJwk(std::string json)
-    : m_json(std::move(json)) {}
+PublishedVerificationJwk::PublishedVerificationJwk(std::string json, std::string keyId)
+    : m_json(std::move(json)), m_keyId(std::move(keyId)) {}
 
 foundation::Result<PublishedVerificationJwk> PublishedVerificationJwk::create(
     std::string_view publicKeyPem, std::string keyId)
 {
-    auto jwk = security::rsaPublicJwkJson(publicKeyPem, std::move(keyId));
+    if (publicKeyPem.find("PRIVATE KEY") != std::string_view::npos)
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "Previous verification keys must contain only public material.");
+    auto jwk = security::rsaPublicJwkJson(publicKeyPem, keyId);
+    if (!jwk) jwk = security::mlDsa65PublicJwkJson(publicKeyPem, keyId);
     if (!jwk) return foundation::fail(jwk.error());
-    return PublishedVerificationJwk{std::move(jwk).value()};
+    return PublishedVerificationJwk{std::move(jwk).value(), std::move(keyId)};
 }
 
 Issuer::Issuer(std::string value) : m_value(std::move(value)) {}
@@ -233,6 +237,8 @@ foundation::Status OpenIdProvider::enablePqc(
     security::MlDsa65Signer signer, std::vector<std::string> clients)
 {
     if (m_pqcSigner || signer.keyId() == m_signer.keyId() || clients.empty()
+        || std::ranges::any_of(m_publishedVerificationJwks, [&](const auto& key) {
+            return key.m_keyId == signer.keyId(); })
         || std::ranges::any_of(clients, [](const auto& id) { return id.empty(); })) {
         return foundation::fail(foundation::ErrorCode::InvalidArgument,
                                 "Invalid OIDC PQC policy.");
@@ -241,7 +247,7 @@ foundation::Status OpenIdProvider::enablePqc(
     if (!jwk) return foundation::fail(jwk.error());
     m_pqcClients = std::move(clients);
     m_pqcSigner.emplace(std::move(signer));
-    return {};
+    return foundation::ok();
 }
 
 std::string OpenIdProvider::discoveryDocument() const
