@@ -177,9 +177,12 @@ TEST(JoseTest, PqcSigningLatencyDistribution)
                   << " p99_us=" << samples[296] << " jwt_bytes=" << jwtSize << '\n';
     };
     auto makePem = [](const char* algorithm) -> std::string {
-        std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key{
-            EVP_PKEY_Q_keygen(nullptr, nullptr, algorithm), EVP_PKEY_free};
-        if (!key) return {};
+        std::unique_ptr<EVP_PKEY_CTX, decltype(&EVP_PKEY_CTX_free)> context{
+            EVP_PKEY_CTX_new_from_name(nullptr, algorithm, nullptr), EVP_PKEY_CTX_free};
+        if (!context || EVP_PKEY_keygen_init(context.get()) != 1) return {};
+        EVP_PKEY* rawKey = nullptr;
+        if (EVP_PKEY_generate(context.get(), &rawKey) != 1) return {};
+        std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key{rawKey, EVP_PKEY_free};
         std::unique_ptr<BIO, decltype(&BIO_free)> pem{BIO_new(BIO_s_mem()), BIO_free};
         if (!pem || PEM_write_bio_PrivateKey(pem.get(), key.get(), nullptr, nullptr, 0, nullptr, nullptr) != 1)
             return {};
