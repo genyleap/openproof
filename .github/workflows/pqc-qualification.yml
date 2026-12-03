@@ -98,7 +98,7 @@ jobs:
           set -euo pipefail
           ldd cmake-build-gcc-release/apps/opp/opp
           ldd cmake-build-gcc-release/tests/openproof_tests | grep "$PQC_OPENSSL_ROOT/lib/libcrypto"
-          cmake-build-gcc-release/tests/openproof_tests --gtest_filter='JoseTest.*' | tee jose.log
+          cmake-build-gcc-release/tests/openproof_tests --gtest_filter='JoseTest.*-JoseTest.PqcSigningLatencyDistribution' | tee jose.log
           grep -E '\[ +OK +\] JoseTest.MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider' jose.log
           ! grep -q '\[  SKIPPED \].*MlDsa65' jose.log
       - name: Require native signing benchmark
@@ -108,6 +108,8 @@ jobs:
           grep -q 'OPP signing benchmark RS256' pqc-signing.log
           grep -q 'OPP signing benchmark ML-DSA-65' pqc-signing.log
           grep -E '\[ +OK +\] JoseTest.PqcSigningLatencyDistribution' pqc-signing.log
+      - name: Full native regression suite
+        run: cmake-build-gcc-release/tests/openproof_tests --gtest_filter='-JoseTest.PqcSigningLatencyDistribution'
       - name: Install official SDK verification dependencies
         working-directory: sdk/javascript
         run: npm ci --ignore-scripts
@@ -121,7 +123,8 @@ jobs:
           set -euo pipefail
           sudo -u postgres createdb -O openproof_ci openproof_pqc_e2e_ci
           node scripts/e2e-identity-platform.mjs | tee pqc-e2e.log
-          grep -q 'PQC E2E: native OPP issuance' pqc-e2e.log
+          grep -q 'PQC E2E:.*PQC key rollover passed' pqc-e2e.log
+          grep -q 'OpenProof identity E2E passed:' pqc-e2e.log
       - name: Preserve non-secret signing benchmark
         if: always()
         uses: actions/upload-artifact@v4
@@ -130,3 +133,59 @@ jobs:
           path: pqc-signing.log
           if-no-files-found: ignore
           retention-days: 14
+
+  legacy:
+    name: OpenSSL 3.0 backward compatibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cache qualified GCC and Boost
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/openproof/boost-1.88.0
+          key: boost-1.88.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Install build dependencies
+        run: ./scripts/ci/install-build-deps.sh
+      - name: Confirm baseline OpenSSL provider
+        run: |
+          /usr/bin/openssl version
+          /usr/bin/openssl version | grep '^OpenSSL 3\.0\.'
+      - name: Compile OPP and legacy regression tests
+        run: |
+          cmake --preset gcc-release -DCMAKE_PREFIX_PATH="$HOME/.cache/openproof/boost-1.88.0/install" -DOPENSSL_ROOT_DIR=/usr -DOPENSSL_INCLUDE_DIR=/usr/include -DOPENSSL_CRYPTO_LIBRARY=/usr/lib/x86_64-linux-gnu/libcrypto.so -DOPENSSL_SSL_LIBRARY=/usr/lib/x86_64-linux-gnu/libssl.so
+          cmake --build --preset gcc-release --target opp openproof_tests --parallel 2 -- -k 0
+      - name: Test legacy behavior and unavailable PQC
+        run: |
+          set -euo pipefail
+          cmake-build-gcc-release/tests/openproof_tests --gtest_filter='JoseTest.*-JoseTest.PqcSigningLatencyDistribution' | tee legacy-jose.log
+          grep -q 'ML-DSA-65 provider unavailable' legacy-jose.log
+          grep -E '\[ +SKIPPED +\] JoseTest.MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider' legacy-jose.log
+      - name: Run classical identity E2E
+        timeout-minutes: 25
+        env:
+          OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_legacy_e2e_ci
+          OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
+        run: |
+          set -euo pipefail
+          sudo -u postgres createdb -O openproof_ci openproof_legacy_e2e_ci
+          node scripts/e2e-identity-platform.mjs | tee legacy-e2e.log
+          grep -q 'OpenProof identity E2E passed:' legacy-e2e.log
+
+  static:
+    name: Repository regression gates
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Protocol and documentation checks
+        run: |
+          git diff --check origin/main...HEAD
+          python3 scripts/check-protocol-neutrality.py
+          python3 scripts/inventory-release-schema.py --check
+          python3 scripts/verify-openapi.py
+          node --check scripts/e2e-identity-platform.mjs
+          node --check sdk/javascript/pqc-e2e.mjs
+          node scripts/test-coroutine-native-oidc-discovery-runtime.mjs
+          node scripts/verify-coroutine-coverage.mjs
