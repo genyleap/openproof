@@ -25,6 +25,7 @@ import {createConnectionAccounting} from "./ci/mixed-read-connections.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const databaseUrl = process.env.OPENPROOF_E2E_POSTGRES ?? "";
 const databaseAck = process.env.OPENPROOF_E2E_DATABASE_ACK ?? "";
+const pqcQualification = process.env.OPENPROOF_E2E_PQC === "1";
 const nativeLdapFixtureEnabled = process.env.OPENPROOF_E2E_NATIVE_LDAP_FIXTURE === "1";
 const metricsFile = process.env.OPENPROOF_E2E_METRICS_FILE ?? "";
 const mixedLoadRequests = Number.parseInt(
@@ -283,6 +284,7 @@ async function main() {
   const tlsKey = path.join(tempRoot, "edge.key");
   const tlsCertificate = path.join(tempRoot, "edge.crt");
   const oldOidcKey = path.join(tempRoot, "oidc-old.key");
+  const pqcOidcKey = path.join(tempRoot, "oidc-pqc.key");
   const newOidcKey = path.join(tempRoot, "oidc-new.key");
   const replacementCredentialKey = path.join(tempRoot, "credential-encryption-v2.key");
   const replacementMasterKeyFile = path.join(tempRoot, "master-v2.key");
@@ -504,6 +506,7 @@ async function main() {
   frontPort = await listen(edgeServer, requestedFrontPort);
   const issuer = `https://127.0.0.1:${frontPort}`;
 
+  let pqcClientId = "";
   function writeConfiguration(
     signingKey, keyId, includePrevious,
     credentialKey = undefined, credentialKeyVersion = 1, masterKeyVersion = 1,
@@ -554,7 +557,8 @@ async function main() {
       `delivery_ca_file = ${tomlString(tlsCertificate)}\n`+
       `delivery_authorization = "env:OPENPROOF_VERIFICATION_WEBHOOK_TOKEN"\n\n`+
       `[oidc]\nenabled = true\nissuer = ${tomlString(issuer)}\nkey_id = ${tomlString(keyId)}\n`+
-      `signing_key = ${tomlString(`file:${signingKey}`)}\n${previousLine}`;
+      `signing_key = ${tomlString(`file:${signingKey}`)}\n${previousLine}`+
+      (pqcClientId ? `pqc_key_id = "e2e-pqc"\npqc_signing_key = ${tomlString(`file:${pqcOidcKey}`)}\npqc_clients = [${tomlString(pqcClientId)}]\n` : "");
     fs.writeFileSync(configurationPath, text, { mode: 0o600 });
   }
 
@@ -853,7 +857,9 @@ async function main() {
     expectStatus(tokenResponse, 200);
     const tokens = jsonBody(tokenResponse);
     assert.ok(tokens.access_token && tokens.refresh_token && tokens.id_token);
-    const verified = verifyIdToken(tokens.id_token, keySet, { issuer, clientId, nonce });
+    const verified = options.verifyPqc
+      ? await options.verifyPqc(tokens, { issuer, clientId, nonce, verifier, state, callback, redirectUri })
+      : verifyIdToken(tokens.id_token, keySet, { issuer, clientId, nonce });
     if (nativeAccountRuntime) {
       const replay = await edgeRequest("/oauth/token", {
         method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -2011,6 +2017,43 @@ async function main() {
     const rotatedTokens = await authorizeAndExchange(
       clientId, clientSecret, ownerJarAfterMasterRotation, rotatedJwks);
     assert.equal(rotatedTokens.idHeader.kid, "e2e-new");
+
+    if (pqcQualification) {
+      // This opt-in qualification is never part of the historical benchmark.
+      assert.equal(holdOpen, false);
+      command("openssl", ["genpkey", "-algorithm", "ML-DSA-65", "-out", pqcOidcKey]);
+      fs.chmodSync(pqcOidcKey, 0o600);
+      pqcClientId = nativeClientId;
+      await stopOpp();
+      writeConfiguration(newOidcKey, "e2e-new", true, replacementCredentialKey, 2, 2, true);
+      await startOpp();
+      const discoveryResponse = await edgeRequest("/.well-known/openid-configuration");
+      expectStatus(discoveryResponse, 200);
+      const pqcDiscovery = jsonBody(discoveryResponse);
+      assert.deepEqual(new Set(pqcDiscovery.id_token_signing_alg_values_supported), new Set(["RS256", "ML-DSA-65"]));
+      assert.deepEqual(pqcDiscovery.authorization_signing_alg_values_supported, ["RS256"]);
+      const pqcJwksResponse = await edgeRequest("/.well-known/jwks.json");
+      expectStatus(pqcJwksResponse, 200);
+      const pqcJwks = jsonBody(pqcJwksResponse);
+      assert.deepEqual(new Set(pqcJwks.keys.map(k => k.kid)), new Set(["e2e-new", "e2e-old", "e2e-pqc"]));
+      const pqcJwk = pqcJwks.keys.find(k => k.kid === "e2e-pqc");
+      assert.equal(pqcJwk.kty, "AKP");
+      assert.equal(pqcJwk.alg, "ML-DSA-65");
+      assert.equal(pqcJwk.priv, undefined);
+      assert.equal(Buffer.from(pqcJwk.pub, "base64url").length, 1952);
+      const { verifyIssuedPqcToken } = await import("../sdk/javascript/pqc-e2e.mjs");
+      const issued = await authorizeAndExchange(nativeClientId, "", ownerJarAfterMasterRotation, pqcJwks, {
+        redirectUri: "http://127.0.0.1:54321/oauth/callback",
+        scope: "openid profile offline_access account",
+        resource: false,
+        verifyPqc: (tokens, transaction) => verifyIssuedPqcToken(tokens, transaction, pqcJwks),
+      });
+      assert.equal(issued.idHeader.alg, "ML-DSA-65");
+      assert.equal(issued.idHeader.kid, "e2e-pqc");
+      const legacy = await authorizeAndExchange(clientId, clientSecret, ownerJarAfterMasterRotation, pqcJwks);
+      assert.equal(legacy.idHeader.alg, "RS256");
+      console.log("PQC E2E: native OPP issuance, real JWKS, SDK verification, tamper/audience/downgrade rejection and RS256 coexistence passed");
+    }
 
     if (nativeAccountRuntime && !holdOpen) {
       expectStatus(await jsonRequest("/admin/local-members/remove", "POST",
