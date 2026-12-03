@@ -53,7 +53,9 @@ jobs:
           prefix="$RUNNER_TEMP/openssl-pqc"
           ./Configure --prefix="$prefix" --libdir=lib shared no-tests
           make -j2
-          make install_sw
+          make install_sw install_ssldirs
+          test -s "$prefix/ssl/openssl.cnf"
+          echo "OPENSSL_CONF=$prefix/ssl/openssl.cnf" >> "$GITHUB_ENV"
           echo "$prefix/bin" >> "$GITHUB_PATH"
           echo "PQC_OPENSSL_ROOT=$prefix" >> "$GITHUB_ENV"
           echo "LD_LIBRARY_PATH=$prefix/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
@@ -72,7 +74,10 @@ jobs:
           sleep 2
           kill -0 "$pid"
           args=(-connect 127.0.0.1:18443 -servername localhost -verify_return_error -CAfile cert.pem -tls1_3 -no_ticket -brief)
-          printf 'GET / HTTP/1.0\r\n\r\n' | timeout 15 openssl s_client "${args[@]}" -verify_hostname localhost -groups X25519MLKEM768 -ign_eof > positive.log 2>&1
+          if ! printf 'GET / HTTP/1.0\r\n\r\n' | timeout 15 openssl s_client "${args[@]}" -verify_hostname localhost -groups X25519MLKEM768 -ign_eof > positive.log 2>&1; then
+            cat positive.log server.log
+            exit 1
+          fi
           cat positive.log
           grep -q X25519MLKEM768 positive.log
           grep -q 'Verification: OK' positive.log
