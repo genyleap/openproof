@@ -1,0 +1,80 @@
+name: Live OPP public TLS qualification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ops/pqc-live-tls-validation]
+    paths: [.github/workflows/pqc-live-tls.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  public-edge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OPENSSL_VERSION: '3.5.9'
+      HOST: openproof.genyleap.com
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare isolated PQC test client
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive="openssl-$OPENSSL_VERSION.tar.gz"
+          url="https://github.com/openssl/openssl/releases/download/openssl-$OPENSSL_VERSION"
+          curl -fsSL --retry 3 "$url/$archive" -o "$archive"
+          curl -fsSL --retry 3 "$url/$archive.sha256" -o "$archive.sha256"
+          digest=$(awk 'NR==1 {print $1}' "$archive.sha256")
+          [[ "$digest" =~ ^[[:xdigit:]]{64}$ ]]
+          printf '%s  %s\n' "$digest" "$archive" | sha256sum -c -
+          tar -xzf "$archive"
+          cd "openssl-$OPENSSL_VERSION"
+          prefix="$RUNNER_TEMP/openssl-pqc"
+          ./Configure --prefix="$prefix" --libdir=lib shared no-tests
+          make -j2
+          make install_sw install_ssldirs
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+          echo "OPENSSL_CONF=$prefix/ssl/openssl.cnf" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$prefix/lib" >> "$GITHUB_ENV"
+      - name: Verify public hostname and hybrid TLS
+        shell: bash
+        run: |
+          set -euo pipefail
+          openssl version
+          args=(-connect "$HOST:443" -servername "$HOST" -CAfile /etc/ssl/certs/ca-certificates.crt -verify_return_error -tls1_3 -no_ticket -brief -alpn http/1.1)
+          if ! printf 'GET /health/ready HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n' "$HOST" | timeout 25 openssl s_client "${args[@]}" -verify_hostname "$HOST" -groups X25519MLKEM768 -ign_eof > hybrid.log 2>&1; then
+            cat hybrid.log
+            exit 1
+          fi
+          cat hybrid.log
+          grep -q 'Verification: OK' hybrid.log
+          grep -q 'Negotiated TLS1.3 group: X25519MLKEM768' hybrid.log
+          grep -q 'HTTP/1.1 200' hybrid.log
+          grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"' hybrid.log
+      - name: Confirm classical client compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=(-connect "$HOST:443" -servername "$HOST" -CAfile /etc/ssl/certs/ca-certificates.crt -verify_return_error -verify_hostname "$HOST" -tls1_3 -groups X25519 -no_ticket -brief -alpn http/1.1)
+          if ! printf 'GET /health/ready HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n' "$HOST" | timeout 25 openssl s_client "${args[@]}" -ign_eof > classical.log 2>&1; then
+            cat classical.log
+            exit 1
+          fi
+          cat classical.log
+          grep -q 'Verification: OK' classical.log
+          grep -q 'HTTP/1.1 200' classical.log
+      - name: Reject mismatched certificate hostname
+        shell: bash
+        run: |
+          set -euo pipefail
+          if timeout 25 openssl s_client -connect "$HOST:443" -servername "$HOST" -CAfile /etc/ssl/certs/ca-certificates.crt -verify_return_error -verify_hostname wrong.invalid -tls1_3 -groups X25519MLKEM768 -no_ticket -brief </dev/null > wrong.log 2>&1; then
+            echo 'Unexpected verification success'
+            exit 1
+          fi
+          cat wrong.log
+          grep -qi 'hostname mismatch' wrong.log
+      - name: Check live OIDC discovery
+        run: |
+          curl -fsS --max-time 20 "https://$HOST/.well-known/openid-configuration" | jq '{issuer,id_token_signing_alg_values_supported}'
