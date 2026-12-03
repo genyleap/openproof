@@ -63,7 +63,7 @@ private:
     foundation::Duration m_idTokenLifetime{};
 };
 
-/** Public verification-only RSA key retained during a signing-key overlap. */
+/** Public verification-only RSA or ML-DSA-65 key retained during a signing-key overlap. */
 class PublishedVerificationJwk final {
 public:
     PublishedVerificationJwk(const PublishedVerificationJwk& other);
@@ -76,8 +76,9 @@ public:
     create(std::string_view publicKeyPem, std::string keyId);
 private:
     friend class OpenIdProvider;
-    explicit PublishedVerificationJwk(std::string json);
+    explicit PublishedVerificationJwk(std::string json, std::string keyId);
     std::string m_json;
+    std::string m_keyId;
 };
 
 /** @brief OIDC Core service for discovery, JWKS, ID Token and UserInfo. */
