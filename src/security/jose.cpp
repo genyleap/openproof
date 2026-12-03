@@ -502,6 +502,37 @@ foundation::Result<std::string> rsaPublicJwkJson(
     return exportPublicJwkJson(key.get(), keyId);
 }
 
+foundation::Result<std::string> mlDsa65PublicJwkJson(
+    std::string_view publicKeyPem, std::string keyId)
+{
+    if (publicKeyPem.empty() || keyId.empty() || keyId.size() > 128U
+        || publicKeyPem.size() > static_cast<std::size_t>(std::numeric_limits<int>::max())
+        || publicKeyPem.find("PRIVATE KEY") != std::string_view::npos) {
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "The published ML-DSA-65 verification key is invalid.");
+    }
+    BioPointer input{BIO_new_mem_buf(publicKeyPem.data(), static_cast<int>(publicKeyPem.size()))};
+    PkeyPointer key{input ? PEM_read_bio_PUBKEY(input.get(), nullptr, nullptr, nullptr) : nullptr};
+    if (!key || EVP_PKEY_is_a(key.get(), "ML-DSA-65") != 1) {
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "A published PQC verification key must be ML-DSA-65.");
+    }
+    PkeyContextPointer check{EVP_PKEY_CTX_new_from_pkey(nullptr, key.get(), nullptr)};
+    std::vector<std::byte> publicKey(1952U);
+    std::size_t size = 0U;
+    if (!check || EVP_PKEY_public_check(check.get()) != 1
+        || EVP_PKEY_get_octet_string_param(key.get(), OSSL_PKEY_PARAM_PUB_KEY,
+            reinterpret_cast<unsigned char*>(publicKey.data()), publicKey.size(), &size) != 1
+        || size != publicKey.size()) {
+        return foundation::fail(foundation::ErrorCode::InvalidArgument,
+                                "The published ML-DSA-65 public key is invalid.");
+    }
+    foundation::JsonObjectWriter jwk;
+    jwk.add("kty", "AKP").add("alg", "ML-DSA-65").add("use", "sig")
+        .add("kid", keyId).add("pub", foundation::toBase64Url(publicKey));
+    return jwk.build();
+}
+
 foundation::Result<VerifiedCompactJws> verifyRs256Jwt(
     std::string_view publicKeyPem, std::string_view compactJwt)
 {
