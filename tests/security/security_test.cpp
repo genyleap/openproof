@@ -121,6 +121,19 @@ TEST(JoseTest, MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider)
     EXPECT_NE(jwk->find(R"("kty":"AKP")"), std::string::npos);
     EXPECT_NE(jwk->find(R"("alg":"ML-DSA-65")"), std::string::npos);
     EXPECT_EQ(jwk->find(R"("priv":)"), std::string::npos);
+    const std::unique_ptr<BIO, decltype(&BIO_free)> publicPem{BIO_new(BIO_s_mem()), BIO_free};
+    ASSERT_TRUE(publicPem);
+    ASSERT_EQ(PEM_write_bio_PUBKEY(publicPem.get(), key), 1);
+    BUF_MEM* publicBuffer = nullptr;
+    BIO_get_mem_ptr(publicPem.get(), &publicBuffer);
+    ASSERT_NE(publicBuffer, nullptr);
+    auto retired = sec::mlDsa65PublicJwkJson(
+        std::string_view{publicBuffer->data, publicBuffer->length}, "pqc-test");
+    ASSERT_TRUE(retired);
+    EXPECT_EQ(*retired, *jwk);
+    EXPECT_FALSE(sec::mlDsa65PublicJwkJson(
+        std::string_view{buffer->data, buffer->length}, "private-rejected"));
+    EXPECT_FALSE(sec::mlDsa65PublicJwkJson(kTestRsaPublicKey, "wrong-algorithm"));
     auto jwt = signer->signJwt(R"({"sub":"test-identity","aud":"test-client"})");
     ASSERT_TRUE(jwt);
     const auto dot = jwt->rfind('.');
