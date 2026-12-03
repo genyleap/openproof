@@ -57,7 +57,10 @@ jobs:
       - name: Portal behavior
         run: node scripts/test-local-demo-portal-ui.mjs
       - name: JavaScript SDK
-        run: node sdk/javascript/test.mjs
+        working-directory: sdk/javascript
+        run: |
+          npm ci --ignore-scripts
+          npm test
       - name: Docs MCP dependency security and transport regression
         working-directory: tools/docs-mcp
         run: |
