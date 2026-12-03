@@ -101,3 +101,32 @@ jobs:
           cmake-build-gcc-release/tests/openproof_tests --gtest_filter='JoseTest.*' | tee jose.log
           grep -E '\[ +OK +\] JoseTest.MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider' jose.log
           ! grep -q '\[  SKIPPED \].*MlDsa65' jose.log
+      - name: Require native signing benchmark
+        run: |
+          set -euo pipefail
+          cmake-build-gcc-release/tests/openproof_tests --gtest_filter=JoseTest.PqcSigningLatencyDistribution | tee pqc-signing.log
+          grep -q 'OPP signing benchmark RS256' pqc-signing.log
+          grep -q 'OPP signing benchmark ML-DSA-65' pqc-signing.log
+          grep -E '\[ +OK +\] JoseTest.PqcSigningLatencyDistribution' pqc-signing.log
+      - name: Install official SDK verification dependencies
+        working-directory: sdk/javascript
+        run: npm ci --ignore-scripts
+      - name: Real OPP post-quantum identity E2E
+        timeout-minutes: 25
+        env:
+          OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_pqc_e2e_ci
+          OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
+          OPENPROOF_E2E_PQC: '1'
+        run: |
+          set -euo pipefail
+          sudo -u postgres createdb -O openproof_ci openproof_pqc_e2e_ci
+          node scripts/e2e-identity-platform.mjs | tee pqc-e2e.log
+          grep -q 'PQC E2E: native OPP issuance' pqc-e2e.log
+      - name: Preserve non-secret signing benchmark
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: opp-pqc-signing-benchmark
+          path: pqc-signing.log
+          if-no-files-found: ignore
+          retention-days: 14
