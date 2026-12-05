@@ -302,6 +302,133 @@ an arbitrary PQC challenge-response protocol is phishing-resistant.
 Interoperable PQC passkeys and wallet signatures also depend on ecosystem
 standards and authenticator support.
 
+## Algorithmic flows
+
+### Algorithm A — Authentication, authorization and token issuance
+
+The algorithm below separates user authentication from issuer signing.
+It describes the native Authorization Code + PKCE path in 1.2.0;
+the direct session and Device Flow paths do not automatically issue
+an ID token. The signature decision is made by the issuer, not the user
+or a requested JWT algorithm.
+
+```mermaid
+flowchart TD
+    Start([Authentication request]) --> TLS["Establish HTTPS; hybrid KEX if negotiated"]
+    TLS --> Auth["Authenticate user with enrolled factor"]
+    Auth --> Valid{"Authentication successful?"}
+    Valid -->|No| Reject([Reject authentication])
+    Valid -->|Yes| Session["Establish or confirm canonical identity session"]
+    Session --> Flow{"OIDC authorization-code flow?"}
+    Flow -->|No| Direct["Continue applicable session or device flow"]
+    Flow -->|Yes| Authorize["Validate client, redirect URI, scopes and authorization"]
+    Authorize --> Granted{"Request authorized?"}
+    Granted -->|No| Deny([Reject authorization])
+    Granted -->|Yes| Code["Issue bound authorization code"]
+    Code --> Redeem["Validate code, client, redirect URI and PKCE verifier"]
+    Redeem --> RedeemOK{"Exchange valid?"}
+    RedeemOK -->|No| Deny
+    RedeemOK -->|Yes| Scope{"openid scope granted?"}
+    Scope -->|No| OAuth["Commit OAuth token issuance"]
+    Scope -->|Yes| Policy{"Client in PQC allowlist?"}
+    Policy -->|Yes| PQ["Sign compact ID token with Pure ML-DSA-65"]
+    Policy -->|No| RSA["Sign compact ID token with RS256"]
+    PQ --> Signed{"Signing successful?"}
+    RSA --> Signed
+    Signed -->|No| Abort([Abort exchange; no algorithm fallback])
+    Signed -->|Yes| Commit["Commit code consumption and token issuance"]
+    Commit --> Committed{"Transaction committed?"}
+    Committed -->|No| Abort
+    Committed -->|Yes| Return([Return OAuth tokens and signed ID token])
+    OAuth --> OAuthOK{"Transaction committed?"}
+    OAuthOK -->|No| Abort
+    OAuthOK -->|Yes| Access([Return OAuth tokens without ID token])
+```
+
+The native code-exchange transaction must not release a signed ID token
+before code consumption and initial token-family insertion commit.
+A failed PQC signing operation cannot fall back to RS256. The OAuth
+and direct-session branches are not evidence of PQC ID-token issuance.
+
+### Algorithm B — Relying-party verification
+
+The released JavaScript SDK pins an expected algorithm in trusted client
+configuration. It validates the authorization callback and stored PKCE
+transaction before exchanging the code. The diagram below covers ID-token
+validation for an `openid` exchange; all failed checks terminate without
+returning verified claims.
+
+```mermaid
+flowchart TD
+    Input([Authorization callback]) --> Callback{"Code, state and issuer valid?"}
+    Callback -->|No| Reject([Reject; no verified claims])
+    Callback -->|Yes| Exchange["Consume stored transaction and exchange code with PKCE"]
+    Exchange --> Response{"Exchange succeeded; ID and access tokens present?"}
+    Response -->|No| Reject
+    Response -->|Yes| Parse["Parse compact JWS header and claims"]
+    Parse --> Policy{"Expected algorithm, key ID and supported header?"}
+    Policy -->|No| Reject
+    Policy -->|Yes| Claims{"Issuer, audience, subject, nonce and times valid?"}
+    Claims -->|No| Reject
+    Claims -->|Yes| Hash{"Optional at_hash supported and valid?"}
+    Hash -->|No| Reject
+    Hash -->|Yes or absent| JWKS["Fetch public JWKS from configured issuer"]
+    JWKS --> Unique{"Exactly one matching, compatible public key?"}
+    Unique -->|No| Reject
+    Unique -->|Yes| Alg{"Pinned signing algorithm"}
+    Alg -->|ML-DSA-65| PQ["Check canonical encoding, 1952-byte key and 3309-byte signature"]
+    Alg -->|RS256| RSA["Import RSA public JWK"]
+    PQ --> VerifyPQ["Verify Pure ML-DSA-65 signature over JWS signing input"]
+    RSA --> VerifyRSA["Verify RSASSA-PKCS1-v1_5 with SHA-256"]
+    VerifyPQ --> Valid{"Cryptographic verification succeeded?"}
+    VerifyRSA --> Valid
+    Valid -->|No| Reject
+    Valid -->|Yes| Accept([Return tokens with verified ID-token claims])
+```
+
+For ML-DSA-65 the signed message is the exact compact JWS signing input,
+not a reserialized JSON payload. The current SDK rejects an ML-DSA ID token
+containing `at_hash`. Claim checks before signature verification are
+rejection filters only; claims are not trusted until verification succeeds.
+The verified claims are not an authorization grant by themselves.
+
+Implementation: [native token exchange](https://github.com/genyleap/openproof/blob/v1.2.0/src/oauth/http/coroutine_token_read_http.cpp),
+[OIDC signer selection](https://github.com/genyleap/openproof/blob/v1.2.0/src/oidc/service.cpp)
+and [JavaScript verifier](https://github.com/genyleap/openproof/blob/v1.2.0/sdk/javascript/openproof.js).
+
+### Algorithm C — Cryptographic separation in a successful PQC login
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant C as Client / relying party
+    participant T as HTTPS terminator
+    participant O as OpenProof
+    participant J as Public JWKS
+    Note over C,T: TLS 1.3 hybrid KEX when negotiated
+    C->>T: X25519 and ML-KEM-768 client key share
+    T-->>C: X25519 share and ML-KEM-768 ciphertext
+    Note over C,T: TLS key schedule derives traffic keys
+    C->>O: Authorization request with PKCE challenge, state, nonce (via TLS)
+    U->>O: Authenticate and authorize via browser
+    Note over U,O: User proof may still be classical
+    O-->>C: Authorization code and transaction binding
+    C->>O: Code exchange with PKCE verifier (via TLS)
+    O->>O: Validate exchange and select allowlisted ML-DSA-65 signer
+    O->>O: Sign ID token and commit exchange
+    O-->>C: OAuth tokens and ML-DSA-65 ID token
+    C->>J: Retrieve trusted issuer public JWKS (via TLS)
+    J-->>C: RSA and AKP public verification keys
+    C->>C: Validate pinned algorithm, signature and claims
+    Note over C: Accept verified identity only after all checks pass
+```
+
+This is a logical successful-path sequence, not a packet capture. Browser
+redirects, individual TLS handshakes and trusted loopback forwarding are
+abstracted for readability. The JWKS participant represents an endpoint
+of OpenProof, not an independent authority. Classical TLS certificate
+authentication is still required in the depicted 1.2.0 deployment.
+
 ## What installation enables
 
 | Capability | Official 1.2.0 packages |
