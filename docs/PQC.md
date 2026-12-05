@@ -5,6 +5,303 @@ OIDC ID tokens. HTTPS transport can independently use hybrid
 X25519MLKEM768 key agreement. Neither feature makes every cryptographic
 operation or certificate signature quantum-resistant.
 
+## Scientific background and security model
+
+### Why post-quantum cryptography matters
+
+Post-quantum cryptography (PQC) denotes cryptographic constructions designed
+to remain secure against both conventional and quantum adversaries. These
+algorithms run on conventional computers; a quantum computer is not required
+to generate keys, sign tokens or establish a TLS connection.
+
+A sufficiently capable, fault-tolerant quantum computer would change the
+security assumptions behind many deployed public-key algorithms:
+
+| Construction | Computational assumption | Quantum threat |
+|---|---|---|
+| RSA / RS256 | Difficulty of integer factorization | Shor's algorithm undermines the assumption |
+| ECDSA / EdDSA | Difficulty of elliptic-curve discrete logarithms | Shor's algorithm undermines the assumption |
+| ECDHE / X25519 | Difficulty of elliptic-curve discrete logarithms | Recorded classical key exchanges may become recoverable |
+| AES / HMAC / cryptographic hashes | Symmetric-key or hash security assumptions | Quantum search can reduce generic search complexity; effect depends on the security property and attack model |
+| ML-KEM / ML-DSA | Module-lattice computational assumptions | Designed to resist known classical and quantum attacks |
+
+Shor's algorithm gives a polynomial-time quantum approach to factoring and
+discrete logarithms. Grover's algorithm gives a quadratic improvement in an
+idealized unstructured search: roughly O(2^(n/2)) oracle queries for a
+uniform n-bit secret. This is not a practical attack-cost estimate, nor
+does it describe every hash, MAC or password-guessing attack. Password
+entropy, memory-hard computation, available hardware, rate limits, and
+implementation details remain important.
+
+A particularly relevant threat for identity infrastructure is **harvest
+now, decrypt later**: an adversary records encrypted traffic today and
+attempts to recover its contents when quantum capabilities become
+sufficient. Protecting long-lived identity and personal data therefore
+requires migration before such attacks become feasible. A separate threat
+is future signature forgery against classical public keys.
+
+Neither the standards nor OpenProof establish an unconditional proof of
+security against every future algorithm. They rely on studied
+computational assumptions, correct implementation and operational controls.
+See [NIST's PQC overview][nist-pqc] and [NIST IR 8547][nist-transition].
+
+### Distinct cryptographic objectives
+
+Three different questions must be answered independently:
+
+| Objective | Question | OpenProof 1.2.0 |
+|---|---|---|
+| Channel confidentiality | Can a recorded exchange be decrypted later? | Hybrid TLS when negotiated on the relevant hop |
+| End-user authentication | Can an attacker impersonate the user? | Depends on the enrolled authentication factor, recovery and session policy |
+| Issuer authenticity | Can an attacker forge a relying party's ID token? | Pure ML-DSA-65 for explicitly opted-in clients |
+
+A signature does not encrypt data. A KEM establishes shared key material
+but does not authenticate a person. A successful TLS handshake does not
+prove the identity-token signing algorithm, and a PQC-signed token does
+not establish that the user's underlying authentication factor is PQC.
+
+### Architecture and trust boundaries
+
+The following is a logical view, not an assertion that every login issues
+an ID token or every TLS hop negotiates a hybrid group.
+
+```mermaid
+flowchart TD
+    U[User and authenticator] --> C[Client or browser]
+    C -->|TLS: hybrid when negotiated| T[HTTPS terminator]
+    T -->|Trusted loopback HTTP| A[OpenProof authentication]
+    A --> S[Session and canonical identity]
+    S -->|Direct account or wallet session| P[Session-based application]
+    S -->|OIDC authorization code and openid scope| O[OIDC issuer]
+    O --> D{Registered client allowlisted?}
+    D -->|Yes| Q[ML-DSA-65 ID token]
+    D -->|No| R[RS256 ID token]
+    Q --> V[Relying party validates pinned algorithm and claims]
+    R --> V
+    J[Issuer JWKS: public keys only] --> V
+```
+
+A CDN or reverse proxy introduces a separate trust boundary. Hybrid
+client-to-edge TLS does not automatically imply hybrid edge-to-origin TLS.
+The loopback link is not TLS-encrypted in the standard architecture;
+its security depends on host isolation and trusted proxy configuration.
+
+## Cryptographic construction and wire representation
+
+### ML-KEM-768 and hybrid TLS 1.3
+
+ML-KEM is a module-lattice-based key-encapsulation mechanism standardized
+by [FIPS 203][fips203]. Its interface consists of key generation,
+encapsulation and decapsulation. Encapsulation returns a ciphertext and
+a shared secret; decapsulation recovers the shared secret using the
+corresponding private key. A KEM is not a bulk encryption algorithm.
+
+The `X25519MLKEM768` TLS 1.3 group combines ephemeral X25519 and
+ML-KEM-768 as specified in [RFC 10024][rfc10024], within the hybrid
+construction of [RFC 9954][rfc9954]. The design aims to preserve
+shared-secret confidentiality if at least one component remains secure,
+subject to the protocol's assumptions and correct implementation.
+TLS derives traffic keys through its key schedule, not by using either
+raw secret directly.
+
+| Parameter | ML-KEM-768 | X25519MLKEM768 |
+|---|---:|---:|
+| Encapsulation public key | 1184 bytes | — |
+| Encapsulation ciphertext | 1088 bytes | — |
+| Component shared secret | 32 bytes | — |
+| Client TLS key share | — | 1216 bytes |
+| Server TLS key share | — | 1120 bytes |
+
+The hybrid values include a 32-byte X25519 share in each direction.
+These sizes exclude TLS framing and extensions. Larger handshakes can
+affect latency, fragmentation and intermediary interoperability. Classical
+certificate authentication remains a separate concern: enabling this group
+does not replace RSA or ECDSA certificate signatures with PQC signatures.
+
+### ML-DSA-65 and OIDC issuer signatures
+
+ML-DSA is the module-lattice-based signature standard specified by
+[FIPS 204][fips204], derived from CRYSTALS-Dilithium. ML-DSA-65 corresponds
+to NIST security category 3; that category is a comparative cryptanalytic
+benchmark, not a measured application-security score or a FIPS module
+certification. OpenProof uses the Pure ML-DSA variant (not HashML-DSA),
+through the OpenSSL EVP interface. Its JOSE encoding follows
+[RFC 9964][rfc9964].
+
+| Parameter | ML-DSA-65 |
+|---|---:|
+| NIST security category | 3 |
+| Raw public key | 1952 bytes |
+| Expanded private key | 4032 bytes |
+| Raw signature | 3309 bytes |
+| JOSE algorithm identifier | `ML-DSA-65` |
+| JWK key type | `AKP` |
+
+Private-key file length depends on the encoding and may use a seed
+representation instead of the expanded private key. The PEM is never
+published. A compact signed JWT consists of a protected header, a payload
+and a signature. For ordinary compact JWS, the signed input is the ASCII
+concatenation of the base64url-encoded header, a dot and the base64url-encoded
+payload. The signature is appended as an unpadded base64url value.
+The payload is readable, not encrypted.
+
+For ML-DSA-65, the signature segment alone occupies 4412 ASCII characters.
+By comparison, a 2048-bit RSA signature occupies 342 and a 3072-bit RSA
+signature occupies 512. The 1952-byte public key occupies 2603 unpadded
+base64url characters. These are calculated wire-size examples, not latency
+measurements; complete token size also depends on the header and claims.
+Review token-response, proxy-header and cookie limits before deployment.
+Do not assume that a larger ID token can be safely stored in a single
+browser cookie.
+
+### Key selection and verifier policy
+
+In OpenProof, the registered client ID determines the issuer's configured
+signing policy; a token request cannot choose a weaker algorithm. The
+`kid` selects a public verification key and is not itself a secret or an
+authorization grant. A verifier must establish the expected issuer and
+algorithm from trusted configuration and validate the key, signature,
+audience, expiry and transaction nonce. Discovery lists available
+algorithms; it does not replace a per-client policy.
+
+The following is a schematic public JWK (the placeholder is not a key):
+
+```json
+{
+  "kty": "AKP",
+  "alg": "ML-DSA-65",
+  "use": "sig",
+  "kid": "openproof-mldsa65-1",
+  "pub": "<base64url-encoded 1952-byte public key>"
+}
+```
+
+The SDK uses an explicitly pinned algorithm and rejects ambiguous keys,
+unexpected algorithms, noncanonical encodings and invalid signatures.
+If an allowlisted client's signer is unavailable, issuance fails rather
+than falling back to RSA. This is **algorithm agility with explicit
+policy**, not a composite signature: OpenProof emits either ML-DSA-65
+or RS256 for a given ID token, not both signatures on the same token.
+
+See [OIDC Core][oidc-core], [RFC 7515][rfc7515], [RFC 8725][rfc8725]
+and [RFC 9700][rfc9700] for the surrounding token and authorization
+security requirements.
+
+## Authentication methods and assurance
+
+### Independent security dimensions
+
+An authenticator should be evaluated against a concrete threat model:
+phishing and real-time relay, replay, credential theft, offline guessing,
+endpoint compromise, recovery abuse and future public-key cryptanalysis.
+No single numeric score captures these properties. In particular, a
+phishing-resistant classical authenticator can be a better choice for
+current attacks than a password-based factor that does not rely on
+classical public-key signatures.
+
+The matrix below is an engineering comparison of the **authentication
+factor**, not a measured ranking or a certification of the entire
+deployment. Values are qualitative and conditional on correct enrollment,
+implementation and recovery controls.
+
+| Authentication method | Phishing resistance | Replay resistance | Credential protection | Quantum consideration |
+|---|---|---|---|---|
+| Hardware-bound WebAuthn with user verification | Strong, origin-bound | Strong, fresh challenge | Strong when private key is actually non-exportable | ES256/P-256 is classical |
+| Passkey / WebAuthn | Strong, origin-bound | Strong, fresh challenge | Depends on device, synchronization and recovery | ES256/P-256 is classical |
+| Strong password + TOTP | Not phishing-resistant | TOTP time-step replay is limited; real-time relay remains possible | Password verifier and encrypted TOTP seed; depends on endpoint and entropy | No classical asymmetric user signature; symmetric and guessing risks remain |
+| Hardware wallet / SIWE or SIWF | Depends on verified domain, message and user confirmation | Fresh, correctly bound challenge | Strong when key is non-exportable | ECDSA/secp256k1 remains classical |
+| Software wallet / recovery phrase | Depends on message validation and client integrity | Fresh, correctly bound challenge | Seed secrecy and device security are critical | ECDSA/secp256k1 remains classical |
+| Username and password | Not phishing-resistant | Password itself is reusable | Salted, memory-hard verifier; depends on entropy and rate limits | No classical asymmetric user signature; offline guessing remains possible |
+| Federated OIDC or SAML | Depends on upstream authenticator and protocol | Depends on assertion and transaction controls | Depends on upstream identity provider | Upstream signing and TLS algorithms must be evaluated independently |
+| Email or SMS verification | Not phishing-resistant | Depends on one-time-code enforcement | Depends on mailbox or telecommunications account | Not a substitute for PQC proof of possession |
+
+Email/SMS may be used for contact verification or recovery rather than as
+standalone login factors; this row describes the channel security, not a
+claim that every deployment supports a standalone OTP login. Hardware-bound
+credentials are deployment choices, not a separately enforced attestation
+class in the current built-in WebAuthn relying party.
+
+### Passwords and TOTP
+
+OpenProof supports memory-hard password hashing with scrypt or Argon2id.
+The latter is specified in [RFC 9106][rfc9106]; scrypt is described in
+[RFC 7914][rfc7914]. A memory-hard verifier increases the cost of offline
+guessing, but it cannot compensate for a predictable password. TOTP uses
+a shared secret and time counter ([RFC 6238][rfc6238]); OpenProof encrypts
+persisted seeds with AES-256-GCM and enforces one-time use of accepted
+time steps. A password and TOTP can still be captured by a phishing relay.
+These mechanisms do not acquire a FIPS 204 security category merely
+because they avoid an elliptic-curve signature.
+
+### WebAuthn and hardware-backed credentials
+
+The built-in OpenProof relying party requires discoverable credentials and
+user verification, validates RP ID, origin, challenge and authenticator
+data, and accepts ES256/P-256 public keys. This gives strong protection
+against phishing and replay when the browser and authenticator are
+trustworthy. The registration profile uses none attestation; it does not
+by itself establish that a credential is hardware-bound, non-exportable or
+certified. Synchronizable passkeys and hardware-bound credentials have
+different recovery and key-export properties.
+
+A future quantum adversary capable of recovering a P-256 private key from
+its public key would undermine that signature scheme even if the
+authenticator never exported the original private key. Replacing the
+issuer's ID-token signature cannot fix that user-authentication dependency.
+
+### Wallet authentication and recovery phrases
+
+A BIP-39 recovery phrase is a representation of seed material, not a
+signature algorithm. A correctly generated 24-word BIP-39 mnemonic
+encodes 256 bits of entropy plus an 8-bit checksum. Its secrecy matters
+regardless of the network transport. The wallet derives keys locally and
+proves possession through a signed challenge; the OpenProof server should
+receive the proof, not the mnemonic.
+
+For Ethereum-style wallet authentication, the relevant signature scheme
+is normally ECDSA over secp256k1 (including SIWE/SIWF flows). A hardware
+wallet protects private-key handling but does not alter this mathematical
+assumption. Hybrid TLS can protect the channel, and ML-DSA-65 can protect
+a subsequently issued OIDC ID token, but neither changes the wallet's
+signature algorithm. Direct wallet sessions need not issue any ID token.
+The current native Device Flow likewise returns access/refresh tokens
+without an ID token; a production test of ID-token issuance should use
+Authorization Code + PKCE with `openid`.
+
+### Assurance policy and deployment recommendations
+
+[NIST SP 800-63B-4][nist-auth] distinguishes authenticator assurance from
+identity proofing. Its AAL3 criteria include phishing resistance and a
+non-exportable cryptographic key; a product supporting WebAuthn alone
+does not automatically satisfy all AAL3 requirements. OpenProof's internal
+IAL/assurance policy and provider caps must not be equated with NIST AALs
+without a separate conformance evaluation.
+
+For high-risk human access, prefer phishing-resistant WebAuthn with
+verified hardware policy where available, strong recovery controls,
+short-lived sessions and reauthentication for sensitive actions. Where
+password login is necessary, use high-entropy unique passwords, memory-hard
+hashing and MFA. Avoid SMS as the sole privileged recovery mechanism.
+Use hybrid TLS and pinned PQC issuer signatures for compatible clients
+in either case. Enforce least privilege independently of authentication.
+
+### Research direction: native post-quantum authentication
+
+A future native PQC authenticator would prove possession of a
+user-controlled PQC private key, rather than only changing the issuer's
+signing key. The design would require origin/RP and transaction binding,
+fresh challenges, explicit domain separation, replay prevention, key
+enrollment and recovery, algorithm pinning and downgrade resistance,
+and protection against malicious key registration and endpoint compromise.
+
+A dual-proof design could require both an existing phishing-resistant
+authenticator and a PQC proof, with both proofs bound to the same
+transaction and neither accepted as a fallback for the other. This is a
+research direction, not an implemented 1.2.0 feature or a guarantee that
+an arbitrary PQC challenge-response protocol is phishing-resistant.
+Interoperable PQC passkeys and wallet signatures also depend on ecosystem
+standards and authenticator support.
+
 ## What installation enables
 
 | Capability | Official 1.2.0 packages |
@@ -293,7 +590,47 @@ For a CDN or proxy, qualify both client-to-edge and edge-to-origin TLS;
 a public handshake does not establish the origin's negotiated group.
 Hybrid key exchange does not change classical certificate signatures.
 
-## Qualification
+## Qualification and evidence
+
+A deployment should distinguish algorithm availability, advertised
+metadata, cryptographic verification, and production end-to-end
+qualification. Only the last establishes that a real login produced a
+token accepted by the intended verifier.
+
+| Qualification item | Evidence and scope |
+|---|---|
+| Native and JavaScript interoperability | Dedicated qualification [workflow run 47133108034](https://github.com/genyleap/openproof/actions/runs/47133108034): issuer, SDK verification, rollover, negative cases and legacy runtime behavior |
+| Release packaging | [v1.2.0 release](https://github.com/genyleap/openproof/releases/tag/v1.2.0) and [release workflow run 47151910730](https://github.com/genyleap/openproof/actions/runs/47151910730): AMD64 and ARM64 package qualification |
+| Public hybrid TLS | [Live validation run 47137846470](https://github.com/genyleap/openproof/actions/runs/47137846470): public endpoint hybrid handshake and readiness; classical compatibility retained |
+| Production ID token | Operator-observed authorized Authorization Code + PKCE test, 2026-12-03: actual ML-DSA-65 ID token for an opted-in GenyCaster client, verified by the released 1.2.0 JavaScript SDK; 3309-byte signature; issuer, audience, nonce and expiry verified; test access/refresh revocation succeeded |
+| Production wallet regression | Operator-observed successful wallet login; this does not establish PQC wallet signatures or an ID token in the direct wallet path |
+
+The production login observation is a deployment test, not a published
+independent audit or certification. The standalone SDK test used the
+registered client identifier; it did not establish that the GenyCaster
+desktop application itself validates ML-DSA ID tokens. No bearer tokens,
+personal identity data, signing secrets or recovery phrases are needed
+to document these results. A public edge handshake alone does not establish
+which group a CDN negotiates to the origin. Each operator must independently
+qualify their own deployment.
+
+### Reproducible operator acceptance criteria
+
+Record the release, OpenSSL and SDK versions, environment and relevant
+policy (without secrets); verify a real authorized code exchange and a
+classical-client regression. Require signature and claim validation,
+negative tests for tampered signatures, wrong audience, wrong issuer,
+expired token, nonce mismatch and algorithm downgrade. Inspect key
+rotation and previous-key behavior. Test each TLS hop in the applicable
+strict or compatibility mode, including certificate validation, hybrid
+group negotiation and expected handling of classical-only peers.
+
+Measure signing and verification latency separately from TLS handshake
+latency and full login latency. Report sample count, workload, hardware,
+runtime, p50/p95/p99, errors, token size and peak resource use. Compare
+with RS256 under the same conditions; do not extrapolate a microbenchmark
+to total authentication throughput. See [BENCHMARKS.md](BENCHMARKS.md)
+for repository performance methodology.
 
 Run `npm ci && npm test` from sdk/javascript. Test both algorithms,
 tamper rejection, audience mismatch, downgrade, ambiguous keys and
@@ -301,3 +638,49 @@ private-key fields. The dedicated PQC qualification workflow exercises
 native issuer and SDK interoperability, key rollover, signing latency
 and a strict TLS fixture. Production activation additionally requires
 actual client login and verification at each deployed TLS hop.
+
+## References
+
+Normative standards and primary technical references:
+
+- [NIST FIPS 203 — Module-Lattice-Based Key-Encapsulation Mechanism][fips203].
+- [NIST FIPS 204 — Module-Lattice-Based Digital Signature Standard][fips204].
+- [NIST IR 8547 — Transition to Post-Quantum Cryptography Standards][nist-transition].
+- [NIST SP 800-63B-4 — Authentication and Authenticator Management][nist-auth].
+- [RFC 10024 — PQ/T Hybrid Key Agreement Mechanisms for TLS 1.3][rfc10024].
+- [RFC 9954 — Hybrid Key Exchange in TLS 1.3][rfc9954].
+- [RFC 9964 — ML-DSA for JOSE and COSE][rfc9964].
+- [RFC 7515 — JSON Web Signature][rfc7515]; [RFC 8725 — JWT Best Current Practices][rfc8725].
+- [OpenID Connect Core 1.0][oidc-core]; [RFC 9700 — OAuth 2.0 Security Best Current Practice][rfc9700].
+- [RFC 9106 — Argon2][rfc9106]; [RFC 7914 — scrypt][rfc7914]; [RFC 6238 — TOTP][rfc6238].
+- [OpenSSL 3.5 group selection and key-share configuration][openssl-groups].
+- [W3C Web Authentication Level 3](https://www.w3.org/TR/webauthn-3/).
+- [BIP-39 — Mnemonic code for generating deterministic keys](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki).
+- [EIP-4361 — Sign-In with Ethereum](https://eips.ethereum.org/EIPS/eip-4361).
+
+Implementation references at the released version:
+[native JOSE](https://github.com/genyleap/openproof/blob/v1.2.0/src/security/jose.cpp),
+[OIDC signer selection](https://github.com/genyleap/openproof/blob/v1.2.0/src/oidc/service.cpp),
+[configuration validation](https://github.com/genyleap/openproof/blob/v1.2.0/src/config/config.cpp),
+[native token exchange](https://github.com/genyleap/openproof/blob/v1.2.0/src/oauth/http/coroutine_token_read_http.cpp),
+[WebAuthn provider](https://github.com/genyleap/openproof/blob/v1.2.0/src/providers/passkey/passkey.cpp),
+[JavaScript SDK](https://github.com/genyleap/openproof/blob/v1.2.0/sdk/javascript/openproof.js),
+[threat model](THREAT_MODEL.md), [security invariants](SECURITY_INVARIANTS.md),
+[configuration](CONFIGURATION.md) and [operations](OPERATIONS.md).
+
+[nist-pqc]: https://www.nist.gov/cybersecurity-and-privacy/what-post-quantum-cryptography
+[nist-transition]: https://csrc.nist.gov/pubs/ir/8547/final
+[nist-auth]: https://pages.nist.gov/800-63-4/sp800-63b.html
+[fips203]: https://csrc.nist.gov/pubs/fips/203/final
+[fips204]: https://csrc.nist.gov/pubs/fips/204/final
+[rfc10024]: https://www.rfc-editor.org/rfc/rfc10024.html
+[rfc9954]: https://www.rfc-editor.org/rfc/rfc9954.html
+[rfc9964]: https://www.rfc-editor.org/rfc/rfc9964.html
+[rfc7515]: https://www.rfc-editor.org/rfc/rfc7515.html
+[rfc8725]: https://www.rfc-editor.org/rfc/rfc8725.html
+[rfc9700]: https://www.rfc-editor.org/rfc/rfc9700.html
+[oidc-core]: https://openid.net/specs/openid-connect-core-1_0.html
+[rfc9106]: https://www.rfc-editor.org/rfc/rfc9106.html
+[rfc7914]: https://www.rfc-editor.org/rfc/rfc7914.html
+[rfc6238]: https://www.rfc-editor.org/rfc/rfc6238.html
+[openssl-groups]: https://docs.openssl.org/3.5/man3/SSL_CTX_set1_curves/
