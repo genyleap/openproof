@@ -15,6 +15,7 @@ module;
 
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -174,6 +175,9 @@ void ConsoleLogSink::write(std::string_view record)
 {
     const std::lock_guard<std::mutex> guard{m_mutex};
     std::println("{}", record);
+    // stdout is fully buffered under service supervisors and pipes.
+    // Publish the complete record before releasing the sink lock.
+    static_cast<void>(std::fflush(stdout));
 }
 
 void MemoryLogSink::write(std::string_view record)

@@ -2,6 +2,8 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -42,6 +44,24 @@ protected:
     std::shared_ptr<obs::MemoryLogSink> m_sink;
     std::shared_ptr<const fnd::ManualClockSource> m_clock;
 };
+
+#if defined(__linux__) && GTEST_HAS_DEATH_TEST
+TEST(ConsoleLogSinkDeathTest, FlushesFullyBufferedOutputBeforeExit)
+{
+    // The death-test child uses a separate stream and never runs stdio cleanup.
+    // Its stderr is captured by GoogleTest. Redirect stdout to that same pipe
+    // and explicitly force full buffering, as in a service supervisor.
+    EXPECT_EXIT({
+        if (std::freopen("/dev/stderr", "w", stdout) == nullptr
+            || std::setvbuf(stdout, nullptr, _IOFBF, BUFSIZ) != 0) {
+            std::_Exit(2);
+        }
+        obs::ConsoleLogSink sink;
+        sink.write("openproof-console-flush-probe");
+        std::_Exit(0);
+    }, ::testing::ExitedWithCode(0), "openproof-console-flush-probe");
+}
+#endif
 
 TEST_F(LogFixture, EmitsOneJsonObjectPerRecord)
 {
