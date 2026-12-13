@@ -19,6 +19,7 @@ module;
 #include <cstdint>
 #include <format>
 #include <limits>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -134,18 +135,23 @@ foundation::Status MetricRegistry::increment(std::string name, Labels labels, do
     const std::string key = seriesKey(name, labels);
     const std::lock_guard<std::mutex> guard{m_mutex};
     const auto existingType = m_metricTypes.find(name);
-    if (existingType != m_metricTypes.end() && existingType->second != 'c') {
+    if (existingType != m_metricTypes.end() && existingType->second != MetricType::Counter) {
         return foundation::fail(foundation::ErrorCode::Conflict,
                                 "A histogram already uses this metric family.");
     }
     auto found = m_counters.find(key);
     if (found == m_counters.end()) {
-        if (m_counters.size() + m_histograms.size() >= m_maximumSeries) {
+        if (m_seriesCount >= m_maximumSeries) {
             return foundation::fail(foundation::ErrorCode::FailedPrecondition,
                                     "The metric series limit has been reached.");
         }
+        decltype(m_metricTypes) pendingNames;
+        if (existingType == m_metricTypes.end()) {
+            pendingNames.emplace(name, MetricType::Counter);
+        }
         found = m_counters.emplace(key, Counter{std::move(name), std::move(labels), 0.0}).first;
-        m_metricTypes.insert_or_assign(found->second.name, 'c');
+        m_metricTypes.merge(pendingNames);
+        ++m_seriesCount;
     }
     found->second.value += amount;
     return foundation::ok();
@@ -166,13 +172,29 @@ foundation::Status MetricRegistry::observe(
     const std::string key = seriesKey(name, labels);
     const std::lock_guard<std::mutex> guard{m_mutex};
     const auto existingType = m_metricTypes.find(name);
-    if (existingType != m_metricTypes.end() && existingType->second != 'h') {
+    if (existingType != m_metricTypes.end() && existingType->second != MetricType::Histogram) {
         return foundation::fail(foundation::ErrorCode::Conflict,
-                                "A counter already uses this metric family.");
+                                "The histogram name is already reserved.");
     }
     auto found = m_histograms.find(key);
     if (found == m_histograms.end()) {
-        if (m_counters.size() + m_histograms.size() >= m_maximumSeries) {
+        // Allocate all name nodes before publishing a series. The subsequent
+        // merge transfers the nodes under the same lock without allocating.
+        decltype(m_metricTypes) pendingNames;
+        if (existingType == m_metricTypes.end()) {
+            pendingNames.emplace(name, MetricType::Histogram);
+            for (const auto* suffix : {"_bucket", "_sum", "_count"}) {
+                auto sample = name + suffix;
+                if (m_metricTypes.contains(sample)) {
+                    return foundation::fail(foundation::ErrorCode::Conflict,
+                                            "A histogram sample name is already reserved.");
+                }
+                pendingNames.emplace(std::move(sample), MetricType::HistogramSample);
+            }
+        }
+        constexpr std::size_t extraSeries = 3U; // +Inf, sum and count
+        const auto remaining = m_maximumSeries - m_seriesCount;
+        if (remaining < extraSeries || buckets.size() > remaining - extraSeries) {
             return foundation::fail(foundation::ErrorCode::FailedPrecondition,
                                     "The metric series limit has been reached.");
         }
@@ -180,7 +202,8 @@ foundation::Status MetricRegistry::observe(
         found = m_histograms.emplace(key, Histogram{
             std::move(name), std::move(labels), std::move(buckets),
             std::vector<std::uint64_t>(bucketCount, 0U), 0U, 0.0}).first;
-        m_metricTypes.insert_or_assign(found->second.name, 'h');
+        m_metricTypes.merge(pendingNames);
+        m_seriesCount += bucketCount + extraSeries;
     } else if (found->second.boundaries != buckets) {
         return foundation::fail(foundation::ErrorCode::Conflict,
                                 "Histogram bucket boundaries cannot change.");
@@ -226,7 +249,7 @@ std::string MetricRegistry::prometheus() const
 std::size_t MetricRegistry::seriesCount() const
 {
     const std::lock_guard<std::mutex> guard{m_mutex};
-    return m_counters.size() + m_histograms.size();
+    return m_seriesCount;
 }
 
 TraceContext::TraceContext(std::string traceId, std::string spanId, bool sampled)

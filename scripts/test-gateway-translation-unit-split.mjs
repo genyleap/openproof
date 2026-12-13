@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 import path from "node:path";
+import { cppExecutableText } from "./cpp-lexical-scan.mjs";
 
 const root=path.resolve(import.meta.dirname,"..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
@@ -17,7 +18,8 @@ const scanner=read("scripts/verify-coroutine-coverage.mjs");
 
 test("each implementation is a named module with distinct definitions",()=>{
   for(const source of [server,proxy,middleware]){
-    assert.match(source,/^module;/);
+    // A Doxygen file header can precede the global module fragment.
+    assert.match(cppExecutableText(source),/^\s*module;/);
     assert.match(source,/\nmodule openproof\.gateway\.http;/);
     assert.match(source,/namespace openproof::gateway::http \{/);
   }

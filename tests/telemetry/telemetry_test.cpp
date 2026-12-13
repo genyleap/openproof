@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <optional>
 #include <string>
@@ -20,7 +21,7 @@ constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
 
 TEST(MetricRegistryTest, EnforcesSeriesCardinalityAndMetricType)
 {
-    telemetry::MetricRegistry metrics{2U};
+    telemetry::MetricRegistry metrics{6U};
     EXPECT_TRUE(metrics.increment("gateway_requests_total", {{"route", "one"}})
                     .has_value());
     EXPECT_TRUE(metrics.increment("gateway_requests_total", {{"route", "one"}}, 2.0)
@@ -30,12 +31,58 @@ TEST(MetricRegistryTest, EnforcesSeriesCardinalityAndMetricType)
     EXPECT_FALSE(metrics.increment("third_series_total").has_value());
     EXPECT_FALSE(metrics.observe("gateway_requests_total", {1.0}, 0.5,
                                  {{"route", "one"}}).has_value());
-    EXPECT_EQ(metrics.seriesCount(), 2U);
+    EXPECT_EQ(metrics.seriesCount(), 6U);
+}
+
+TEST(MetricRegistryTest, ReservesGeneratedNamesInBothRegistrationOrders)
+{
+    for (const auto* suffix : {"_bucket", "_sum", "_count"}) {
+        const auto sample = std::string{"duration"} + suffix;
+        telemetry::MetricRegistry firstCounter{16U};
+        ASSERT_TRUE(firstCounter.increment(sample).has_value());
+        const auto before = firstCounter.prometheus();
+        EXPECT_FALSE(firstCounter.observe("duration", {1.0}, 0.5).has_value());
+        EXPECT_EQ(firstCounter.prometheus(), before);
+        EXPECT_EQ(firstCounter.seriesCount(), 1U);
+        EXPECT_TRUE(firstCounter.increment("duration").has_value());
+
+        telemetry::MetricRegistry firstHistogram{16U};
+        ASSERT_TRUE(firstHistogram.observe("duration", {1.0}, 0.5).has_value());
+        const auto snapshot = firstHistogram.prometheus();
+        EXPECT_FALSE(firstHistogram.increment(sample).has_value());
+        EXPECT_FALSE(firstHistogram.observe(sample, {2.0}, 1.0).has_value());
+        EXPECT_EQ(firstHistogram.prometheus(), snapshot);
+        EXPECT_TRUE(firstHistogram.observe("duration", {1.0}, 1.5, {{"kind", "b"}})
+                        .has_value());
+        EXPECT_EQ(firstHistogram.seriesCount(), 8U);
+    }
+}
+
+TEST(MetricRegistryTest, ChargesUniqueExportedSeriesAndKeepsExistingOnesWritable)
+{
+    telemetry::MetricRegistry metrics{5U};
+    EXPECT_FALSE(metrics.observe("duration", {1.0, 2.0, 3.0}, 0.5).has_value());
+    EXPECT_EQ(metrics.seriesCount(), 0U);
+    EXPECT_TRUE(metrics.prometheus().empty());
+    ASSERT_TRUE(metrics.observe("duration", {1.0, 1.0, 2.0}, 0.5).has_value());
+    EXPECT_EQ(metrics.seriesCount(), 5U);
+    EXPECT_TRUE(metrics.observe("duration", {1.0, 2.0}, 1.5).has_value());
+    EXPECT_FALSE(metrics.observe("duration", {1.0, 2.0}, 0.5, {{"kind", "b"}})
+                     .has_value());
+    EXPECT_FALSE(metrics.increment("other").has_value());
+    const auto output = metrics.prometheus();
+    EXPECT_NE(output.find("duration_count 2\n"), std::string::npos);
+    EXPECT_EQ(std::count(output.begin(), output.end(), '\n'), 5);
+
+    telemetry::MetricRegistry small{1U};
+    EXPECT_FALSE(small.observe("size", {1.0}, 0.5).has_value());
+    EXPECT_TRUE(small.increment("size_count").has_value());
+    EXPECT_TRUE(small.increment("size_count").has_value());
 }
 
 TEST(MetricRegistryTest, ExportsCumulativePrometheusHistogramBuckets)
 {
-    telemetry::MetricRegistry metrics{4U};
+    telemetry::MetricRegistry metrics{6U};
     ASSERT_TRUE(metrics.observe("request_seconds", {0.1, 0.5, 1.0}, 0.05,
                                 {{"method", "GET"}}).has_value());
     ASSERT_TRUE(metrics.observe("request_seconds", {0.1, 0.5, 1.0}, 0.8,

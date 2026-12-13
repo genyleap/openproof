@@ -658,9 +658,11 @@ foundation::Result<Endpoint> WeightedRoundRobin::choose(
         return foundation::fail(foundation::ErrorCode::Unavailable,
                                 "No upstream endpoint is available.");
     }
-    const std::lock_guard<std::mutex> guard{m_mutex};
-    std::uint64_t& sequence = m_sequences[service];
-    const std::uint64_t slot = sequence++ % total;
+    std::uint64_t slot{};
+    {
+        const std::lock_guard<std::mutex> guard{m_mutex};
+        slot = m_sequences[service]++ % total;
+    }
     std::uint64_t cursor = 0U;
     for (const Endpoint& endpoint : endpoints) {
         if (std::ranges::find(excluded, endpoint.id()) != excluded.end()) continue;
@@ -757,7 +759,9 @@ CircuitBreaker::CircuitBreaker(CircuitBreaker&& other) noexcept
 bool CircuitBreaker::allow(const EndpointId& endpoint)
 {
     const std::lock_guard<std::mutex> guard{m_mutex};
-    Entry& entry = m_entries[endpoint];
+    const auto found = m_entries.find(endpoint);
+    if (found == m_entries.end()) return true;
+    Entry& entry = found->second;
     if (entry.state == CircuitState::Closed) return true;
     if (entry.state == CircuitState::Open) {
         if (m_clock->now() - entry.openedAt < m_openDuration) return false;
@@ -772,7 +776,8 @@ bool CircuitBreaker::allow(const EndpointId& endpoint)
 void CircuitBreaker::recordSuccess(const EndpointId& endpoint)
 {
     const std::lock_guard<std::mutex> guard{m_mutex};
-    m_entries[endpoint] = Entry{};
+    // Absence represents a closed circuit with no accumulated failures.
+    m_entries.erase(endpoint);
 }
 
 void CircuitBreaker::recordFailure(const EndpointId& endpoint)
@@ -1201,14 +1206,28 @@ GatewayNativePreparationSource::finish(Gateway& gateway, Pending pending,
 
 std::optional<Endpoint> Gateway::nextForwardEndpoint(GatewayForwardPlan& plan)
 {
-    while (plan.m_sentAttempts < plan.m_attempts
-           && plan.m_excluded.size() < plan.m_endpoints.size()) {
-        auto endpoint = m_loadBalancer->choose(
-            plan.m_service, plan.m_endpoints, plan.m_excluded);
+    const auto exclude = [&plan](const EndpointId& id) {
+        // The plan owns its snapshot. Keep discovery order and relative weights.
+        std::erase_if(plan.m_endpoints, [&id](const Endpoint& candidate) {
+            return candidate.id() == id;
+        });
+    };
+    if (plan.m_previousEndpoint) {
+        exclude(*plan.m_previousEndpoint);
+        plan.m_previousEndpoint.reset();
+    }
+    while (plan.m_sentAttempts < plan.m_attempts && !plan.m_endpoints.empty()) {
+        auto endpoint = m_loadBalancer->choose(plan.m_service, plan.m_endpoints, {});
         if (!endpoint.has_value()) break;
-        plan.m_excluded.push_back(endpoint->id());
-        if (!m_circuits->allow(endpoint->id())) continue;
+        if (!m_circuits->allow(endpoint->id())) {
+            exclude(endpoint->id());
+            continue;
+        }
+        // Most forwards finish on the first send. Compact only on a retry.
         ++plan.m_sentAttempts;
+        if (plan.m_sentAttempts < plan.m_attempts) {
+            plan.m_previousEndpoint = endpoint->id();
+        }
         return std::move(endpoint).value();
     }
     return std::nullopt;

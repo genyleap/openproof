@@ -88,7 +88,11 @@ unknown keys, wrong types and an out-of-range series ceiling also fail closed.
 
 The built-in HTTP series use only the finite `method` and `status_class` labels.
 They are held in a fixed-size atomic matrix and therefore cannot grow with
-traffic; `metrics_maximum_series` bounds additional registry series.
+traffic. `metrics_maximum_series` bounds additional exported registry series.
+For each distinct label set a counter costs one series and a histogram costs
+one per distinct finite boundary plus three for +Inf, sum and count. Existing
+series remain writable at capacity. A histogram reserves its base name and
+the derived `_bucket`, `_sum` and `_count` names across all label sets.
 Raw paths, query strings, tenant/user/client identifiers, IP addresses and
 credentials are never labels. Keep the endpoint on the loopback/private
 management plane: the shipped public Nginx configuration returns `404` for

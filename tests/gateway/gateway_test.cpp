@@ -612,6 +612,36 @@ TEST(GatewayTest, SessionCookieIsAcceptedStrippedAndCannotConflictWithBearer)
     EXPECT_EQ(ambiguous.status(), 401);
 }
 
+TEST(GatewayTest, OpenCircuitsDoNotConsumeTheTwoSendBudget)
+{
+    GatewayFixture fixture;
+    gw::Router router;
+    ASSERT_TRUE(router.add(route()));
+    const gw::ServiceId service{"service"};
+    std::vector<gw::Endpoint> endpoints;
+    for (const auto* id : {"one", "two", "three", "four"}) {
+        endpoints.push_back(gw::Endpoint::create(
+            gw::EndpointId{id}, "127.0.0.1", 9001U, false, 1U).value());
+    }
+    ASSERT_TRUE(fixture.discovery.set(service, std::move(endpoints)));
+    // Slot 0 out of four selects one. Slot 1 out of three then selects three.
+    for (const auto* id : {"one", "three"}) {
+        fixture.circuits.recordFailure(gw::EndpointId{id});
+        fixture.circuits.recordFailure(gw::EndpointId{id});
+    }
+    FailingProxy proxy;
+    gw::Gateway gateway{router, fixture.sessions, fixture.access, fixture.limiter,
+                        fixture.discovery, fixture.balancer, fixture.circuits, proxy,
+                        fixture.signer, std::chrono::seconds{2}};
+    EXPECT_EQ(gateway.handle(request()).status(), 503);
+    ASSERT_EQ(proxy.attempted.size(), 2U);
+    EXPECT_EQ(proxy.attempted[0], gw::EndpointId{"two"});
+    EXPECT_EQ(proxy.attempted[1], gw::EndpointId{"four"});
+    const auto snapshot = fixture.discovery.resolve(service);
+    ASSERT_TRUE(snapshot.has_value());
+    EXPECT_EQ(snapshot->size(), 4U);
+}
+
 TEST(GatewayTest, RetriesOnlyIdempotentRequestsAcrossDistinctEndpoints)
 {
     GatewayFixture fixture;

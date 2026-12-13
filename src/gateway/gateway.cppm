@@ -216,21 +216,26 @@ private:
     unsigned int m_weight{};
 };
 
+/** Supplies owned endpoint snapshots for a single forwarding plan. */
 class ServiceDiscovery {
 public:
     ServiceDiscovery(const ServiceDiscovery&) = delete;
     ServiceDiscovery& operator=(const ServiceDiscovery&) = delete;
     virtual ~ServiceDiscovery() = default;
+    /** Borrow the service for this call. Report unavailability on lookup failure. */
     [[nodiscard]] virtual foundation::Result<std::vector<Endpoint>>
     resolve(const ServiceId& service) = 0;
 protected:
     ServiceDiscovery() = default;
 };
 
+/** Thread-safe registry. Replacing a service leaves existing snapshots intact. */
 class StaticServiceDiscovery final : public ServiceDiscovery {
 public:
+    /** Take ownership of a nonempty endpoint list with distinct IDs, or reject it. */
     [[nodiscard]] foundation::Status set(ServiceId service,
                                          std::vector<Endpoint> endpoints);
+    /** Return an independent copy, or Unavailable for an unknown service. */
     [[nodiscard]] foundation::Result<std::vector<Endpoint>>
     resolve(const ServiceId& service) override;
 private:
@@ -238,8 +243,10 @@ private:
     std::map<ServiceId, std::vector<Endpoint>> m_services;
 };
 
+/** Select endpoints in discovery order using a per-service weighted sequence. */
 class WeightedRoundRobin final {
 public:
+    /** Borrow inputs only during selection. Return an owned endpoint or Unavailable. */
     [[nodiscard]] foundation::Result<Endpoint>
     choose(const ServiceId& service, const std::vector<Endpoint>& endpoints,
            const std::vector<EndpointId>& excluded);
@@ -432,7 +439,7 @@ private:
     HttpRequest m_request;
     ServiceId m_service;
     std::vector<Endpoint> m_endpoints;
-    std::vector<EndpointId> m_excluded;
+    std::optional<EndpointId> m_previousEndpoint;
     std::size_t m_attempts{};
     std::size_t m_sentAttempts{};
     std::chrono::steady_clock::time_point m_deadline;

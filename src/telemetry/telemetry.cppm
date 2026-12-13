@@ -33,13 +33,26 @@ using Labels = std::map<std::string, std::string, std::less<>>;
 /** In-process metrics registry with a hard series-cardinality ceiling. */
 class MetricRegistry final {
 public:
+    /** Limit the number of exported Prometheus samples per scrape. */
     explicit MetricRegistry(std::size_t maximumSeries);
+
+    /** Own the name and labels. Reject conflicting families and new series over budget. */
     [[nodiscard]] foundation::Status increment(
         std::string name, Labels labels = {}, double amount = 1.0);
+
+    /**
+     * Own the labels and sorted finite boundaries. Equal boundaries coalesce.
+     * A new label set costs one series per distinct boundary plus three.
+     * Reject conflicting names, changed boundaries or insufficient capacity.
+     */
     [[nodiscard]] foundation::Status observe(
         std::string name, std::vector<double> buckets, double value,
         Labels labels = {});
+
+    /** Return an owned snapshot in Prometheus text format. */
     [[nodiscard]] std::string prometheus() const;
+
+    /** Count exported series, including histogram +Inf, sum and count. */
     [[nodiscard]] std::size_t seriesCount() const;
 private:
     struct Counter final {
@@ -55,11 +68,17 @@ private:
         std::uint64_t totalCount{};
         double sum{};
     };
+    enum class MetricType {
+        Counter,
+        Histogram,
+        HistogramSample
+    };
     std::size_t m_maximumSeries;
+    std::size_t m_seriesCount{};
     mutable std::mutex m_mutex;
     std::map<std::string, Counter> m_counters;
     std::map<std::string, Histogram> m_histograms;
-    std::map<std::string, char, std::less<>> m_metricTypes;
+    std::map<std::string, MetricType, std::less<>> m_metricTypes;
 };
 
 class TraceContext final {

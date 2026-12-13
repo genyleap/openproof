@@ -100,6 +100,8 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
             : executor(std::move(executorValue)), timer(executor) {}
         const asio::any_io_executor executor;
         asio::steady_timer timer;
+        // Only waitersMutex protects membership. Unlink before releasing the lock.
+        std::optional<std::list<std::shared_ptr<Waiter>>::iterator> position;
         bool notified = false; // accessed only on the timer's strand
     };
 
@@ -110,6 +112,7 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
             std::lock_guard guard{waitersMutex};
             if (waiters.empty()) return;
             selected = std::move(waiters.front());
+            selected->position.reset();
             waiters.pop_front();
         }
         // Posting, not dispatching, also protects registration followed by
@@ -130,16 +133,18 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
             : state(owner), waiter(std::move(value))
         {
             std::lock_guard guard{state.waitersMutex};
-            state.waiters.push_back(waiter);
+            waiter->position = state.waiters.insert(state.waiters.end(), waiter);
         }
         ~Registration() noexcept
         {
             bool selected = false;
             {
                 std::lock_guard guard{state.waitersMutex};
-                const auto it = std::find(state.waiters.begin(), state.waiters.end(), waiter);
-                selected = it == state.waiters.end();
-                if (!selected) state.waiters.erase(it);
+                selected = !waiter->position.has_value();
+                if (!selected) {
+                    state.waiters.erase(*waiter->position);
+                    waiter->position.reset();
+                }
             }
             // Pass a still-available permit onward, including when this
             // waiter consumed a different permit just before selection.

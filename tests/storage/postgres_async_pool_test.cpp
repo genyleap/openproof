@@ -200,7 +200,7 @@ asio::awaitable<void> holdAndCancelWaiter(pg::AsyncConnectionPool& pool,
     asio::cancellation_signal& signal)
 {
     auto lease = co_await pool.acquire();
-    // Let both waiters attempt admission while this slot remains held.
+    // Let the waiters attempt admission while this slot remains held.
     asio::steady_timer hold{co_await asio::this_coro::executor};
     hold.expires_after(20ms);
     co_await hold.async_wait(asio::use_awaitable);
@@ -253,16 +253,27 @@ TEST(PostgresAsyncPoolTest, EventDrivenCancelledWaiterDoesNotStrandFollowingWait
     }
     asio::io_context io;
     pg::AsyncConnectionPool pool{io.get_executor(),connectionString,1U,1s,2s};
-    asio::cancellation_signal signal;
-    auto holder=asio::co_spawn(io,holdAndCancelWaiter(pool,signal),asio::use_future);
-    auto cancelled=asio::co_spawn(io,waitAfterHolderStarts(pool),
-        asio::bind_cancellation_slot(signal.slot(),asio::use_future));
-    auto next=asio::co_spawn(io,waitAfterHolderStarts(pool),asio::use_future);
-    io.run();
-    EXPECT_NO_THROW(holder.get());
-    EXPECT_ANY_THROW(cancelled.get());
-    EXPECT_NO_THROW(next.get());
-    io.restart();
+    // Exercise both front removal and unlinking a waiter between two live nodes.
+    for (const bool cancelMiddle : {false, true}) {
+        SCOPED_TRACE(cancelMiddle);
+        asio::cancellation_signal signal;
+        auto holder = asio::co_spawn(io, holdAndCancelWaiter(pool, signal), asio::use_future);
+        std::future<void> first;
+        if (cancelMiddle) {
+            first = asio::co_spawn(io, waitAfterHolderStarts(pool), asio::use_future);
+        }
+        auto cancelled = asio::co_spawn(io, waitAfterHolderStarts(pool),
+            asio::bind_cancellation_slot(signal.slot(), asio::use_future));
+        auto next = asio::co_spawn(io, waitAfterHolderStarts(pool), asio::use_future);
+        io.run();
+        EXPECT_NO_THROW(holder.get());
+        if (first.valid()) {
+            EXPECT_NO_THROW(first.get());
+        }
+        EXPECT_ANY_THROW(cancelled.get());
+        EXPECT_NO_THROW(next.get());
+        io.restart();
+    }
     auto final=asio::co_spawn(io,waitAfterHolderStarts(pool),asio::use_future);
     io.run();
     EXPECT_NO_THROW(final.get());
