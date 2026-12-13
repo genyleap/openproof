@@ -52,7 +52,6 @@ private:
     std::unique_ptr<Implementation> m_implementation;
 };
 
-
 /** @brief RFC 9964 Pure ML-DSA-65 signer; requires an OpenSSL provider supporting ML-DSA. */
 class MlDsa65Signer final {
 public:

@@ -48,6 +48,7 @@ static_assert(std::is_nothrow_move_constructible_v<fnd::SecretString>);
 
 // Comparison is omitted deliberately: comparing credentials with == is
 // timing-observable. openproof::security::constantTimeEquals is the supported path.
+
 template <typename T>
 concept EqualityComparable = requires(const T& left, const T& right) { left == right; };
 
@@ -73,6 +74,7 @@ TEST(SecretTest, ExposesTheWrappedValue)
 // Scan only the standard-permitted object representation, not bytes beyond
 // std::string::size(). This detects stale SSO credentials after std::move
 // without depending on a particular libstdc++ inline-buffer offset.
+
 [[nodiscard]] bool objectContainsText(const std::string& value,
                                       std::string_view needle)
 {
@@ -158,6 +160,7 @@ TEST(SecureWipeTest, OverwritesTheBuffer)
 }
 
 // The precondition permits a null pointer only with a zero length.
+
 TEST(SecureWipeTest, ToleratesEmptyRequests)
 {
     fnd::secureWipe(nullptr, 0U);
@@ -170,6 +173,7 @@ TEST(SecureWipeTest, ToleratesEmptyRequests)
 // A null pointer with a non-zero length is an internal caller defect. The
 // production stability profile terminates through foundation::requireInvariant
 // rather than GCC's experimental Contracts front-end.
+
 TEST(SecureWipeInvariantTest, RejectsNullPointerWithNonZeroLength)
 {
     ::testing::GTEST_FLAG(death_test_style) = "threadsafe";
@@ -182,7 +186,5 @@ TEST(SecureWipeInvariantTest, DiagnosticIdentifiesTheInvariant)
     EXPECT_DEATH(fnd::secureWipe(nullptr, 16U),
                  "secureWipe received a null pointer with non-zero size");
 }
-
-
 
 }

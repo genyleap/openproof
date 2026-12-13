@@ -15,6 +15,7 @@ module;
 
 // Keep Asio's coroutine frame declarations out of the platform-neutral
 // session model partitions, and preserve the GCC16 thread context boundary.
+
 #include <boost/asio/detail/call_stack.hpp>
 #include "../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>

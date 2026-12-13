@@ -34,6 +34,7 @@ namespace openproof::storage::postgres {
 
 // Internal credential snapshot, not an authentication proof. Only ciphertext
 // and the encoded password hash leave SQL; plaintext never enters this store.
+
 struct LocalCredentialSnapshot final {
     identity::core::IdentityId owner;
     std::string passwordHash;
@@ -114,6 +115,7 @@ private:
 
 // Process-local, bounded MFA enrollment ceremony. No SQL lease or mutex
 // is held while awaiting a password KDF or a durable factor mutation.
+
 class CoroutineTotpEnrollment final {
 public:
     using Start=std::tuple<std::string,foundation::SecretString,foundation::Instant,bool>;

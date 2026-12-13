@@ -53,6 +53,7 @@ enum class AssuranceLevel : std::uint8_t {
 // every consumer that instantiates such a function. The invariant it would
 // state -- that Ial0 never satisfies a non-zero requirement -- is covered by
 // AssuranceTest instead.
+
 [[nodiscard]] constexpr bool meetsAssurance(const AssuranceLevel actual, const AssuranceLevel required) noexcept
 {
     return static_cast<std::uint8_t>(actual) >= static_cast<std::uint8_t>(required);

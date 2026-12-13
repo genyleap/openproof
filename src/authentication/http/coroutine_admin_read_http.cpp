@@ -29,10 +29,15 @@ import openproof.credentials;
 import openproof.security;
 
 namespace openproof::administration::http {
+
 namespace asio = boost::asio;
+
 namespace json = boost::json;
+
 namespace idp = identity::provider;
+
 namespace {
+
 struct Scrub final {
     gateway::HttpRequest& request;
     ~Scrub() {
@@ -54,6 +59,7 @@ bool isList(const gateway::HttpRequest& request) noexcept {
     return request.path() == "/admin/local-members"
         && request.method() == gateway::HttpMethod::Get;
 }
+
 bool isMutation(const gateway::HttpRequest& request) noexcept {
     const auto path = request.path();
     using gateway::HttpMethod;
@@ -62,9 +68,11 @@ bool isMutation(const gateway::HttpRequest& request) noexcept {
             || path=="/admin/local-members/suspend" || path=="/admin/local-members/reinstate"
             || path=="/admin/local-members/remove" || path=="/admin/local-members/credentials/reset"));
 }
+
 bool memberPath(std::string_view path) noexcept {
     return path=="/admin/local-members" || path.starts_with("/admin/local-members/");
 }
+
 bool validText(std::string_view value, std::size_t maximum) {
     return !value.empty() && value.size()<=maximum
         && std::none_of(value.begin(),value.end(),[](char c) {
@@ -72,6 +80,7 @@ bool validText(std::string_view value, std::size_t maximum) {
             return byte<0x20U || byte==0x7fU;
         });
 }
+
 foundation::Result<std::string> requiredString(const json::object& body,
     std::string_view name,std::size_t max) {
     const auto* item=body.if_contains(name);
@@ -79,6 +88,7 @@ foundation::Result<std::string> requiredString(const json::object& body,
         return foundation::fail(foundation::ErrorCode::InvalidArgument);
     return std::string{item->as_string()};
 }
+
 foundation::Result<std::vector<organization::Role>> rolesFrom(const json::object& body) {
     const auto* value=body.if_contains("roles");
     if (!value || !value->is_array() || value->as_array().empty() || value->as_array().size()>16U)
@@ -91,11 +101,13 @@ foundation::Result<std::vector<organization::Role>> rolesFrom(const json::object
     }
     return roles;
 }
+
 bool onlyFields(const json::object& body,std::initializer_list<std::string_view> names) {
     return std::all_of(body.begin(),body.end(),[&](const auto& entry) {
         return std::find(names.begin(),names.end(),std::string_view{entry.key()})!=names.end();
     });
 }
+
 gateway::HttpResponse credentialResponse(int status,std::string_view owner,
     const foundation::SecretString& password,const credentials::TotpSecret& seed) {
     auto base32=seed.enrollmentBase32();

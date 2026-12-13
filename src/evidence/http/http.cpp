@@ -24,7 +24,9 @@ module;
 module openproof.evidence.http;
 
 namespace openproof::evidence::http {
+
 namespace {
+
 namespace json = boost::json;
 
 constexpr std::size_t kMaximumBody = 96U * 1024U;

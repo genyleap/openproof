@@ -24,28 +24,40 @@ import openproof.security;
 import openproof.identity.provider;
 
 namespace openproof::authentication::http {
+
 namespace {
+
 namespace pk=::openproof::provider::passkey;
+
 namespace idp=identity::provider;
+
 using E=foundation::ErrorCode;
+
 using Method=gateway::HttpMethod;
+
 bool listing(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/account/passkeys" && r.method()==Method::Get;
 }
+
 bool options(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/account/passkeys/options" && r.method()==Method::Post;
 }
+
 constexpr std::string_view prefix="/account/passkeys/";
+
 constexpr std::string_view registrationCookie="__Host-openproof-passkey-registration";
+
 bool owned(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/account/passkeys" || r.path().starts_with(prefix)
         || r.path()=="/auth/passkey/options" || r.path()=="/auth/passkey/verify";
 }
+
 bool encoded(std::string_view value,std::size_t limit) {
     return !value.empty() && value.size()<=limit && std::ranges::all_of(value,[](char c){
         return (c>='A' && c<='Z') || (c>='a' && c<='z') || (c>='0' && c<='9') || c=='-' || c=='_';
     });
 }
+
 std::optional<std::string> ceremonyCookie(const gateway::HttpRequest& r,std::string_view wanted=registrationCookie) {
     auto header=r.header("cookie");
     if (!header) return std::nullopt;
@@ -65,6 +77,7 @@ std::optional<std::string> ceremonyCookie(const gateway::HttpRequest& r,std::str
     }
     return found;
 }
+
 foundation::Result<pk::RegistrationResponse> parseRegistration(gateway::HttpRequest& r) {
     const auto media=r.header("content-type");
     if (!media || (*media!="application/json" && !media->starts_with("application/json;"))
@@ -87,10 +100,13 @@ foundation::Result<pk::RegistrationResponse> parseRegistration(gateway::HttpRequ
     if (!id || !client || !attestation) return foundation::fail(E::InvalidArgument);
     return pk::RegistrationResponse{std::move(*id),std::move(*client),std::move(*attestation)};
 }
+
 void scrub(gateway::HttpRequest& r) noexcept {
     r.wipeBody(); r.wipeAuthorizationHeader(); r.wipeCookieHeader(); r.wipeTargetQuery();
 }
+
 struct Scrub final {gateway::HttpRequest& request; ~Scrub(){scrub(request);}};
+
 gateway::HttpResponse response(int status,std::string body) {
     gateway::HttpResponse out{status,gateway::Headers{{"content-type","application/json"}},std::move(body)};
     out.setHeader("cache-control","no-store");
@@ -99,6 +115,7 @@ gateway::HttpResponse response(int status,std::string body) {
     out.setHeader("referrer-policy","no-referrer");
     return out;
 }
+
 gateway::HttpResponse fail(E code,const gateway::HttpRequest& r) {
     auto out=response(foundation::errorHttpStatus(code),
         foundation::toClientJson(foundation::Error{code},r.correlation().value()));
@@ -108,20 +125,27 @@ gateway::HttpResponse fail(E code,const gateway::HttpRequest& r) {
 }
 CoroutinePasskeyProvider::CoroutinePasskeyProvider(const pk::PasskeyConfig& config,
     const foundation::ClockSource& clock,Verify verify):m_config(&config),m_clock(&clock),m_verify(std::move(verify)) {}
+
 idp::ProviderId CoroutinePasskeyProvider::id() const {return idp::ProviderId{"passkey"};}
+
 idp::InteractionModel CoroutinePasskeyProvider::interactionModel() const noexcept {return idp::InteractionModel::ChallengeResponse;}
+
 idp::AssuranceLevel CoroutinePasskeyProvider::maximumClaimableAssurance() const noexcept {return idp::AssuranceLevel::Ial2;}
+
 foundation::Result<idp::AuthenticationChallenge> CoroutinePasskeyProvider::beginAuthentication(const idp::AuthenticationRequest&) {
     return foundation::fail(E::Unavailable);
 }
+
 foundation::Result<idp::AuthenticationOutcome> CoroutinePasskeyProvider::completeAuthentication(const idp::AuthenticationResponse&) {
     return foundation::fail(E::Unavailable);
 }
+
 boost::asio::awaitable<foundation::Result<idp::AuthenticationChallenge>>
 CoroutinePasskeyProvider::beginAuthenticationAsync(idp::AuthenticationRequest request) {
     if (request.provider()!=id()) co_return foundation::fail(E::InvalidArgument);
     co_return pk::assertionOptions(*m_config,m_clock->now());
 }
+
 boost::asio::awaitable<foundation::Result<idp::AuthenticationOutcome>>
 CoroutinePasskeyProvider::completeAuthenticationAsync(idp::AuthenticationResponse response) {
     const auto& fields=response.parameters();
@@ -164,10 +188,12 @@ CoroutinePasskeyAccountAdapter::CoroutinePasskeyAccountAdapter(
 bool CoroutinePasskeyAccountAdapter::nativeEnabledFor(const gateway::HttpRequest& r) const noexcept {
     return owned(r) || m_fallback->nativeEnabledFor(r);
 }
+
 gateway::HttpResponse CoroutinePasskeyAccountAdapter::handle(gateway::HttpRequest r) {
     scrub(r);
     return fail(E::Unavailable,r);
 }
+
 boost::asio::awaitable<gateway::HttpResponse> CoroutinePasskeyAccountAdapter::handleAsync(gateway::HttpRequest r) {
     const bool begin=options(r);
     const bool registration=r.path()=="/account/passkeys" && r.method()==Method::Post;

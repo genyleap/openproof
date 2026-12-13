@@ -15,15 +15,21 @@ import openproof.identity.provider;
 import openproof.security;
 
 namespace auth = openproof::authentication;
+
 namespace fnd = openproof::foundation;
+
 namespace core = openproof::identity::core;
+
 namespace profile = openproof::identity::profile;
+
 namespace idp = openproof::identity::provider;
+
 namespace sec = openproof::security;
 
 namespace {
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
+
 constexpr fnd::Duration kServiceLifetime{std::chrono::minutes{5}};
 
 [[nodiscard]] idp::BindingDigest bindingOf(std::string_view value)

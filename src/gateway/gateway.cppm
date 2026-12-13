@@ -37,7 +37,9 @@ import openproof.session;
 export namespace openproof::gateway {
 
 enum class HttpMethod { Get, Head, Post, Put, Patch, Delete, Options };
+
 [[nodiscard]] std::string_view httpMethodName(HttpMethod method) noexcept;
+
 [[nodiscard]] foundation::Result<HttpMethod> parseHttpMethod(std::string_view method);
 
 using Headers = std::map<std::string, std::string, std::less<>>;
@@ -130,10 +132,15 @@ protected:
 takeSessionCredential(HttpRequest& request);
 
 struct RouteIdTag {};
+
 using RouteId = foundation::StrongId<RouteIdTag>;
+
 struct ServiceIdTag {};
+
 using ServiceId = foundation::StrongId<ServiceIdTag>;
+
 struct EndpointIdTag {};
+
 using EndpointId = foundation::StrongId<EndpointIdTag>;
 
 class Route final {

@@ -29,9 +29,11 @@ import openproof.security;
 import openproof.session;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
 
 namespace {
+
 asio::awaitable<foundation::Result<session::Session>> rejectBearer()
 {
     co_return foundation::fail(

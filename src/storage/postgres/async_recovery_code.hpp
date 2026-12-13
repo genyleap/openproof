@@ -33,6 +33,7 @@ namespace openproof::storage::postgres::async_detail {
 // Each replace owns one exclusively leased AsyncConnection across
 // BEGIN/DELETE/batched INSERT/COMMIT. If it throws, that connection is not
 // reusable while in a transaction; the pool must dispose of it.
+
 class AsyncRecoveryCodeSql final {
 public:
     enum class Table { Production, TemporaryTest };

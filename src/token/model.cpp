@@ -51,6 +51,7 @@ foundation::Result<SenderConstraint> SenderConstraint::create(
 }
 
 SenderConstraintKind SenderConstraint::kind() const noexcept { return m_kind; }
+
 std::string_view SenderConstraint::value() const noexcept { return m_value; }
 
 struct TokenContext::StateData final {
@@ -91,17 +92,27 @@ TokenContext::TokenContext(client::ClientId client, identity::core::IdentityId i
 }
 
 const client::ClientId& TokenContext::client() const noexcept { return m_data->client; }
+
 const identity::core::IdentityId& TokenContext::identity() const noexcept { return m_data->identity; }
+
 const identity::provider::ProviderId& TokenContext::provider() const noexcept { return m_data->provider; }
+
 identity::provider::AssuranceLevel TokenContext::assurance() const noexcept { return m_data->assurance; }
+
 const identity::provider::AuthenticationStrength& TokenContext::strength() const noexcept { return m_data->strength; }
+
 const std::vector<std::string>& TokenContext::scopes() const noexcept { return m_data->scopes; }
+
 const std::vector<std::string>& TokenContext::audiences() const noexcept { return m_data->audiences; }
+
 const std::optional<SenderConstraint>& TokenContext::senderConstraint() const noexcept
 { return m_data->senderConstraint; }
+
 foundation::Instant TokenContext::authenticatedAt() const noexcept { return m_data->authenticatedAt; }
+
 bool TokenContext::permits(std::string_view scope) const noexcept
 { return scope.empty() || std::ranges::binary_search(m_data->scopes, std::string{scope}); }
+
 bool TokenContext::permitsAudience(std::string_view audience) const noexcept
 { return audience.empty() || std::ranges::binary_search(m_data->audiences, std::string{audience}); }
 
@@ -131,14 +142,22 @@ void AccessTokenRecord::detach()
 }
 
 const TokenDigest& AccessTokenRecord::digest() const noexcept { return m_data->digest; }
+
 const TokenFamilyId& AccessTokenRecord::family() const noexcept { return m_data->family; }
+
 const TokenContext& AccessTokenRecord::context() const noexcept { return m_data->context; }
+
 foundation::Instant AccessTokenRecord::issuedAt() const noexcept { return m_data->issuedAt; }
+
 foundation::Instant AccessTokenRecord::expiresAt() const noexcept { return m_data->expiresAt; }
+
 AccessTokenState AccessTokenRecord::state() const noexcept { return m_data->state; }
+
 const std::optional<foundation::Instant>& AccessTokenRecord::revokedAt() const noexcept { return m_data->revokedAt; }
+
 bool AccessTokenRecord::usableAt(foundation::Instant now) const noexcept
 { return m_data->state == AccessTokenState::Active && now < m_data->expiresAt; }
+
 void AccessTokenRecord::revoke(foundation::Instant now) noexcept
 {
     detach();
@@ -177,15 +196,24 @@ void RefreshTokenRecord::detach()
 }
 
 const TokenDigest& RefreshTokenRecord::digest() const noexcept { return m_data->digest; }
+
 const TokenFamilyId& RefreshTokenRecord::family() const noexcept { return m_data->family; }
+
 std::uint64_t RefreshTokenRecord::sequence() const noexcept { return m_data->sequence; }
+
 const TokenContext& RefreshTokenRecord::context() const noexcept { return m_data->context; }
+
 foundation::Instant RefreshTokenRecord::issuedAt() const noexcept { return m_data->issuedAt; }
+
 foundation::Instant RefreshTokenRecord::expiresAt() const noexcept { return m_data->expiresAt; }
+
 RefreshTokenState RefreshTokenRecord::state() const noexcept { return m_data->state; }
+
 const std::optional<foundation::Instant>& RefreshTokenRecord::changedAt() const noexcept { return m_data->changedAt; }
+
 bool RefreshTokenRecord::usableAt(foundation::Instant now) const noexcept
 { return m_data->state == RefreshTokenState::Active && now < m_data->expiresAt; }
+
 void RefreshTokenRecord::markUsed(foundation::Instant now) noexcept
 {
     detach();
@@ -194,6 +222,7 @@ void RefreshTokenRecord::markUsed(foundation::Instant now) noexcept
         m_data->changedAt = now;
     }
 }
+
 void RefreshTokenRecord::revoke(foundation::Instant now) noexcept
 {
     detach();
@@ -219,8 +248,11 @@ TokenClaims::TokenClaims(bool active, TokenContext context,
 }
 
 bool TokenClaims::active() const noexcept { return m_data->active; }
+
 const TokenContext& TokenClaims::context() const noexcept { return m_data->context; }
+
 foundation::Instant TokenClaims::issuedAt() const noexcept { return m_data->issuedAt; }
+
 foundation::Instant TokenClaims::expiresAt() const noexcept { return m_data->expiresAt; }
 
 }

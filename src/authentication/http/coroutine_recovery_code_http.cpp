@@ -23,13 +23,17 @@
 import openproof.identity.provider;
 
 namespace openproof::authentication::http {
+
 namespace asio = boost::asio;
+
 namespace json = boost::json;
+
 namespace idp = identity::provider;
 
 namespace {
 // Even rejected or rate-limited attempts must not retain request-owned
 // session cookies or bearer headers until their normal string destruction.
+
 class SensitiveSessionHeadersGuard final {
 public:
     explicit SensitiveSessionHeadersGuard(gateway::HttpRequest& request) noexcept

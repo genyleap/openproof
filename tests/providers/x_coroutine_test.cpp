@@ -14,9 +14,13 @@ import openproof.identity.provider;
 import openproof.provider.x;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace xProvider = openproof::provider::x;
 
 [[nodiscard]] auto config()
@@ -96,6 +100,7 @@ TEST(XCoroutineProviderTest, ForgedChallengeEnvelopeRejectedBeforeOutboundReques
 {
     rejectCallback(true);
 }
+
 TEST(XCoroutineProviderTest, SynchronousStartAndCompletionFailClosed)
 {
     auto configured=config();

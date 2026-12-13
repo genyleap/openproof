@@ -12,8 +12,11 @@ import openproof.telemetry;
 namespace {
 
 namespace fnd = openproof::foundation;
+
 namespace gateway = openproof::gateway;
+
 namespace operations = openproof::operations::http;
+
 namespace telemetry = openproof::telemetry;
 
 class StubReadiness final : public operations::ReadinessCheck {

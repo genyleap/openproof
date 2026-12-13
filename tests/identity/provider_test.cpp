@@ -15,6 +15,7 @@ import openproof.foundation;
 import openproof.identity.provider;
 
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
 
 namespace {
@@ -160,6 +161,7 @@ TEST(AssuranceTest, LevelsAreOrdered)
 // future enumerator inserted below Ial1 must not silently start granting
 // access. This would be a postcondition on meetsAssurance if GCC 16.1.0 could
 // carry one on an inline function exported from a module.
+
 TEST(AssuranceTest, UnverifiedNeverSatisfiesAnyRealRequirement)
 {
     constexpr idp::AssuranceLevel kRequirements[] = {
@@ -317,6 +319,7 @@ TEST(ProviderRegistryTest, RegistersAndResolvesProviders)
 
 // Silent replacement would let a later registration take over an identifier that
 // live sessions and audit records already reference.
+
 TEST(ProviderRegistryTest, RejectsADuplicateIdentifierInsteadOfReplacing)
 {
     idp::ProviderRegistry registry;
@@ -358,6 +361,7 @@ TEST(ProviderRegistryTest, RejectsNullAndUnidentifiedProviders)
 
 // The whole point of the SPI: the caller drives a complete exchange without
 // knowing which protocol is behind it.
+
 TEST(ProviderSpiTest, DrivesAChallengeResponseExchangeProtocolAgnostically)
 {
     idp::ProviderRegistry registry;

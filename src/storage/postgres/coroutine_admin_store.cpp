@@ -35,30 +35,42 @@ import openproof.credentials;
 import openproof.organization;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace adm = administration;
+
 namespace core = identity::core;
+
 namespace idp = identity::provider;
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
+
 using Params = std::vector<std::optional<std::string>>;
+
 template<class... T> Params params(T&&... values) {
     Params result;
     result.reserve(sizeof...(T));
     (result.emplace_back(std::forward<T>(values)), ...);
     return result;
 }
+
 foundation::Duration remaining(Deadline deadline) {
     const auto budget=std::chrono::duration_cast<foundation::Duration>(deadline-Clock::now());
     if (budget<=foundation::Duration::zero()) throw std::runtime_error{"Administration deadline expired"};
     return budget;
 }
+
 std::string single(const async_detail::QueryRows& result) {
     if (result.rows.size()!=1U || result.rows.front().size()!=1U || !result.rows.front().front())
         throw std::runtime_error{"Malformed administration result"};
     return *result.rows.front().front();
 }
+
 std::uint64_t number(const std::string& value) {
     std::uint64_t parsed{};
     const auto [end,error]=std::from_chars(value.data(),value.data()+value.size(),parsed);
@@ -66,6 +78,7 @@ std::uint64_t number(const std::string& value) {
         throw std::runtime_error{"Malformed administration number"};
     return parsed;
 }
+
 asio::awaitable<foundation::Status> rollback(async_detail::AsyncConnection& connection,
     Deadline deadline, foundation::ErrorCode code) {
     static_cast<void>(co_await connection.query("ROLLBACK",{},remaining(deadline)));
@@ -73,6 +86,7 @@ asio::awaitable<foundation::Status> rollback(async_detail::AsyncConnection& conn
 }
 // The caller owns the transaction; this helper acquires the shared audit
 // writer lock. No success is returned until the head, seal and outbox agree.
+
 asio::awaitable<foundation::Status> appendRecords(async_detail::AsyncConnection& connection,
     Deadline deadline, const audit::AuditEvent& event, const audit::AuditKey& key,
     std::string securityType, std::string actor) {
@@ -127,7 +141,9 @@ asio::awaitable<foundation::Status> appendRecords(async_detail::AsyncConnection&
 }
 }
 namespace {
+
 using E=foundation::ErrorCode;
+
 asio::awaitable<foundation::Status> initializeAdministratorAsync(
     foundation::SecretString dsn,const adm::InitialAdministrator& administrator,
     const credentials::PasswordHasher& hasher,const security::AeadKey& totpKey,
@@ -196,6 +212,7 @@ asio::awaitable<foundation::Status> initializeAdministratorAsync(
         co_return foundation::ok();
     } catch (const std::exception&) {co_return foundation::fail(E::Unavailable,"Native bootstrap failed.");}
 }
+
 asio::awaitable<foundation::Status> repairInitialOwnerAsync(
     foundation::SecretString dsn,const core::OrganizationId& organizationId,const core::IdentityId& identityId,
     const idp::ProviderId& provider,foundation::Instant now,const audit::AuditKey& auditKey)
@@ -267,6 +284,7 @@ foundation::Status initializeAdministratorOffline(
         io.run();return result.get();
     } catch (const std::exception&) {return foundation::fail(E::Unavailable);}
 }
+
 foundation::Status repairInitialOwnerOffline(
     foundation::SecretString dsn,const core::OrganizationId& organizationId,const core::IdentityId& identityId,
     const idp::ProviderId& provider,foundation::Instant now,const audit::AuditKey& auditKey)
@@ -299,12 +317,14 @@ public:
     audit::AuditKey auditKey;
     foundation::Duration timeout;
 };
+
 CoroutineAdminStore::CoroutineAdminStore(asio::any_io_executor executor,foundation::SecretString dsn,
     core::OrganizationId organization,idp::ProviderId provider,credentials::BoundedPasswordExecutor& passwords,
     security::AeadKey totpKey,std::uint32_t keyVersion,audit::AuditKey auditKey,std::size_t capacity,
     foundation::Duration acquireTimeout,foundation::Duration connectTimeout,foundation::Duration queryTimeout)
     : m_impl(std::make_unique<Impl>(std::move(executor),std::move(dsn),std::move(organization),std::move(provider),
           passwords,std::move(totpKey),keyVersion,std::move(auditKey),capacity,acquireTimeout,connectTimeout,queryTimeout)) {}
+
 CoroutineAdminStore::~CoroutineAdminStore()=default;
 
 asio::awaitable<foundation::Status> CoroutineAdminStore::mutateAsync(core::IdentityId actor,const Command& command) {

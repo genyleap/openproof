@@ -82,9 +82,13 @@ std::strong_ordering operator<=>(const TokenDigest& left,
 }
 
 Session::Session(const Session& other) = default;
+
 Session& Session::operator=(const Session& other) = default;
+
 Session::Session(Session&& other) noexcept = default;
+
 Session& Session::operator=(Session&& other) noexcept = default;
+
 Session::~Session() = default;
 
 std::string_view sessionStateName(SessionState state) noexcept
@@ -193,23 +197,38 @@ foundation::Result<Session> Session::restore(
 }
 
 const SessionId& Session::id() const noexcept { return m_id; }
+
 const identity::core::IdentityId& Session::identity() const noexcept { return m_identity; }
+
 const identity::provider::ProviderId& Session::provider() const noexcept { return m_provider; }
+
 identity::provider::AssuranceLevel Session::assurance() const noexcept { return m_assurance; }
+
 const identity::provider::AuthenticationStrength& Session::strength() const noexcept
 {
     return m_strength;
 }
+
 SessionState Session::state() const noexcept { return m_state; }
+
 foundation::Instant Session::authenticatedAt() const noexcept { return m_authenticatedAt; }
+
 foundation::Instant Session::issuedAt() const noexcept { return m_issuedAt; }
+
 foundation::Instant Session::lastSeenAt() const noexcept { return m_lastSeenAt; }
+
 foundation::Instant Session::absoluteExpiresAt() const noexcept { return m_absoluteExpiresAt; }
+
 foundation::Instant Session::idleExpiresAt() const noexcept { return m_lastSeenAt + m_idleTimeout; }
+
 foundation::Duration Session::idleTimeout() const noexcept { return m_idleTimeout; }
+
 const TokenDigest& Session::tokenDigest() const noexcept { return m_tokenDigest; }
+
 const std::optional<foundation::Instant>& Session::revokedAt() const noexcept { return m_revokedAt; }
+
 const std::optional<std::string>& Session::userAgent() const noexcept { return m_userAgent; }
+
 const std::optional<std::string>& Session::remoteAddress() const noexcept { return m_remoteAddress; }
 
 bool Session::isExpiredAt(foundation::Instant now) const noexcept

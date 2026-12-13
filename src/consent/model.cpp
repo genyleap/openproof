@@ -26,6 +26,7 @@ module;
 module openproof.consent;
 
 namespace openproof::consent {
+
 namespace {
 
 [[nodiscard]] foundation::Result<std::vector<std::string>> normalizeScopes(

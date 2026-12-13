@@ -25,7 +25,9 @@ module;
 module openproof.application;
 
 namespace openproof::application {
+
 namespace {
+
 [[nodiscard]] std::string tenantIdentifierKey(
     const identity::core::OrganizationId& owner, std::string_view identifier)
 {

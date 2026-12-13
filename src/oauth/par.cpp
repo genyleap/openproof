@@ -27,7 +27,9 @@ module openproof.oauth;
 import openproof.security;
 
 namespace openproof::oauth {
+
 namespace {
+
 [[nodiscard]] std::string key(const PushedRequestDigest& digest)
 {
     return foundation::toHex(digest.bytes());
@@ -36,6 +38,7 @@ namespace {
 
 PushedRequestDigest::PushedRequestDigest(std::array<std::byte, 32> value) noexcept
     : m_value(value) {}
+
 const std::array<std::byte, 32>& PushedRequestDigest::bytes() const noexcept { return m_value; }
 
 struct PushedAuthorizationRequest::State final {
@@ -71,19 +74,27 @@ foundation::Result<PushedAuthorizationRequest> PushedAuthorizationRequest::resto
         .digest = std::move(digest), .request = std::move(request),
         .issuedAt = issuedAt, .expiresAt = expiresAt})};
 }
+
 const PushedRequestDigest& PushedAuthorizationRequest::digest() const noexcept { return m_state->digest; }
+
 const AuthorizationRequest& PushedAuthorizationRequest::request() const noexcept { return m_state->request; }
+
 foundation::Instant PushedAuthorizationRequest::issuedAt() const noexcept { return m_state->issuedAt; }
+
 foundation::Instant PushedAuthorizationRequest::expiresAt() const noexcept { return m_state->expiresAt; }
+
 bool PushedAuthorizationRequest::expiredAt(foundation::Instant now) const noexcept { return now >= m_state->expiresAt; }
 
 struct InMemoryPushedAuthorizationRequestStore::Impl final {
     mutable std::mutex mutex;
     std::map<std::string, PushedAuthorizationRequest, std::less<>> requests;
 };
+
 InMemoryPushedAuthorizationRequestStore::InMemoryPushedAuthorizationRequestStore()
     : m_impl(std::make_unique<Impl>()) {}
+
 InMemoryPushedAuthorizationRequestStore::~InMemoryPushedAuthorizationRequestStore() = default;
+
 foundation::Status InMemoryPushedAuthorizationRequestStore::add(PushedAuthorizationRequest request)
 {
     std::scoped_lock lock{m_impl->mutex};
@@ -92,6 +103,7 @@ foundation::Status InMemoryPushedAuthorizationRequestStore::add(PushedAuthorizat
     }
     return foundation::ok();
 }
+
 foundation::Result<PushedAuthorizationRequest> InMemoryPushedAuthorizationRequestStore::find(
     const PushedRequestDigest& digest, foundation::Instant now) const
 {
@@ -102,6 +114,7 @@ foundation::Result<PushedAuthorizationRequest> InMemoryPushedAuthorizationReques
     }
     return found->second;
 }
+
 foundation::Result<PushedAuthorizationRequest> InMemoryPushedAuthorizationRequestStore::consume(
     const PushedRequestDigest& digest, const client::ClientId& expectedClient,
     foundation::Instant now)
@@ -121,7 +134,9 @@ foundation::Result<PushedAuthorizationRequest> InMemoryPushedAuthorizationReques
 PushedAuthorizationGrant::PushedAuthorizationGrant(
     std::string requestUri, foundation::Duration expiresIn)
     : m_requestUri(std::move(requestUri)), m_expiresIn(expiresIn) {}
+
 std::string_view PushedAuthorizationGrant::requestUri() const noexcept { return m_requestUri; }
+
 foundation::Duration PushedAuthorizationGrant::expiresIn() const noexcept { return m_expiresIn; }
 
 PushedAuthorizationService::PushedAuthorizationService(
@@ -132,12 +147,14 @@ PushedAuthorizationService::PushedAuthorizationService(
     foundation::requireInvariant(lifetime > foundation::Duration::zero(),
                                  "PAR lifetime must be positive");
 }
+
 foundation::Result<PushedRequestDigest> PushedAuthorizationService::digest(std::string_view requestUri)
 {
     auto hashed = security::sha256(requestUri);
     if (!hashed) return foundation::fail(hashed.error());
     return PushedRequestDigest{hashed.value()};
 }
+
 foundation::Result<PushedAuthorizationGrant> PushedAuthorizationService::push(
     AuthorizationRequest request)
 {
@@ -154,6 +171,7 @@ foundation::Result<PushedAuthorizationGrant> PushedAuthorizationService::push(
     if (!stored) return foundation::fail(stored.error());
     return PushedAuthorizationGrant{requestUri, m_lifetime};
 }
+
 foundation::Result<AuthorizationRequest> PushedAuthorizationService::find(
     std::string_view requestUri, const client::ClientId& expectedClient) const
 {
@@ -166,6 +184,7 @@ foundation::Result<AuthorizationRequest> PushedAuthorizationService::find(
     }
     return found->request();
 }
+
 foundation::Result<AuthorizationRequest> PushedAuthorizationService::consume(
     std::string_view requestUri, const client::ClientId& expectedClient)
 {

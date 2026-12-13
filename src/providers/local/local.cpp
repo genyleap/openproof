@@ -29,6 +29,7 @@ module openproof.provider.local;
 import openproof.security;
 
 namespace openproof::provider::local {
+
 namespace {
 
 constexpr std::size_t kIdentifierEntropyBytes = 32U;
@@ -126,7 +127,6 @@ foundation::Status InMemoryLocalAccountDirectory::enroll(
         std::move(passwordHash).value(), std::move(totp)));
     return foundation::ok();
 }
-
 
 foundation::Status InMemoryLocalAccountDirectory::enrollPending(
     identity::core::IdentityId canonicalIdentity, idp::ExternalSubject subject,

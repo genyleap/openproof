@@ -45,7 +45,9 @@ import openproof.evidence;
 import openproof.evidence.verifiers;
 
 namespace openproof::storage::postgres {
+
 namespace async_detail { class AsyncConnection; }
+
 class CoroutineSessionAuthenticator;
 
 /**

@@ -34,11 +34,17 @@ module openproof.authentication.enterprise.http;
 import openproof.security;
 
 namespace openproof::authentication::http {
+
 namespace {
+
 namespace json = boost::json;
+
 namespace idp = identity::provider;
+
 constexpr std::size_t kMaximumBody = 16U * 1024U;
+
 constexpr std::string_view kContinuationCookie = "__Host-openproof-enterprise-continuation";
+
 constexpr std::string_view kBindingCookie = "__Host-openproof-enterprise-binding";
 
 [[nodiscard]] std::string cookie(std::string_view name, std::string_view value, std::int64_t age)
@@ -138,6 +144,7 @@ void clearState(gateway::HttpResponse& response)
 
 // Ensure early-error paths do not release an un-erased LDAP password
 // buffer. Native completion also wipes it explicitly before the first await.
+
 class SensitiveRequestBodyGuard final {
 public:
     explicit SensitiveRequestBodyGuard(gateway::HttpRequest& request) noexcept
@@ -152,6 +159,7 @@ private:
 // A parsed JSON value and the separate validated std::string each hold
 // independently allocated copies of a password. Wiping only HttpRequest
 // does not cover errors after parsing (missing cookies, invalid fields, etc.).
+
 class SensitiveRequestCookieGuard final {
 public:
     explicit SensitiveRequestCookieGuard(gateway::HttpRequest& request) noexcept

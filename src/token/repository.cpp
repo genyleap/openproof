@@ -24,6 +24,7 @@ module openproof.token;
 namespace openproof::token {
 
 namespace {
+
 [[nodiscard]] foundation::Error invalidCredential(std::string detail)
 {
     return foundation::Error{foundation::ErrorCode::AuthenticationFailed,

@@ -21,13 +21,21 @@ import openproof.identity.provider;
 import openproof.session;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace auth = openproof::authentication;
+
 namespace http = openproof::authentication::http;
+
 namespace fnd = openproof::foundation;
+
 namespace gateway = openproof::gateway;
+
 namespace idp = openproof::identity::provider;
+
 namespace identity = openproof::identity::core;
+
 namespace sess = openproof::session;
 
 struct BlockingFallback final : gateway::HttpHandler {
@@ -40,6 +48,7 @@ struct BlockingFallback final : gateway::HttpHandler {
 
 // Disabled native support must remain disabled through middleware chaining.
 // Its synchronous API is not safe to run on an Asio reactor either.
+
 struct DisabledNativeFallback final : gateway::http::CoroutineHttpHandler {
     [[nodiscard]] bool nativeEnabled() const noexcept override { return false; }
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest) override {
@@ -72,6 +81,7 @@ struct EnabledNativeFallback final : gateway::http::CoroutineHttpHandler {
 };
 
 // A native wallet provider whose legacy methods are deliberately unusable.
+
 class NativeWalletProvider final : public idp::AuthenticationProvider,
                                    public idp::CoroutineAuthenticationProvider {
 public:
@@ -132,6 +142,7 @@ public:
 
 // The coroutine coordinator must reject a registered provider that only
 // implements synchronous verification, without ever calling its methods.
+
 class LegacyOnlyWalletProvider final : public idp::AuthenticationProvider {
 public:
     [[nodiscard]] idp::ProviderId id() const override {
@@ -158,6 +169,7 @@ public:
 
 // Test-only adapter: its repository is explicitly in-memory, and has no
 // network/disk I/O. Production must inject a native PostgreSQL issuer instead.
+
 class InMemoryCoroutineSessionIssuer final : public sess::CoroutineSessionIssuer {
 public:
     explicit InMemoryCoroutineSessionIssuer(sess::SessionService& service)
@@ -191,6 +203,7 @@ private:
 
 // This explicit fixture implementation is allowed to access the memory
 // repository only. Production must use a native, bounded database adapter.
+
 class MemoryNativeCanonicalFinalizer final
     : public auth::CoroutineCanonicalIdentityFinalizer {
 public:

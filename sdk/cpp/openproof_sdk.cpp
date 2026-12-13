@@ -15,6 +15,7 @@ module openproof.sdk;
 import openproof.security;
 
 namespace openproof::sdk {
+
 namespace {
 
 [[nodiscard]] std::string encode(std::string_view input)
@@ -64,6 +65,7 @@ ClientConfig::ClientConfig(const ClientConfig& other)
     , m_scopes(other.m_scopes)
 {
 }
+
 ClientConfig::ClientConfig(ClientConfig&& other)
     : m_issuer(std::move(other.m_issuer))
     , m_clientId(std::move(other.m_clientId))
@@ -71,6 +73,7 @@ ClientConfig::ClientConfig(ClientConfig&& other)
     , m_scopes(std::move(other.m_scopes))
 {
 }
+
 ClientConfig& ClientConfig::operator=(const ClientConfig& other)
 {
     if (this != &other) {
@@ -81,6 +84,7 @@ ClientConfig& ClientConfig::operator=(const ClientConfig& other)
     }
     return *this;
 }
+
 ClientConfig& ClientConfig::operator=(ClientConfig&& other)
 {
     if (this != &other) {
@@ -91,6 +95,7 @@ ClientConfig& ClientConfig::operator=(ClientConfig&& other)
     }
     return *this;
 }
+
 ClientConfig::~ClientConfig() {}
 
 ClientConfig::ClientConfig(std::string issuer, std::string clientId,
@@ -123,9 +128,13 @@ foundation::Result<ClientConfig> ClientConfig::create(
     return ClientConfig{std::move(issuer), std::move(clientId),
                         std::move(redirectUri), std::move(scopes)};
 }
+
 std::string_view ClientConfig::issuer() const noexcept { return m_issuer; }
+
 std::string_view ClientConfig::clientId() const noexcept { return m_clientId; }
+
 std::string_view ClientConfig::redirectUri() const noexcept { return m_redirectUri; }
+
 const std::vector<std::string>& ClientConfig::scopes() const noexcept { return m_scopes; }
 
 AuthorizationSession::AuthorizationSession(AuthorizationSession&& other) noexcept
@@ -135,6 +144,7 @@ AuthorizationSession::AuthorizationSession(AuthorizationSession&& other) noexcep
     , m_nonce(std::move(other.m_nonce))
 {
 }
+
 AuthorizationSession& AuthorizationSession::operator=(AuthorizationSession&& other) noexcept
 {
     if (this != &other) {
@@ -145,6 +155,7 @@ AuthorizationSession& AuthorizationSession::operator=(AuthorizationSession&& oth
     }
     return *this;
 }
+
 AuthorizationSession::~AuthorizationSession() {}
 
 HttpRequest::HttpRequest(HttpRequest&& other) noexcept
@@ -156,6 +167,7 @@ HttpRequest::HttpRequest(HttpRequest&& other) noexcept
     , authorizationCredential(std::move(other.authorizationCredential))
 {
 }
+
 HttpRequest& HttpRequest::operator=(HttpRequest&& other) noexcept
 {
     if (this != &other) {
@@ -168,6 +180,7 @@ HttpRequest& HttpRequest::operator=(HttpRequest&& other) noexcept
     }
     return *this;
 }
+
 HttpRequest::~HttpRequest() {}
 
 AuthorizationSession::AuthorizationSession(
@@ -178,9 +191,13 @@ AuthorizationSession::AuthorizationSession(
       m_nonce(std::move(nonce))
 {
 }
+
 std::string_view AuthorizationSession::authorizationUrl() const noexcept { return m_authorizationUrl; }
+
 const foundation::SecretString& AuthorizationSession::codeVerifier() const noexcept { return m_codeVerifier; }
+
 const foundation::SecretString& AuthorizationSession::state() const noexcept { return m_state; }
+
 std::string_view AuthorizationSession::nonce() const noexcept { return m_nonce; }
 
 HttpRequest::HttpRequest(

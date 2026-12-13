@@ -15,7 +15,9 @@ import openproof.identity.core;
 namespace {
 
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
+
 namespace core = openproof::identity::core;
 
 [[nodiscard]] fnd::SecretString pepper()

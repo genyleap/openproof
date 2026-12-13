@@ -39,23 +39,37 @@
 #include <vector>
 
 namespace openproof::provider::enterprise::async_detail {
+
 namespace {
+
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace ssl = asio::ssl;
+
 using Tcp = asio::ip::tcp;
+
 using Byte = unsigned char;
+
 using Bytes = std::vector<Byte>;
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
 
 constexpr std::size_t kMaximumLdapFrame = 65536U;
+
 constexpr std::size_t kMaximumAttributes = 16U;
+
 constexpr std::size_t kMaximumAttributeValue = 4096U;
+
 constexpr std::chrono::seconds kTotalDeadline{10};
 
 struct InvalidFrame final {};
+
 struct NetworkError final {};
+
 struct DeadlineExceeded final {};
 
 [[nodiscard]] bool printable(std::string_view text, std::size_t limit) noexcept
@@ -459,6 +473,7 @@ public:
 
 LdapsTrust::LdapsTrust(std::unique_ptr<Impl> implementation) noexcept
     : m_implementation(std::move(implementation)) {}
+
 LdapsTrust::~LdapsTrust() = default;
 
 std::shared_ptr<const LdapsTrust> LdapsTrust::load(std::string_view caFile) noexcept

@@ -24,7 +24,9 @@ import openproof.provider.oidc;
 namespace {
 
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace oidc = openproof::provider::oidc;
 
 [[nodiscard]] fnd::Result<oidc::OidcProviderConfig> configuration(
@@ -498,7 +500,6 @@ TEST(OidcProviderConfigTest, BuildsAppleEs256ClientSecretWithExpectedClaims)
     EXPECT_EQ(signature->size(), 64U);
     EXPECT_NE(secret->expose(), laterSecret->expose());
 }
-
 
 TEST(OidcProviderConfigTest, RejectsInvalidAppleIdentifiersAndOverlongSecretLifetime)
 {

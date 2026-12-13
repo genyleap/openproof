@@ -23,7 +23,9 @@ module;
 module openproof.oauth;
 
 namespace openproof::oauth {
+
 namespace {
+
 [[nodiscard]] std::string digestKey(const CodeDigest& digest)
 {
     return foundation::toHex(digest.bytes());

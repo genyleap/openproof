@@ -28,6 +28,7 @@ import openproof.organization;
 export namespace openproof::enterprise::scim {
 
 struct GroupIdTag {};
+
 using GroupId = foundation::StrongId<GroupIdTag>;
 
 /** @brief Durable SCIM metadata for one canonical human identity. */
@@ -133,26 +134,33 @@ protected:
 };
 
 enum class ReadKind { Users, Groups };
+
 enum class ReadSelector { All, Id, Name };
+
 struct ReadRequest final {
     ReadKind kind;
     ReadSelector selector;
     std::optional<std::string> value;
 };
+
 struct ReadRow final {
     std::string json;
     foundation::Instant updatedAt;
 };
+
 struct ReadResult final {
     std::vector<ReadRow> rows;
 };
 
 enum class MutationKind { Create, Replace, Patch, Remove };
+
 enum class MemberAction { Replace, Add, Remove };
+
 struct MemberChange final {
     MemberAction action;
     std::vector<identity::core::IdentityId> members;
 };
+
 struct MutationRequest final {
     ReadKind kind;
     MutationKind operation;

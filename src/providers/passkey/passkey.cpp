@@ -43,17 +43,25 @@ module openproof.provider.passkey;
 import openproof.security;
 
 namespace openproof::provider::passkey {
+
 namespace {
 
 namespace json = boost::json;
+
 namespace idp = identity::provider;
 
 constexpr std::uint8_t kUserPresent = 0x01U;
+
 constexpr std::uint8_t kUserVerified = 0x04U;
+
 constexpr std::uint8_t kAttestedCredentialData = 0x40U;
+
 constexpr std::uint8_t kExtensionData = 0x80U;
+
 constexpr std::size_t kMaximumClientData = 16U * 1024U;
+
 constexpr std::size_t kMaximumAttestation = 64U * 1024U;
+
 constexpr std::size_t kMaximumCredentialIdBytes = 1023U;
 
 [[nodiscard]] foundation::Error failure(std::string detail)
@@ -465,14 +473,23 @@ struct AttestationResult final {
 }
 
 struct PkeyDeleter final { void operator()(EVP_PKEY* value) const noexcept { EVP_PKEY_free(value); } };
+
 struct PkeyContextDeleter final { void operator()(EVP_PKEY_CTX* value) const noexcept { EVP_PKEY_CTX_free(value); } };
+
 struct DigestContextDeleter final { void operator()(EVP_MD_CTX* value) const noexcept { EVP_MD_CTX_free(value); } };
+
 struct ParamBuildDeleter final { void operator()(OSSL_PARAM_BLD* value) const noexcept { OSSL_PARAM_BLD_free(value); } };
+
 struct ParamsDeleter final { void operator()(OSSL_PARAM* value) const noexcept { OSSL_PARAM_free(value); } };
+
 using PkeyPointer = std::unique_ptr<EVP_PKEY, PkeyDeleter>;
+
 using PkeyContextPointer = std::unique_ptr<EVP_PKEY_CTX, PkeyContextDeleter>;
+
 using DigestContextPointer = std::unique_ptr<EVP_MD_CTX, DigestContextDeleter>;
+
 using ParamBuildPointer = std::unique_ptr<OSSL_PARAM_BLD, ParamBuildDeleter>;
+
 using ParamsPointer = std::unique_ptr<OSSL_PARAM, ParamsDeleter>;
 
 [[nodiscard]] foundation::Status verifyEs256(
@@ -695,9 +712,13 @@ foundation::Result<PasskeyConfig> PasskeyConfig::create(
 }
 
 std::string_view PasskeyConfig::relyingPartyId() const noexcept { return m_relyingPartyId; }
+
 std::string_view PasskeyConfig::relyingPartyName() const noexcept { return m_relyingPartyName; }
+
 std::string_view PasskeyConfig::origin() const noexcept { return m_origin; }
+
 const foundation::SecretString& PasskeyConfig::derivationKey() const noexcept { return m_derivationKey; }
+
 foundation::Duration PasskeyConfig::ceremonyLifetime() const noexcept { return m_ceremonyLifetime; }
 
 PasskeyService::PasskeyService(PasskeyRepository& repository,
@@ -781,6 +802,7 @@ foundation::Status PasskeyService::completeRegistration(
 
 foundation::Result<std::vector<PasskeyCredential>> PasskeyService::list(
     const identity::core::IdentityId& identity) const { return m_repository->listCredentials(identity); }
+
 foundation::Status PasskeyService::remove(const identity::core::IdentityId& identity,
     std::string_view credentialId)
 {
@@ -810,7 +832,9 @@ PasskeyAuthenticationProvider::PasskeyAuthenticationProvider(PasskeyRepository& 
     : m_repository(&repository), m_clock(&clock), m_config(&config) {}
 
 idp::ProviderId PasskeyAuthenticationProvider::id() const { return idp::ProviderId{"passkey"}; }
+
 idp::InteractionModel PasskeyAuthenticationProvider::interactionModel() const noexcept { return idp::InteractionModel::ChallengeResponse; }
+
 idp::AssuranceLevel PasskeyAuthenticationProvider::maximumClaimableAssurance() const noexcept { return idp::AssuranceLevel::Ial2; }
 
 foundation::Result<idp::AuthenticationChallenge> PasskeyAuthenticationProvider::beginAuthentication(

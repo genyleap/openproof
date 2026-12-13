@@ -14,9 +14,13 @@ import openproof.identity.provider;
 import openproof.provider.github;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace github = openproof::provider::github;
 
 asio::awaitable<void> checkCallback(

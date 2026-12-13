@@ -11,6 +11,7 @@ namespace fnd = openproof::foundation;
 namespace {
 
 // Built from parts so that no universal-character-name appears in this source.
+
 const std::string kUnicodeEscapePrefix = std::string{'\\'} + "u00";
 
 TEST(JsonTest, EscapesRequiredCharacters)
@@ -59,6 +60,7 @@ TEST(JsonTest, WritesTypedValues)
 
 // A string literal must not select the bool overload; that trap silently turns
 // every logged string into "true".
+
 TEST(JsonTest, StringLiteralDoesNotBecomeBoolean)
 {
     fnd::JsonObjectWriter writer;
@@ -88,6 +90,7 @@ TEST(JsonTest, NonFiniteNumbersBecomeNull)
 
 // The writer has no raw-value entry point, so a hostile key or value cannot
 // break out of its own string and inject structure.
+
 TEST(JsonTest, HostileKeysAndValuesCannotInjectStructure)
 {
     fnd::JsonObjectWriter writer;

@@ -26,6 +26,7 @@ module openproof.account;
 import openproof.security;
 
 namespace openproof::account {
+
 namespace {
 
 [[nodiscard]] foundation::Error invalidVerification(std::string detail)

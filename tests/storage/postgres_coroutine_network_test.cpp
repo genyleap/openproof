@@ -27,13 +27,21 @@ import openproof.gateway.http;
 import openproof.session;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace wire = beast::http;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace gwHttp = openproof::gateway::http;
+
 namespace pg = openproof::storage::postgres;
+
 using namespace std::chrono_literals;
 
 [[nodiscard]] wire::response<wire::string_body> send(

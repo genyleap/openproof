@@ -24,15 +24,25 @@ import openproof.session;
 import openproof.security;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace json = boost::json;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace idp = openproof::identity::provider;
+
 namespace core = openproof::identity::core;
+
 namespace sess = openproof::session;
+
 namespace sec = openproof::security;
+
 namespace auth = openproof::authentication::http;
+
 namespace cred = openproof::credentials;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};

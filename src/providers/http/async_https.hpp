@@ -54,6 +54,7 @@ struct HttpsResponse final {
 
 // An explicitly typed and sanitized error; never exposes request credentials,
 // OAuth codes, TLS verification internals, or upstream response content.
+
 enum class HttpsFailure {
     None,
     InvalidRequest,
@@ -76,6 +77,7 @@ struct HttpsResult final {
 // policy additionally rejects private/special-use resolved IP addresses before
 // the first connection, preventing ordinary DNS-rebinding into local networks.
 // The client and SSL context must outlive every in-flight exchange.
+
 class AsyncHttpsClient final {
 public:
     explicit AsyncHttpsClient(

@@ -24,16 +24,27 @@ import openproof.oauth.http.sender;
 import openproof.session;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace http = openproof::oauth::http;
+
 namespace core = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
+
 namespace sess = openproof::session;
+
 namespace cons = openproof::consent;
+
 namespace client = openproof::client;
+
 using namespace std::chrono_literals;
+
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
 
 class Fallback final : public gw::http::CoroutineHttpHandler {
@@ -592,6 +603,7 @@ TEST(NativeOAuthTokenReadTest, LoginBindsReturnTargetAndReplacesPriorSessionNati
 }
 
 constexpr std::string_view sessionCookie = "__Host-openproof-session=valid-token";
+
 constexpr std::string_view csrfCookies =
     "__Host-openproof-session=valid-token; __Host-openproof-consent-csrf=proof";
 
@@ -683,6 +695,7 @@ TEST(NativeConsentHttpTest, RateLimitAndStorageFailureNeverReportSuccess)
     EXPECT_EQ(f.revokeCalls, 1);
     EXPECT_EQ(f.listCalls, 1);
 }
+
 class LegacyReplayProbe final : public openproof::oauth::DpopReplayStore,
     public openproof::oauth::MtlsForwardingReplayStore {
 public:

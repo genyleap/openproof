@@ -53,12 +53,17 @@ module openproof.gateway.http;
 import openproof.security;
 
 namespace openproof::gateway::http {
+
 namespace {
 
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace beastHttp = beast::http;
+
 namespace ssl = asio::ssl;
+
 using Tcp = asio::ip::tcp;
 
 [[nodiscard]] foundation::Error networkError(std::string_view operation,
@@ -130,13 +135,17 @@ foundation::Result<ProxyConfig> ProxyConfig::create(
     }
     return ProxyConfig{responseHeaderLimitBytes, responseBodyLimitBytes, std::move(caFile)};
 }
+
 std::size_t ProxyConfig::responseHeaderLimitBytes() const noexcept
 { return m_responseHeaderLimitBytes; }
+
 std::size_t ProxyConfig::responseBodyLimitBytes() const noexcept
 { return m_responseBodyLimitBytes; }
+
 std::string_view ProxyConfig::caFile() const noexcept { return m_caFile; }
 
 namespace {
+
 void scrubOwnedRequest(HttpRequest& request) noexcept
 {
     request.wipeAuthorizationHeader();
@@ -429,6 +438,5 @@ BeastProxyTransport::sendAsync(
     co_return co_await m_implementation->sendAsync(
         std::move(endpoint), std::move(request), timeout);
 }
-
 
 } // namespace openproof::gateway::http

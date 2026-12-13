@@ -19,9 +19,11 @@
 #include <utility>
 
 namespace openproof::authentication::http {
+
 namespace asio = boost::asio;
 
 namespace {
+
 [[nodiscard]] bool isCatalogRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method() == gateway::HttpMethod::Get

@@ -13,8 +13,11 @@ import openproof.provider.passkey;
 namespace {
 
 namespace core = openproof::identity::core;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace passkey = openproof::provider::passkey;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
@@ -138,6 +141,7 @@ TEST(PasskeyServiceTest, RefusesFinalCredentialWhilePasskeyConnectionIsAttached)
     ASSERT_TRUE(remaining);
     ASSERT_EQ(remaining->size(), 1U);
 }
+
 TEST(PasskeyServiceTest, RemovesFinalCredentialAfterPasskeyConnectionWasSafelyDetached)
 {
     passkey::InMemoryPasskeyRepository repository;
@@ -161,6 +165,7 @@ TEST(PasskeyServiceTest, RemovesFinalCredentialAfterPasskeyConnectionWasSafelyDe
     ASSERT_TRUE(remaining);
     EXPECT_TRUE(remaining->empty());
 }
+
 TEST(PasskeyServiceTest, RemovingOneOfMultipleCredentialsKeepsConnectionAttached)
 {
     passkey::InMemoryPasskeyRepository repository;
@@ -187,7 +192,6 @@ TEST(PasskeyServiceTest, RemovingOneOfMultipleCredentialsKeepsConnectionAttached
     ASSERT_FALSE(finalRemoval);
     EXPECT_EQ(finalRemoval.error().code(), fnd::ErrorCode::FailedPrecondition);
 }
-
 
 TEST(PasskeyRepositoryTest, ZeroCounterCredentialRecordsSuccessfulUse)
 {

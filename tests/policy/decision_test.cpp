@@ -15,11 +15,17 @@ import openproof.policy;
 import openproof.security;
 
 namespace auth = openproof::authentication;
+
 namespace fnd = openproof::foundation;
+
 namespace core = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
+
 namespace org = openproof::organization;
+
 namespace pol = openproof::policy;
+
 namespace sec = openproof::security;
 
 namespace {
@@ -191,6 +197,7 @@ public:
 // Only Allow permits. This is the whole point of not using a boolean: an
 // unmatched policy and a broken engine are distinct facts, and neither is
 // permission.
+
 TEST(AuthorizationDecisionTest, OnlyAllowPermits)
 {
     EXPECT_TRUE(pol::AuthorizationDecision::allow("matched").isPermitted());
@@ -301,6 +308,7 @@ TEST(EvaluateProtectedTest, PermitsOnlyAnExplicitAllow)
 }
 
 // Infrastructure failure must never become authorization success.
+
 TEST(EvaluateProtectedTest, AnUnavailableEngineDeniesAndStaysDiagnosable)
 {
     UnavailableEngine engine;
@@ -324,6 +332,7 @@ TEST(EvaluateProtectedTest, NoPolicyMatchedIsNotPermission)
 
 // A composition root that forgot to install an engine must deny, not crash and
 // not permit.
+
 TEST(EvaluateProtectedTest, AMissingEngineDeniesWithoutDereferencing)
 {
     const pol::AuthorizationDecision decision = pol::evaluateProtected(nullptr, baseRequest());
@@ -336,6 +345,7 @@ TEST(EvaluateProtectedTest, AMissingEngineDeniesWithoutDereferencing)
 
 // A fully authenticated, high-assurance subject is still denied when no policy
 // permits the action. Authentication answers "who"; it grants nothing.
+
 TEST(AuthorizationRequestTest, AuthenticationAloneGrantsNothing)
 {
     const pol::AuthorizationRequest request = baseRequest();
@@ -349,6 +359,7 @@ TEST(AuthorizationRequestTest, AuthenticationAloneGrantsNothing)
 
 // Raw provider values cannot construct an authentication context. Only the
 // wrapper minted by AuthenticationService can cross this boundary.
+
 TEST(AuthorizationRequestTest, RawProviderValuesCannotForgeAuthenticationContext)
 {
     const pol::AuthorizationRequest request = baseRequest();
@@ -363,6 +374,7 @@ TEST(AuthorizationRequestTest, RawProviderValuesCannotForgeAuthenticationContext
 
 // Roles are organization-scoped. A request without an organization carries no
 // organization roles, so a global role cannot stand in for one.
+
 TEST(AuthorizationRequestTest, RolesAreCarriedWithOrganizationContext)
 {
     const pol::AuthorizationRequest request = baseRequest();
@@ -449,12 +461,14 @@ TEST(AuthorizationRequestTest, CarriesSubjectActionAndResource)
 }
 
 // Policy vocabulary must not be interchangeable with identity vocabulary.
+
 static_assert(!std::is_convertible_v<pol::Role, pol::Permission>);
 static_assert(!std::is_convertible_v<pol::Entitlement, pol::Role>);
 static_assert(!std::is_convertible_v<pol::Action, pol::Resource>);
 static_assert(!std::is_convertible_v<core::IdentityId, pol::Resource>);
 static_assert(!std::is_constructible_v<pol::AuthorizationRequest, core::IdentityId,
                                        pol::Action, pol::Resource>);
+
 static_assert(!std::is_constructible_v<auth::VerifiedAuthentication,
                                        idp::AuthenticationOutcome, core::IdentityId>);
 

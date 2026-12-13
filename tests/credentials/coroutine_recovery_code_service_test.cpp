@@ -22,10 +22,15 @@ import openproof.identity.core;
 import openproof.security;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
+
 namespace ids = openproof::identity::core;
+
 namespace sec = openproof::security;
 
 class FakeRecoveryRepository final : public cred::CoroutineRecoveryCodeRepository {

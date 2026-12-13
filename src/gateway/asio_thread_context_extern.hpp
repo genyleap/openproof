@@ -20,7 +20,9 @@
 // These incomplete declarations must be preprocessor-included in a C++26
 // global module fragment, not written as module-fragment source text.
 namespace boost::asio::detail {
+
 class thread_context;
+
 class thread_info_base;
 }
 

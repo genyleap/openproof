@@ -26,6 +26,7 @@ namespace openproof::credentials {
 // Password KDFs are CPU/memory-bound, not network I/O. Admit at most two
 // operations and execute them on dedicated workers, never the I/O reactor.
 // No unbounded queue of passwords. Callers must quiesce before destruction.
+
 class BoundedPasswordExecutor final {
 public:
     [[nodiscard]] static foundation::Result<std::unique_ptr<BoundedPasswordExecutor>>

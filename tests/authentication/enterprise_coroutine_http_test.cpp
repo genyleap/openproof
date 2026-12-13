@@ -24,13 +24,21 @@ import openproof.identity.provider;
 import openproof.session;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace auth = openproof::authentication;
+
 namespace authHttp = openproof::authentication::http;
+
 namespace foundation = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace identity = openproof::identity::core;
+
 namespace provider = openproof::identity::provider;
+
 namespace session = openproof::session;
 
 class Fallback final : public gw::HttpHandler {
@@ -54,6 +62,7 @@ gw::HttpRequest request(std::string route)
 // Boost.Asio co_spawn must construct a default result on its exception
 // path. HttpResponse is not default-constructible; the optional envelope
 // preserves its status/body without constructing a fake successful response.
+
 asio::awaitable<std::optional<gw::HttpResponse>> dispatch(
     authHttp::EnterpriseAuthenticationHttpApi& api, gw::HttpRequest input)
 {

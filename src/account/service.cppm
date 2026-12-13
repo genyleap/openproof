@@ -117,6 +117,7 @@ protected:
 };
 
 struct TotpEnrollmentIdTag {};
+
 using TotpEnrollmentId = foundation::StrongId<TotpEnrollmentIdTag>;
 
 class TotpEnrollmentStart final {

@@ -18,9 +18,11 @@
 #include "coroutine_local_provider.hpp"
 #include "coroutine_local_credential_store.hpp"
 #include "bounded_password_executor.hpp"
+
 import openproof.security;
 
 namespace openproof::storage::postgres {
+
 class CoroutinePostgresLocalProofVerifier final : public provider::local::CoroutineLocalProofVerifier {
 public:
     CoroutinePostgresLocalProofVerifier(CoroutineLocalCredentialStore& store,

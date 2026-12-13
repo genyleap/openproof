@@ -31,7 +31,9 @@ namespace openproof::session {
 namespace {
 
 constexpr std::size_t kMinimumKeyBytes = 32U;
+
 constexpr std::size_t kTokenEntropyBytes = 32U;
+
 constexpr std::size_t kIdentifierEntropyBytes = 32U;
 
 [[nodiscard]] foundation::Error invalidToken(std::string detail)
@@ -96,6 +98,7 @@ SessionGrant::SessionGrant(SessionId id, foundation::SecretString token)
 }
 
 const SessionId& SessionGrant::id() const noexcept { return m_id; }
+
 const foundation::SecretString& SessionGrant::token() const noexcept { return m_token; }
 
 AuthenticatedSession::AuthenticatedSession(Session session)

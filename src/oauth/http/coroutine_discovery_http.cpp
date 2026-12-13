@@ -19,6 +19,7 @@
 #include <utility>
 
 namespace openproof::oauth::http {
+
 namespace asio = boost::asio;
 
 CoroutineOidcDiscoveryAdapter::CoroutineOidcDiscoveryAdapter(

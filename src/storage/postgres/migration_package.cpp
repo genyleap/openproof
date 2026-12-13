@@ -12,6 +12,7 @@
  */
 
 module;
+
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -23,10 +24,12 @@ module;
 #include <vector>
 
 module openproof.storage.migration_package;
+
 import openproof.security;
 import openproof.foundation;
 
 namespace openproof::storage::postgres::migration {
+
 foundation::Result<Package> loadPackage(const std::filesystem::path& directory)
 {
     std::error_code filesystemError;

@@ -23,6 +23,7 @@ import openproof.foundation;
 import openproof.security;
 
 namespace fnd = openproof::foundation;
+
 namespace sec = openproof::security;
 
 namespace {
@@ -91,7 +92,6 @@ TEST(JoseTest, Es256SignerProducesJoseSizedSignatureAndRejectsWrongCurve)
     EXPECT_FALSE(sec::Es256Signer::create(
         fnd::SecretString{p384}, "wrong-curve"));
 }
-
 
 TEST(JoseTest, MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider)
 {
@@ -253,6 +253,7 @@ TEST(RandomTest, ReturnsTheRequestedNumberOfBytes)
 // Not a statistical test of the generator, which is the provider's
 // responsibility. This catches the specific catastrophic failure of a constant
 // or zero-filled buffer being returned as "random".
+
 TEST(RandomTest, SuccessiveCallsDifferAndAreNotAllZero)
 {
     std::set<std::string> seen;
@@ -286,6 +287,7 @@ TEST(RandomTest, RejectsAnImpossiblyLargeRequest)
 }
 
 // FIPS 180-4 test vectors.
+
 TEST(HashTest, Sha256MatchesKnownVectors)
 {
     const auto empty = sec::sha256(std::string_view{""});
@@ -364,6 +366,7 @@ TEST(ConstantTimeEqualsTest, ComparesByteSpans)
 
 // A digest comparison is the canonical place where an ordinary == leaks the
 // expected value one byte at a time.
+
 TEST(ConstantTimeEqualsTest, ComparesDigests)
 {
     const auto expected = sec::sha256(std::string_view{"session-token"});

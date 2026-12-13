@@ -26,6 +26,7 @@ module;
 module openproof.identity.profile;
 
 namespace openproof::identity::profile {
+
 namespace {
 
 [[nodiscard]] bool validText(const std::optional<std::string>& value,
@@ -56,6 +57,7 @@ IdentityProfile::IdentityProfile(const IdentityProfile& other)
     , m_updatedAt(other.m_updatedAt)
 {
 }
+
 IdentityProfile::IdentityProfile(IdentityProfile&& other)
     : m_identity(std::move(other.m_identity))
     , m_displayName(std::move(other.m_displayName))
@@ -71,6 +73,7 @@ IdentityProfile::IdentityProfile(IdentityProfile&& other)
     , m_updatedAt(other.m_updatedAt)
 {
 }
+
 IdentityProfile& IdentityProfile::operator=(const IdentityProfile& other)
 {
     if (this != &other) {
@@ -89,6 +92,7 @@ IdentityProfile& IdentityProfile::operator=(const IdentityProfile& other)
     }
     return *this;
 }
+
 IdentityProfile& IdentityProfile::operator=(IdentityProfile&& other)
 {
     if (this != &other) {
@@ -107,6 +111,7 @@ IdentityProfile& IdentityProfile::operator=(IdentityProfile&& other)
     }
     return *this;
 }
+
 IdentityProfile::~IdentityProfile() {}
 
 IdentityProfile::IdentityProfile(core::IdentityId identity,
@@ -162,21 +167,32 @@ foundation::Result<IdentityProfile> IdentityProfile::restore(
 }
 
 const core::IdentityId& IdentityProfile::identity() const noexcept { return m_identity; }
+
 const std::optional<std::string>& IdentityProfile::displayName() const noexcept
 { return m_displayName; }
+
 const std::optional<std::string>& IdentityProfile::preferredUsername() const noexcept
 { return m_preferredUsername; }
+
 const std::optional<std::string>& IdentityProfile::email() const noexcept { return m_email; }
+
 bool IdentityProfile::emailVerified() const noexcept { return m_emailVerified; }
+
 const std::optional<std::string>& IdentityProfile::phoneNumber() const noexcept
 { return m_phoneNumber; }
+
 bool IdentityProfile::phoneNumberVerified() const noexcept
 { return m_phoneNumberVerified; }
+
 const std::optional<std::string>& IdentityProfile::locale() const noexcept { return m_locale; }
+
 const std::optional<std::string>& IdentityProfile::pictureUrl() const noexcept
 { return m_pictureUrl; }
+
 std::string_view IdentityProfile::avatarSource() const noexcept { return m_avatarSource; }
+
 foundation::Instant IdentityProfile::createdAt() const noexcept { return m_createdAt; }
+
 foundation::Instant IdentityProfile::updatedAt() const noexcept { return m_updatedAt; }
 
 foundation::Status IdentityProfile::applyVerifiedClaims(

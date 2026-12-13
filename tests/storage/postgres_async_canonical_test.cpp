@@ -53,27 +53,37 @@ import openproof.client;
 import openproof.oauth;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace pg = openproof::storage::postgres;
+
 namespace fnd = openproof::foundation;
+
 namespace ids = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1770000000000LL}};
 // A disposable-only Unix-domain socket. TCP URLs are rejected even when
 // an operator accidentally exports a production database environment.
+
 constexpr std::string_view kSocketPrefix =
     "host=/tmp/openproof-canonical-pg.";
+
 constexpr std::string_view kSocketSuffix =
     " port=55418 user=postgres dbname=openproof_coroutine_ci";
 
 struct PgConnDeleter final {
     void operator()(PGconn* value) const noexcept { if (value) PQfinish(value); }
 };
+
 struct PgResultDeleter final {
     void operator()(PGresult* value) const noexcept { if (value) PQclear(value); }
 };
+
 using Conn = std::unique_ptr<PGconn, PgConnDeleter>;
+
 using Result = std::unique_ptr<PGresult, PgResultDeleter>;
 
 [[nodiscard]] bool isolatedSocketDsn(std::string_view value)
@@ -808,8 +818,8 @@ TEST(PostgresCanonicalCoroutineTest, RealDatabaseRecycledLeaseResetsSession)
     EXPECT_TRUE(cleaned);
 }
 
-
 // Own the physical connection throughout the query, including cancellation.
+
 asio::awaitable<bool> queryOnNextExecutor(
     std::unique_ptr<pg::async_detail::AsyncConnection> connection)
 {
@@ -896,6 +906,7 @@ TEST(PostgresCanonicalCoroutineTest, RealDatabaseConnectionUsesCurrentExecutor)
 
 // The fixture is isolated by the same guarded Unix socket as every
 // canonical SQL integration test. Never insert credentials on a live DB.
+
 TEST(PostgresCanonicalCoroutineTest, RealDatabaseTotpStatusOnlyReadsOwnedBooleans)
 {
     const auto dsn = disposableDsn();
@@ -1968,6 +1979,7 @@ asio::awaitable<ProfileReadChecks> verifyTenantScopedProfileRead(
 // Exercise concurrent native readers on different io_context threads,
 // including an active Identity with no external providers. No request may
 // inherit another owner's linked account metadata through pool reuse.
+
 asio::awaitable<bool> concurrentConnectionRead(
     pg::CoroutinePostgresCanonicalFinalizer& canonical,
     ids::IdentityId owner, bool emptyExpected)

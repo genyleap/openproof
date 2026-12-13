@@ -22,9 +22,13 @@
 #include "coroutine_local_proof_verifier.hpp"
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace local = provider::local;
+
 namespace {
+
 template<typename T> std::optional<T> decimal(const std::string& value)
 {
     T result{};
@@ -44,6 +48,7 @@ CoroutinePostgresLocalProofVerifier::CoroutinePostgresLocalProofVerifier(
     if (keyVersion == 0U || m_recoveryPepper.expose().size() < 32U)
         throw std::invalid_argument{"Invalid local proof verifier configuration"};
 }
+
 asio::awaitable<foundation::Result<local::LocalCredentialProof>>
 CoroutinePostgresLocalProofVerifier::verifyAsync(identity::provider::ExternalSubject subject,
     foundation::SecretString password, std::optional<foundation::SecretString> totp,

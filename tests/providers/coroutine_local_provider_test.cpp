@@ -11,10 +11,15 @@
 #include "coroutine_local_provider.hpp"
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace local = openproof::provider::local;
+
 namespace idp = openproof::identity::provider;
+
 namespace fnd = openproof::foundation;
+
 using namespace std::chrono_literals;
 
 class Verifier final : public local::CoroutineLocalProofVerifier {
@@ -32,6 +37,7 @@ public:
         co_return local::LocalCredentialProof{result, "fixture-owner",fnd::Instant{1770000000000ms}};
     }
 };
+
 struct Fixture {
     asio::io_context io;
     fnd::ManualClockSource clock{fnd::Instant{1770000000000ms}};

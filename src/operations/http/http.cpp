@@ -29,6 +29,7 @@ module openproof.operations.http;
 import openproof.security;
 
 namespace openproof::operations::http {
+
 namespace {
 
 [[nodiscard]] gateway::HttpResponse healthResponse(int status, bool ready)
@@ -44,8 +45,10 @@ namespace {
 
 constexpr std::array<std::string_view, 7U> methodNames{
     "GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"};
+
 constexpr std::array<std::string_view, 6U> statusClassNames{
     "1xx", "2xx", "3xx", "4xx", "5xx", "other"};
+
 constexpr std::array<double, 10U> durationBoundaries{
     0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0};
 

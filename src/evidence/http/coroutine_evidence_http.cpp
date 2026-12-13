@@ -29,17 +29,26 @@ import openproof.security;
 import openproof.identity.provider;
 
 namespace openproof::evidence::http {
+
 namespace {
+
 namespace asio=boost::asio;
+
 namespace json=boost::json;
+
 namespace idp=identity::provider;
+
 namespace ev=verification;
+
 using E=foundation::ErrorCode;
+
 using Op=ev::AccountOperation;
+
 struct WorkerState final {
     std::map<std::string,std::unique_ptr<EvidenceVerifier>,std::less<>> verifiers;
     std::atomic<bool> busy{false};
 };
+
 struct Permit final {
     explicit Permit(std::shared_ptr<WorkerState> value):state(std::move(value)) {}
     Permit(Permit&&) noexcept=default;
@@ -47,6 +56,7 @@ struct Permit final {
     ~Permit(){if(state) state->busy.store(false,std::memory_order_release);}
     std::shared_ptr<WorkerState> state;
 };
+
 asio::awaitable<foundation::Result<std::vector<Evidence>>> proofWorker(Permit permit,
     identity::core::IdentityId actor,idp::ProviderId provider,
     idp::AttributeMap inputs,idp::SecretAttributeMap secrets,foundation::Instant now)
@@ -60,19 +70,24 @@ asio::awaitable<foundation::Result<std::vector<Evidence>>> proofWorker(Permit pe
     if (found==permit.state->verifiers.end()) co_return foundation::fail(E::NotFound);
     co_return found->second->verify(actor,inputs,secrets,now);
 }
+
 bool owned(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/evidence" || r.path()=="/trust" || r.path().starts_with("/evidence/");
 }
+
 void scrub(gateway::HttpRequest& r) noexcept {
     r.wipeBody();r.wipeAuthorizationHeader();r.wipeCookieHeader();r.wipeTargetQuery();
 }
+
 struct Scrub final {gateway::HttpRequest& request;~Scrub(){scrub(request);}};
+
 gateway::HttpResponse response(int status,json::value body){
     gateway::HttpResponse out{status,gateway::Headers{{"content-type","application/json"}},json::serialize(body)};
     out.setHeader("cache-control","no-store");out.setHeader("pragma","no-cache");
     out.setHeader("x-content-type-options","nosniff");out.setHeader("referrer-policy","no-referrer");
     return out;
 }
+
 gateway::HttpResponse failure(E code,const gateway::HttpRequest& r){
     gateway::HttpResponse out{foundation::errorHttpStatus(code),gateway::Headers{{"content-type","application/json"}},
         foundation::toClientJson(foundation::Error{code},r.correlation().value())};
@@ -81,6 +96,7 @@ gateway::HttpResponse failure(E code,const gateway::HttpRequest& r){
     if(code==E::AuthenticationRequired) out.setHeader("www-authenticate","Bearer");
     return out;
 }
+
 json::array recordsJson(const std::vector<Evidence>& records){
     json::array items;
     for(const auto& item:records){
@@ -93,12 +109,14 @@ json::array recordsJson(const std::vector<Evidence>& records){
     }
     return items;
 }
+
 struct ProofInput final {
     std::string provider;
     foundation::SecretString challenge;
     idp::AttributeMap inputs;
     idp::SecretAttributeMap secrets;
 };
+
 foundation::Result<ProofInput> parse(gateway::HttpRequest& r,bool verify){
     if(r.body().empty() || r.body().size()>96U*1024U) return foundation::fail(E::InvalidArgument);
     boost::system::error_code ec;
@@ -151,19 +169,24 @@ public:
     std::shared_ptr<WorkerState> state;
     asio::thread_pool pool;
 };
+
 CoroutineEvidenceAdapter::CoroutineEvidenceAdapter(gateway::http::CoroutineHttpHandler& fallback,
     gateway::TokenBucketRateLimiter& limiter,const foundation::ClockSource& clock,
     std::vector<std::unique_ptr<EvidenceVerifier>> verifiers,trust::TrustPolicy policy,
     Authenticate authenticate,Store store)
     :m_impl(std::make_unique<Impl>(std::move(verifiers))),m_fallback(&fallback),m_limiter(&limiter),
     m_clock(&clock),m_policy(std::move(policy)),m_authenticate(std::move(authenticate)),m_store(std::move(store)){}
+
 CoroutineEvidenceAdapter::~CoroutineEvidenceAdapter()=default;
+
 bool CoroutineEvidenceAdapter::nativeEnabledFor(const gateway::HttpRequest& r)const noexcept{
     return owned(r)||m_fallback->nativeEnabledFor(r);
 }
+
 gateway::HttpResponse CoroutineEvidenceAdapter::handle(gateway::HttpRequest r){
     scrub(r);return failure(E::Unavailable,r);
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineEvidenceAdapter::handleAsync(gateway::HttpRequest r){
     if(!owned(r)){
         if(m_fallback->nativeEnabledFor(r)) co_return co_await m_fallback->handleAsync(std::move(r));

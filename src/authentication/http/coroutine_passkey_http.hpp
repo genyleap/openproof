@@ -30,6 +30,7 @@ import openproof.session;
 import openproof.authentication;
 
 namespace openproof::authentication::http {
+
 class CoroutinePasskeyProvider final : public identity::provider::AuthenticationProvider,
     public identity::provider::CoroutineAuthenticationProvider {
 public:

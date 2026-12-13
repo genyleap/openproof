@@ -23,6 +23,7 @@ module;
 module openproof.application;
 
 namespace openproof::application {
+
 namespace {
 
 [[nodiscard]] bool validIdentifier(std::string_view value) noexcept
@@ -181,13 +182,21 @@ foundation::Result<Application> Application::restore(
 }
 
 const ApplicationId& Application::id() const noexcept { return m_id; }
+
 const identity::core::OrganizationId& Application::owner() const noexcept { return m_owner; }
+
 std::string_view Application::identifier() const noexcept { return m_identifier; }
+
 std::string_view Application::displayName() const noexcept { return m_displayName; }
+
 Environment Application::environment() const noexcept { return m_environment; }
+
 ApplicationStatus Application::status() const noexcept { return m_status; }
+
 foundation::Instant Application::createdAt() const noexcept { return m_createdAt; }
+
 foundation::Instant Application::updatedAt() const noexcept { return m_updatedAt; }
+
 bool Application::permitsAuthorization() const noexcept
 { return applicationPermitsAuthorization(m_status); }
 

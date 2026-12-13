@@ -36,23 +36,32 @@ import openproof.foundation;
 import openproof.security;
 
 namespace openproof::authentication::http {
+
 namespace {
 
 namespace json = boost::json;
+
 namespace idp = identity::provider;
 
 constexpr std::string_view kContinuationCookie{"__Host-openproof-web3-continuation"};
+
 constexpr std::string_view kBindingCookie{"__Host-openproof-web3-binding"};
+
 constexpr std::string_view kTransactionCookie{"__Host-openproof-web3-transaction"};
+
 constexpr std::string_view kChallengeCookie{"__Host-openproof-web3-challenge"};
+
 constexpr std::string_view kModeCookie{"__Host-openproof-web3-mode"};
+
 constexpr std::string_view kAuthenticationHandoffCookie{
     "__Host-openproof-web3-auth-handoff"};
+
 constexpr std::size_t kMaximumBody = 16U * 1024U;
 
 // Native Web3 verification suspends for provider RPC and PostgreSQL. Neither
 // a full Cookie header nor a raw SIWE signature should remain in the request
 // buffer after credentials have acquired their own scoped owners.
+
 class SensitiveWeb3RequestGuard final {
 public:
     explicit SensitiveWeb3RequestGuard(gateway::HttpRequest& request) noexcept
@@ -72,6 +81,7 @@ private:
 // Owns a borrowed pointer only while the Result<json::object> owner is alive.
 // Wipe parsed copies of one-time browser tickets and SIWE credentials before
 // any coroutine suspension as well as on all exceptions and early returns.
+
 class SensitiveWeb3ParsedGuard final {
 public:
     explicit SensitiveWeb3ParsedGuard(json::object* body) noexcept : m_body(body) {}
@@ -658,6 +668,7 @@ gateway::HttpResponse Web3AuthenticationHttpApi::complete(
 // handoff; connection routes still require their native dependencies.
 // An unrelated downstream request is native only when the next handler also
 // explicitly advertises native support for that same request.
+
 bool Web3AuthenticationHttpApi::nativeEnabledFor(
     const gateway::HttpRequest& request) const noexcept
 {

@@ -33,6 +33,7 @@ namespace openproof::storage::postgres {
 // coroutine frames complete and connect it only to a dedicated async stack.
 // The configured SQL deadline includes waiting for a lease, connection/reset
 // and the complete multi-statement transaction, without restarting clocks.
+
 class CoroutinePostgresAuthenticationTransactionStore final
     : public identity::provider::AuthenticationTransactionStore,
       public identity::provider::CoroutineAuthenticationTransactionStore {

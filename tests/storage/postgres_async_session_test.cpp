@@ -14,11 +14,16 @@
 #include <utility>
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace pg = openproof::storage::postgres::async_detail;
+
 using namespace std::chrono_literals;
+
 constexpr auto kDigestA =
     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
 constexpr auto kDigestB =
     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
@@ -121,6 +126,7 @@ asio::awaitable<void> boundaryAndInvalidDigest(
     untouched = current.has_value() && (*current)[6] == "0"
         && (*current)[10] == "1000" && conn->reusable();
 }
+
 asio::awaitable<void> revokeAndBulkRevoke(
     std::string connectionString, bool& revoked, bool& idempotent,
     bool& absentDenied, bool& bulkIsolated)

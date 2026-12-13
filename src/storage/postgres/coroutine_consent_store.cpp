@@ -30,15 +30,23 @@
 import openproof.client;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace core = identity::core;
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Params = std::vector<std::optional<std::string>>;
+
 using Row = Params;
 
 constexpr std::size_t kMaximumGrants = 256U;
+
 constexpr std::size_t kMaximumScopes = 256U;
+
 constexpr std::size_t kMaximumRows = 4096U;
 
 foundation::Duration remaining(Clock::time_point deadline)
@@ -112,6 +120,7 @@ CoroutineConsentStore::CoroutineConsentStore(asio::any_io_executor executor,
         std::move(tenant), capacity, acquireTimeout, connectTimeout, queryTimeout))
 {
 }
+
 CoroutineConsentStore::~CoroutineConsentStore() = default;
 
 asio::awaitable<foundation::Result<CoroutineConsentStore::Listing>>

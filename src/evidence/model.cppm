@@ -29,6 +29,7 @@ import openproof.identity.provider;
 export namespace openproof::evidence {
 
 struct EvidenceIdTag {};
+
 using EvidenceId = foundation::StrongId<EvidenceIdTag>;
 
 enum class EvidenceStatus {

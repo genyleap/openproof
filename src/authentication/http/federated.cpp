@@ -33,17 +33,27 @@ module openproof.authentication.federated.http;
 import openproof.security;
 
 namespace openproof::authentication::http {
+
 namespace {
 
 namespace json = boost::json;
+
 namespace idp = identity::provider;
+
 constexpr std::string_view kContinuationCookie = "__Host-openproof-federation-continuation";
+
 constexpr std::string_view kBindingCookie = "__Host-openproof-federation-binding";
+
 constexpr std::string_view kTransactionCookie = "__Host-openproof-federation-transaction";
+
 constexpr std::string_view kChallengeCookie = "__Host-openproof-federation-challenge";
+
 constexpr std::string_view kReturnCookie = "__Host-openproof-federation-return";
+
 constexpr std::string_view kModeCookie = "__Host-openproof-federation-mode";
+
 constexpr std::size_t kMaximumCallbackBody = 1024U * 1024U;
+
 constexpr std::size_t kMaximumHandoffBody = 16U * 1024U;
 
 [[nodiscard]] std::string cookie(std::string_view name, std::string_view value,

@@ -28,6 +28,7 @@ module openproof.oidc;
 import openproof.identity.provider;
 
 namespace openproof::oidc {
+
 namespace {
 
 [[nodiscard]] bool validPort(std::string_view value) noexcept
@@ -128,51 +129,63 @@ namespace {
 }
 
 Issuer::Issuer(const Issuer& other) : m_value(other.m_value) {}
+
 Issuer::Issuer(Issuer&& other) : m_value(std::move(other.m_value)) {}
+
 Issuer& Issuer::operator=(const Issuer& other)
 {
     if (this != &other) m_value = other.m_value;
     return *this;
 }
+
 Issuer& Issuer::operator=(Issuer&& other)
 {
     if (this != &other) m_value = std::move(other.m_value);
     return *this;
 }
+
 Issuer::~Issuer() {}
 
 OidcPolicy::OidcPolicy(const OidcPolicy& other)
     : m_idTokenLifetime(other.m_idTokenLifetime) {}
+
 OidcPolicy::OidcPolicy(OidcPolicy&& other)
     : m_idTokenLifetime(other.m_idTokenLifetime) {}
+
 OidcPolicy& OidcPolicy::operator=(const OidcPolicy& other)
 {
     if (this != &other) m_idTokenLifetime = other.m_idTokenLifetime;
     return *this;
 }
+
 OidcPolicy& OidcPolicy::operator=(OidcPolicy&& other)
 {
     if (this != &other) m_idTokenLifetime = other.m_idTokenLifetime;
     return *this;
 }
+
 OidcPolicy::~OidcPolicy() {}
 
 PublishedVerificationJwk::PublishedVerificationJwk(
     const PublishedVerificationJwk& other) : m_json(other.m_json), m_keyId(other.m_keyId) {}
+
 PublishedVerificationJwk::PublishedVerificationJwk(
     PublishedVerificationJwk&& other) : m_json(std::move(other.m_json)), m_keyId(std::move(other.m_keyId)) {}
+
 PublishedVerificationJwk& PublishedVerificationJwk::operator=(
     const PublishedVerificationJwk& other)
 {
     if (this != &other) { m_json = other.m_json; m_keyId = other.m_keyId; }
     return *this;
 }
+
 PublishedVerificationJwk& PublishedVerificationJwk::operator=(
     PublishedVerificationJwk&& other)
 {
     if (this != &other) { m_json = std::move(other.m_json); m_keyId = std::move(other.m_keyId); }
     return *this;
 }
+
 PublishedVerificationJwk::~PublishedVerificationJwk() {}
 
 PublishedVerificationJwk::PublishedVerificationJwk(std::string json, std::string keyId)
@@ -191,6 +204,7 @@ foundation::Result<PublishedVerificationJwk> PublishedVerificationJwk::create(
 }
 
 Issuer::Issuer(std::string value) : m_value(std::move(value)) {}
+
 foundation::Result<Issuer> Issuer::create(std::string value)
 {
     if (value.empty() || value.size() > 512U || value.back() == '/'
@@ -205,9 +219,11 @@ foundation::Result<Issuer> Issuer::create(std::string value)
     }
     return Issuer{std::move(value)};
 }
+
 std::string_view Issuer::value() const noexcept { return m_value; }
 
 OidcPolicy::OidcPolicy(foundation::Duration lifetime) : m_idTokenLifetime(lifetime) {}
+
 foundation::Result<OidcPolicy> OidcPolicy::create(foundation::Duration lifetime)
 {
     if (lifetime <= foundation::Duration::zero() || lifetime > std::chrono::hours{1}) {
@@ -216,6 +232,7 @@ foundation::Result<OidcPolicy> OidcPolicy::create(foundation::Duration lifetime)
     }
     return OidcPolicy{lifetime};
 }
+
 foundation::Duration OidcPolicy::idTokenLifetime() const noexcept { return m_idTokenLifetime; }
 
 OpenIdProvider::OpenIdProvider(

@@ -21,10 +21,15 @@ import openproof.security;
 import openproof.telemetry;
 
 namespace client = openproof::client;
+
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace security = openproof::security;
+
 namespace telemetry = openproof::telemetry;
 
 namespace {

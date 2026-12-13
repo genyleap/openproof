@@ -16,11 +16,15 @@
 #include <utility>
 #include <boost/json.hpp>
 #include "account_pages.hpp"
+
 import openproof.security;
 
 namespace openproof::account::http {
+
 namespace json=boost::json;
+
 namespace {
+
 gateway::HttpResponse jsonResponse(int status,json::value value)
 {
     gateway::HttpResponse response{status, gateway::Headers{{"content-type","application/json"}},json::serialize(value)};
@@ -353,6 +357,5 @@ if(copyRecovery)copyRecovery.addEventListener('click',async()=>{
             + "'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     return response;
 }
-
 
 }

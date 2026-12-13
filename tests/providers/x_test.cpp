@@ -11,7 +11,9 @@ import openproof.provider.x;
 namespace {
 
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace xProvider = openproof::provider::x;
 
 [[nodiscard]] fnd::SecretString derivationKey()

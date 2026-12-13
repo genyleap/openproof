@@ -15,10 +15,15 @@ import openproof.organization;
 namespace {
 
 namespace admin = openproof::administration;
+
 namespace cred = openproof::credentials;
+
 namespace core = openproof::identity::core;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace org = openproof::organization;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};

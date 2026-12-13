@@ -19,6 +19,7 @@
 // Transport-only monotonic deadline arithmetic. Kept independent of the
 // OpenProof named modules so this exact function can be compiled and tested
 // without rebuilding the heavyweight Beast/TLS module.
+
 namespace openproof::gateway::http::detail {
 
 [[nodiscard]] inline std::chrono::steady_clock::time_point

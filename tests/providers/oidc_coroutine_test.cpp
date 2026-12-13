@@ -15,9 +15,13 @@ import openproof.identity.provider;
 import openproof.provider.oidc;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace oidc = openproof::provider::oidc;
 
 [[nodiscard]] auto configuration()
@@ -108,6 +112,7 @@ TEST(OidcCoroutineProviderTest, InvalidStateRejectedBeforeNetwork)
 {
     verifyInvalidCallback(true, true);
 }
+
 TEST(OidcCoroutineProviderTest, SynchronousStartAndCompletionFailClosed)
 {
     auto configured=configuration();

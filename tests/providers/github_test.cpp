@@ -15,6 +15,7 @@ import openproof.provider.github;
 namespace {
 
 namespace fnd = openproof::foundation;
+
 namespace github = openproof::provider::github;
 
 [[nodiscard]] fnd::SecretString derivationKey()

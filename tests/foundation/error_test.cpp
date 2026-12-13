@@ -49,6 +49,7 @@ TEST(ErrorTest, WithInternalDetailPreservesClientFacingFields)
 
 // The client envelope is a security boundary, not a formatting detail: the
 // operator-only diagnostic must not cross it.
+
 TEST(ErrorTest, ClientJsonNeverLeaksInternalDetail)
 {
     const fnd::Error error{fnd::ErrorCode::AuthenticationRequired,
@@ -114,6 +115,7 @@ TEST(ErrorTest, EveryCodeHasStableNameAndStatus)
 // Distinguishing "no such account" from "wrong credential" is an account
 // enumeration oracle. The two client-facing messages must not diverge in a way
 // that reveals which happened.
+
 TEST(ErrorTest, AuthenticationFailuresDoNotRevealWhichCheckFailed)
 {
     const fnd::Error required{fnd::ErrorCode::AuthenticationRequired};

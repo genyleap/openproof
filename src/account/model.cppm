@@ -29,6 +29,7 @@ import openproof.identity.core;
 export namespace openproof::account {
 
 struct VerificationIdTag {};
+
 using VerificationId = foundation::StrongId<VerificationIdTag>;
 
 enum class VerificationPurpose : std::uint8_t {

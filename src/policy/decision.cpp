@@ -372,10 +372,14 @@ foundation::Result<RolePolicyRule> RolePolicyRule::create(
 }
 
 const Action& RolePolicyRule::action() const noexcept { return m_action; }
+
 const Resource& RolePolicyRule::resource() const noexcept { return m_resource; }
+
 const std::vector<Role>& RolePolicyRule::requiredRoles() const noexcept
 { return m_requiredRoles; }
+
 RoleMatchMode RolePolicyRule::roleMatch() const noexcept { return m_roleMatch; }
+
 identity::provider::AssuranceLevel
 RolePolicyRule::minimumAssurance() const noexcept { return m_minimumAssurance; }
 

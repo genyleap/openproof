@@ -31,6 +31,7 @@ module openproof.telemetry;
 import openproof.security;
 
 namespace openproof::telemetry {
+
 namespace {
 
 [[nodiscard]] bool validMetricName(std::string_view name) noexcept
@@ -263,8 +264,11 @@ foundation::Result<TraceContext> TraceContext::generate(bool sampled)
 
 std::string TraceContext::traceParent() const
 { return std::string{"00-"} + m_traceId + "-" + m_spanId + (m_sampled ? "-01" : "-00"); }
+
 std::string_view TraceContext::traceId() const noexcept { return m_traceId; }
+
 std::string_view TraceContext::spanId() const noexcept { return m_spanId; }
+
 bool TraceContext::sampled() const noexcept { return m_sampled; }
 
 SpanRecord::SpanRecord(TraceContext context, std::optional<std::string> parentSpanId,
@@ -273,12 +277,19 @@ SpanRecord::SpanRecord(TraceContext context, std::optional<std::string> parentSp
     : m_context(std::move(context)), m_parentSpanId(std::move(parentSpanId)),
       m_name(std::move(name)), m_startedAt(startedAt), m_endedAt(endedAt),
       m_outcome(std::move(outcome)), m_attributes(std::move(attributes)) {}
+
 const TraceContext& SpanRecord::context() const noexcept { return m_context; }
+
 const std::optional<std::string>& SpanRecord::parentSpanId() const noexcept { return m_parentSpanId; }
+
 std::string_view SpanRecord::name() const noexcept { return m_name; }
+
 foundation::Instant SpanRecord::startedAt() const noexcept { return m_startedAt; }
+
 foundation::Instant SpanRecord::endedAt() const noexcept { return m_endedAt; }
+
 std::string_view SpanRecord::outcome() const noexcept { return m_outcome; }
+
 const Labels& SpanRecord::attributes() const noexcept { return m_attributes; }
 
 void InMemorySpanSink::record(SpanRecord span)
@@ -286,6 +297,7 @@ void InMemorySpanSink::record(SpanRecord span)
     const std::lock_guard<std::mutex> guard{m_mutex};
     m_spans.push_back(std::move(span));
 }
+
 std::vector<SpanRecord> InMemorySpanSink::spans() const
 {
     const std::lock_guard<std::mutex> guard{m_mutex};
@@ -321,7 +333,9 @@ Span& Span::operator=(Span&& other) noexcept
 }
 
 Span::~Span() { finish("abandoned"); }
+
 const TraceContext& Span::context() const noexcept { return m_context.value(); }
+
 void Span::end(std::string outcome) { finish(std::move(outcome)); }
 
 void Span::finish(std::string outcome) noexcept

@@ -28,6 +28,7 @@ namespace openproof::storage::postgres::async_detail {
 // there is no sync compatibility wait, borrowed PGresult, or thread offload.
 // Domain-level Session::restore and AuthenticationService wiring remain
 // separate pending migrations. Only approved fixed table identifiers exist.
+
 class AsyncSessionSql final {
 public:
     enum class Table { Production, TemporaryTest };

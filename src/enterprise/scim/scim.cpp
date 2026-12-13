@@ -28,7 +28,9 @@ module openproof.enterprise.scim;
 import openproof.security;
 
 namespace openproof::enterprise::scim {
+
 namespace {
+
 using namespace std::chrono_literals;
 
 [[nodiscard]] bool validText(std::string_view value, std::size_t maximum) noexcept
@@ -85,11 +87,17 @@ foundation::Result<UserRecord> UserRecord::create(
 }
 
 const identity::core::IdentityId& UserRecord::identity() const noexcept { return m_identity; }
+
 const identity::core::OrganizationId& UserRecord::organization() const noexcept { return m_organization; }
+
 std::string_view UserRecord::userName() const noexcept { return m_userName; }
+
 const std::optional<std::string>& UserRecord::externalId() const noexcept { return m_externalId; }
+
 foundation::Instant UserRecord::createdAt() const noexcept { return m_createdAt; }
+
 foundation::Instant UserRecord::updatedAt() const noexcept { return m_updatedAt; }
+
 foundation::Status UserRecord::rename(std::string userName,
                                       std::optional<std::string> externalId,
                                       foundation::Instant now)
@@ -125,11 +133,17 @@ foundation::Result<GroupRecord> GroupRecord::create(
 }
 
 const GroupId& GroupRecord::id() const noexcept { return m_id; }
+
 const identity::core::OrganizationId& GroupRecord::organization() const noexcept { return m_organization; }
+
 std::string_view GroupRecord::displayName() const noexcept { return m_displayName; }
+
 const std::optional<std::string>& GroupRecord::externalId() const noexcept { return m_externalId; }
+
 foundation::Instant GroupRecord::createdAt() const noexcept { return m_createdAt; }
+
 foundation::Instant GroupRecord::updatedAt() const noexcept { return m_updatedAt; }
+
 foundation::Status GroupRecord::rename(std::string displayName,
                                        std::optional<std::string> externalId,
                                        foundation::Instant now)

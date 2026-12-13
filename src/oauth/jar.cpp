@@ -102,6 +102,7 @@ foundation::Instant ClientRequestSigningKey::updatedAt() const noexcept
 JarService::JarService(ClientRequestSigningKeyStore& keys, JarReplayStore& replays,
                        const foundation::ClockSource& clock)
     : m_keys(&keys), m_replays(&replays), m_clock(&clock) {}
+
 foundation::Status JarService::registerKey(
     const client::ClientId& clientId, std::string keyId, std::string publicKeyPem)
 {
@@ -117,10 +118,12 @@ foundation::Status JarService::registerKey(
     }
     return m_keys->save(std::move(key).value());
 }
+
 foundation::Status JarService::removeKey(const client::ClientId& clientId)
 {
     return m_keys->remove(clientId);
 }
+
 foundation::Result<ClientRequestSigningKey> JarService::key(
     const client::ClientId& clientId) const
 {
@@ -134,6 +137,7 @@ foundation::Result<ClientRequestSigningKey> JarService::key(
     }
     return foundation::Result<ClientRequestSigningKey>{std::move(found->value())};
 }
+
 foundation::Result<security::VerifiedCompactJws> JarService::verify(
     const client::ClientId& clientId, std::string_view compactJwt) const
 {
@@ -143,6 +147,7 @@ foundation::Result<security::VerifiedCompactJws> JarService::verify(
     }
     return security::verifyRs256Jwt(registered->publicKeyPem(), compactJwt);
 }
+
 foundation::Status JarService::consumeReplay(
     const client::ClientId& clientId, std::string_view jwtId,
     foundation::Instant issuedAt, foundation::Instant expiresAt)

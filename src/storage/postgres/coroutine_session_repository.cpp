@@ -33,14 +33,18 @@ import openproof.identity.core;
 import openproof.session;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
 
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
 
 // An operation must consume the same budget for pool admission, connection
 // (including DISCARD ALL) and SQL. An expired budget may not start new I/O.
+
 [[nodiscard]] std::chrono::milliseconds remaining(Deadline deadline)
 {
     const auto budget = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -74,6 +78,7 @@ captureSessionRecord(const session::Session& value)
 // The identity lock precedes the password/link lock, matching reset.
 // The second READ COMMITTED statement sees changes committed while
 // waiting for the owner lock. Locks survive through session persistence.
+
 asio::awaitable<bool> lockPasswordGeneration(
     async_detail::AsyncConnection& connection,const async_detail::AsyncSessionSql::NewSession& row,
     const CoroutinePostgresSessionRepository::PasswordFence& fence,Deadline deadline)

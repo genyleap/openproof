@@ -16,8 +16,11 @@
 #include <vector>
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace pg = openproof::storage::postgres::async_detail;
+
 using namespace std::chrono_literals;
 
 [[nodiscard]] std::string digest(char nibble)
@@ -227,7 +230,6 @@ TEST(AsyncRecoveryCodeSqlTest, FailedInsertPoisonsLeaseInsteadOfCommitting)
     ASSERT_NO_THROW(done.get());
     EXPECT_TRUE(poisoned);
 }
-
 
 TEST(AsyncRecoveryCodeSqlTest, NativeEligibilityRequiresLocalConnectionTotpAndActiveIdentity)
 {

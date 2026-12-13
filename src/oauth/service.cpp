@@ -26,6 +26,7 @@ module;
 module openproof.oauth;
 
 namespace openproof::oauth {
+
 namespace {
 
 [[nodiscard]] bool verifierCharacter(char symbol) noexcept
@@ -41,27 +42,33 @@ AuthorizationCodeKey::AuthorizationCodeKey(AuthorizationCodeKey&& other) noexcep
     : m_key(std::move(other.m_key))
 {
 }
+
 AuthorizationCodeKey& AuthorizationCodeKey::operator=(AuthorizationCodeKey&& other) noexcept
 {
     if (this != &other) m_key = std::move(other.m_key);
     return *this;
 }
+
 AuthorizationCodeKey::~AuthorizationCodeKey() {}
 
 RedeemedAuthorization::RedeemedAuthorization(const RedeemedAuthorization& other)
     : m_code(other.m_code) {}
+
 RedeemedAuthorization::RedeemedAuthorization(RedeemedAuthorization&& other)
     : m_code(std::move(other.m_code)) {}
+
 RedeemedAuthorization& RedeemedAuthorization::operator=(const RedeemedAuthorization& other)
 {
     if (this != &other) m_code = other.m_code;
     return *this;
 }
+
 RedeemedAuthorization& RedeemedAuthorization::operator=(RedeemedAuthorization&& other)
 {
     if (this != &other) m_code = std::move(other.m_code);
     return *this;
 }
+
 RedeemedAuthorization::~RedeemedAuthorization() {}
 
 AuthorizationCodeKey::AuthorizationCodeKey(foundation::SecretString key)
@@ -83,14 +90,23 @@ RedeemedAuthorization::RedeemedAuthorization(AuthorizationCode code)
     : m_code(std::move(code))
 {
 }
+
 const client::ClientId& RedeemedAuthorization::clientId() const noexcept { return m_code.clientId(); }
+
 const identity::core::IdentityId& RedeemedAuthorization::identity() const noexcept { return m_code.identity(); }
+
 const std::vector<client::Scope>& RedeemedAuthorization::scopes() const noexcept { return m_code.scopes(); }
+
 const std::optional<std::string>& RedeemedAuthorization::nonce() const noexcept { return m_code.nonce(); }
+
 const std::optional<std::string>& RedeemedAuthorization::resource() const noexcept { return m_code.resource(); }
+
 const identity::provider::ProviderId& RedeemedAuthorization::provider() const noexcept { return m_code.provider(); }
+
 identity::provider::AssuranceLevel RedeemedAuthorization::assurance() const noexcept { return m_code.assurance(); }
+
 const identity::provider::AuthenticationStrength& RedeemedAuthorization::strength() const noexcept { return m_code.strength(); }
+
 foundation::Instant RedeemedAuthorization::authenticatedAt() const noexcept { return m_code.authenticatedAt(); }
 
 AuthorizationService::AuthorizationService(

@@ -9,9 +9,13 @@
 #include "../../src/operations/http/coroutine_health_http.hpp"
 
 namespace {
+
 namespace asio=boost::asio;
+
 namespace fnd=openproof::foundation;
+
 namespace gw=openproof::gateway;
+
 namespace ops=openproof::operations::http;
 
 class Fallback final : public gw::http::CoroutineHttpHandler {
@@ -74,6 +78,7 @@ TEST(NativeHealthTest, ReadinessAwaitsDependencyAndLivenessNeverTouchesStorage)
     EXPECT_EQ(fallback.syncCalls,0);
     EXPECT_EQ(fallback.asyncCalls,1);
 }
+
 TEST(NativeHealthTest, MissingProbeFailsClosed)
 {
     Fallback fallback;

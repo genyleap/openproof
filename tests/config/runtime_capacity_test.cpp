@@ -8,6 +8,7 @@
 #include <vector>
 
 namespace {
+
 namespace capacity = openproof::app::runtime_capacity;
 
 TEST(RuntimeCapacityTest, StrictQuotaParsingAndBoundedWorkers)

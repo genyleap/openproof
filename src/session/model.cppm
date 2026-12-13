@@ -28,6 +28,7 @@ import openproof.security;
 export namespace openproof::session {
 
 struct SessionIdTag {};
+
 using SessionId = foundation::StrongId<SessionIdTag>;
 
 /** @brief Server-keyed fingerprint of an opaque bearer token. */

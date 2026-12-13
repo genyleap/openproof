@@ -15,6 +15,7 @@ import openproof.foundation;
 import openproof.observability;
 
 namespace fnd = openproof::foundation;
+
 namespace obs = openproof::observability;
 
 namespace {
@@ -190,6 +191,7 @@ TEST(LogLevelTest, NamesAreStable)
 
 // The redaction claim, checked at compile time: a LogField cannot be built from
 // a Secret, so a credential cannot reach a log record by mistake.
+
 template <typename T>
 concept LoggableAsText = requires(T&& value) { obs::LogField::text("key", std::forward<T>(value)); };
 

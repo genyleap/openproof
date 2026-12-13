@@ -32,11 +32,17 @@ import openproof.foundation;
 import openproof.security;
 
 namespace openproof::authentication::http {
+
 namespace {
+
 namespace idp = identity::provider;
+
 namespace asio = boost::asio;
+
 namespace json = boost::json;
+
 using Parameters = std::map<std::string, std::string, std::less<>>;
+
 class SensitiveQueryValues final {
 public:
     explicit SensitiveQueryValues(Parameters& values) noexcept : m_values(values) {}
@@ -52,15 +58,21 @@ private:
 };
 
 constexpr std::string_view kContinuationCookie = "__Host-openproof-federation-continuation";
+
 constexpr std::string_view kBindingCookie = "__Host-openproof-federation-binding";
+
 constexpr std::string_view kTransactionCookie = "__Host-openproof-federation-transaction";
+
 constexpr std::string_view kChallengeCookie = "__Host-openproof-federation-challenge";
+
 constexpr std::string_view kReturnCookie = "__Host-openproof-federation-return";
+
 constexpr std::string_view kModeCookie = "__Host-openproof-federation-mode";
 
 // Cover early rate-limit, parser and provider failures as well as successful
 // redirects. Request-owned bearer/cookie/query bytes must not be left in an
 // ordinary string allocation after a native HTTP coroutine returns.
+
 class SensitiveFederatedStartRequestGuard final {
 public:
     explicit SensitiveFederatedStartRequestGuard(gateway::HttpRequest& request)
@@ -78,7 +90,6 @@ private:
     gateway::HttpRequest& m_request;
 };
 
-
 [[nodiscard]] bool isStart(const gateway::HttpRequest& request) noexcept
 {
     return request.method() == gateway::HttpMethod::Get
@@ -89,6 +100,7 @@ private:
 {
     return request.method()==gateway::HttpMethod::Get && request.path()=="/account/connections/start";
 }
+
 [[nodiscard]] bool isHandoff(const gateway::HttpRequest& request) noexcept
 {
     return request.path()=="/account/connections/handoff";

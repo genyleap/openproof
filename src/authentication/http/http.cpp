@@ -34,17 +34,24 @@ module openproof.authentication.http;
 import openproof.security;
 
 namespace openproof::authentication::http {
+
 namespace {
 
 namespace json = boost::json;
+
 namespace idp = identity::provider;
+
 constexpr std::size_t kMaximumAuthBody = 16U * 1024U;
+
 constexpr std::string_view kPreauthCookie = "__Host-openproof-preauth";
+
 constexpr std::string_view kBindingCookie = "__Host-openproof-preauth-binding";
+
 constexpr std::string_view kSubjectCookie = "__Host-openproof-preauth-subject";
 
 // HMAC input contains a browser-bound secret. Explicit RAII wiping covers
 // exceptions and any early return, not only the successful digest path.
+
 class SensitiveBindingMaterialGuard final {
 public:
     explicit SensitiveBindingMaterialGuard(std::string& value) noexcept
@@ -63,6 +70,7 @@ private:
 // Native authentication may deny requests before extracting their credentials
 // or suspend for database/provider I/O. Neither request-owned headers nor the
 // raw JSON password body should survive in an unprotected string buffer.
+
 class SensitiveAuthRequestGuard final {
 public:
     explicit SensitiveAuthRequestGuard(gateway::HttpRequest& request) noexcept
@@ -82,6 +90,7 @@ private:
 
 // This guard MUST be constructed after the parsed JSON owner so its
 // destructor wipes parsed credentials before that owner is destroyed.
+
 class SensitiveParsedAuthSecretsGuard final {
 public:
     explicit SensitiveParsedAuthSecretsGuard(json::object* object) noexcept
@@ -108,6 +117,7 @@ private:
 // Validated std::string and optional<std::string> copies need their own
 // erasure on early returns, including a missing/invalid cookie after a valid
 // password has already been parsed.
+
 class SensitiveAuthCopyGuard final {
 public:
     explicit SensitiveAuthCopyGuard(std::string* value) noexcept
@@ -355,6 +365,7 @@ gateway::HttpResponse AuthenticationHttpApi::handle(gateway::HttpRequest request
 
 // The leaf owns only native password challenge and proof verification.
 // The runtime composes session mutations and recovery issuance separately.
+
 bool AuthenticationHttpApi::nativeEnabledFor(
     const gateway::HttpRequest& request) const noexcept
 {

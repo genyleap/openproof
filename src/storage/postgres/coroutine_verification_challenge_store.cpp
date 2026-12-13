@@ -28,10 +28,15 @@
 import openproof.security;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace core = identity::core;
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Params = std::vector<std::optional<std::string>>;
 
 foundation::Duration remaining(Clock::time_point deadline)
@@ -86,6 +91,7 @@ std::string publicOwnerSql(account::VerificationPurpose purpose,bool locked)
 // provenance from Deactivated status alone or the historical opi_ prefix.
 // The 48h grace covers the maximum signup policy and retained resend proofs.
 // All other known identity references must be absent before physical removal.
+
 constexpr std::string_view abandonedSignupEligibility=
     " FROM openproof.identities i "
     "JOIN openproof.identity_profiles p ON p.identity_id=i.id "

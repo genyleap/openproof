@@ -114,38 +114,71 @@ IdentityClient::IdentityClient(QObject *parent) : QObject(parent)
 }
 
 QString IdentityClient::baseUrl() const { return m_baseUrl; }
+
 QString IdentityClient::caCertificatePath() const { return m_caCertificatePath; }
+
 QString IdentityClient::oauthClientId() const { return m_oauthClientId; }
+
 QString IdentityClient::farcasterRelayUrl() const { return m_farcasterRelayUrl; }
+
 bool IdentityClient::realAuthMode() const { return m_realAuthMode; }
+
 bool IdentityClient::googleAvailable() const { return m_googleAvailable; }
+
 QStringList IdentityClient::redirectProviders() const { return m_redirectProviders; }
+
 QVariantList IdentityClient::connections() const { return m_connections; }
+
 bool IdentityClient::externalAuthActive() const { return m_externalAuthActive; }
+
 QString IdentityClient::authenticationMethod() const { return m_authenticationMethod; }
+
 QString IdentityClient::profileIdentityId() const { return m_profileIdentityId; }
+
 QString IdentityClient::profileDisplayName() const { return m_profileDisplayName; }
+
 QString IdentityClient::profileEmail() const { return m_profileEmail; }
+
 QString IdentityClient::profileLocale() const { return m_profileLocale; }
+
 QString IdentityClient::profilePicture() const { return m_profilePicture; }
+
 bool IdentityClient::profileEmailVerified() const { return m_profileEmailVerified; }
+
 bool IdentityClient::busy() const { return m_busy; }
+
 bool IdentityClient::authenticated() const { return m_authenticated; }
+
 bool IdentityClient::lastRequestSucceeded() const { return m_lastRequestSucceeded; }
+
 QString IdentityClient::statusMessage() const { return m_statusMessage; }
+
 QString IdentityClient::responseText() const { return m_responseText; }
+
 QString IdentityClient::transactionId() const { return m_transactionId; }
+
 QString IdentityClient::challengeId() const { return m_challengeId; }
+
 QString IdentityClient::farcasterMessage() const { return m_farcasterMessage; }
+
 QString IdentityClient::farcasterNonce() const { return m_farcasterNonce; }
+
 QString IdentityClient::farcasterSignerKind() const { return m_farcasterSignerKind; }
+
 QString IdentityClient::farcasterExpiresAt() const { return m_farcasterExpiresAt; }
+
 QString IdentityClient::farcasterConnectUrl() const { return m_farcasterConnectUrl; }
+
 QString IdentityClient::farcasterFid() const { return m_farcasterFid; }
+
 QString IdentityClient::farcasterUsername() const { return m_farcasterUsername; }
+
 QString IdentityClient::farcasterDisplayName() const { return m_farcasterDisplayName; }
+
 QString IdentityClient::farcasterPfpUrl() const { return m_farcasterPfpUrl; }
+
 bool IdentityClient::farcasterChallengeReady() const { return !m_farcasterMessage.isEmpty(); }
+
 bool IdentityClient::english() const { return m_english; }
 
 void IdentityClient::setEnglish(bool value)
@@ -257,7 +290,9 @@ void IdentityClient::setResult(bool success, QString detail, QString response)
 }
 
 void IdentityClient::clearOutput() { setResult(false, message("آماده", "Ready"), {}); }
+
 void IdentityClient::checkHealth() { send(Operation::Health, "GET", QStringLiteral("/health/ready")); }
+
 void IdentityClient::refreshProviders() { send(Operation::Providers, "GET", QStringLiteral("/auth/providers")); }
 
 void IdentityClient::signup(const QString &email, const QString &password, const QString &displayName)

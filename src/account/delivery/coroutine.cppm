@@ -55,7 +55,6 @@ createCoroutineWebhookVerificationDelivery(
     std::string host, std::uint16_t port, bool tls, std::string path,
     foundation::SecretString authorization, foundation::Duration timeout);
 
-
 /** Native contact issuance orchestration. Callers MUST have already verified
  * first-party session ownership, assurance, and rate limits. The storage
  * callback must atomically reserve the configured provider's subject and
@@ -98,6 +97,5 @@ private:
         VerificationPreparation::Prepared prepared,identity::core::IdentityId owner,
         VerificationPurpose purpose,Reserve& persist,identity::provider::ProviderId provider);
 };
-
 
 }

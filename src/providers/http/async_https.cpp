@@ -33,16 +33,25 @@
 #include <utility>
 
 namespace openproof::provider::http::async_detail {
+
 namespace {
+
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace wire = beast::http;
+
 namespace ssl = asio::ssl;
+
 using Tcp = asio::ip::tcp;
+
 using Clock = std::chrono::steady_clock;
 
 constexpr std::size_t kMaxRequestBody = 1024U * 1024U;
+
 constexpr std::size_t kMaxRequestHeaders = 32U;
+
 constexpr std::size_t kMaxRequestHeaderBytes = 16384U;
 
 // A resolved destination must be globally routable, not merely syntactically
@@ -50,6 +59,7 @@ constexpr std::size_t kMaxRequestHeaderBytes = 16384U;
 // answer set if even one result could route to loopback, a local network,
 // special-use Internet infrastructure or an IPv4 tunnelling address.
 // Endpoint hostname allowlisting remains a separate provider policy.
+
 [[nodiscard]] bool publiclyRoutable(const asio::ip::address& address) noexcept
 {
     if (address.is_v4()) {

@@ -10,6 +10,7 @@ import openproof.foundation;
 import openproof.identity.core;
 
 namespace fnd = openproof::foundation;
+
 namespace core = openproof::identity::core;
 
 namespace {
@@ -59,6 +60,7 @@ TEST_F(IdentityRepositoryTest, AbsentKeyIsAnEmptyOptionalNotAnError)
 
 // The property this repository exists for. A generic CRUD interface keyed only
 // by id cannot express it, which is why it was replaced.
+
 TEST_F(IdentityRepositoryTest, AnotherTenantCannotReadAnIdentity)
 {
     ASSERT_TRUE(m_repository.add(m_acme, makeIdentity("id-1")).has_value());
@@ -71,6 +73,7 @@ TEST_F(IdentityRepositoryTest, AnotherTenantCannotReadAnIdentity)
 
 // "Not found" and "not yours" must be indistinguishable, or the interface
 // becomes an oracle for which identity keys exist in other tenants.
+
 TEST_F(IdentityRepositoryTest, CrossTenantReadIsIndistinguishableFromAbsence)
 {
     ASSERT_TRUE(m_repository.add(m_acme, makeIdentity("id-1")).has_value());
@@ -133,6 +136,7 @@ TEST_F(IdentityRepositoryTest, ListingByKindIsScopedToTheOrganization)
 
 // Keys are globally unique. Permitting the same key in two tenants would make it
 // ambiguous the moment anything references it without its tenant.
+
 TEST_F(IdentityRepositoryTest, DuplicateKeysAreRejectedAcrossOrganizations)
 {
     ASSERT_TRUE(m_repository.add(m_acme, makeIdentity("shared")).has_value());
@@ -161,6 +165,7 @@ TEST_F(IdentityRepositoryTest, StatusChangesPersist)
 
 // There is no remove(). Retirement is a status change so the tombstone that
 // audit integrity depends on survives.
+
 TEST_F(IdentityRepositoryTest, DeletionIsATombstoneNotARemoval)
 {
     ASSERT_TRUE(m_repository.add(m_acme, makeIdentity("id-1")).has_value());
@@ -192,6 +197,7 @@ TEST_F(IdentityRepositoryTest, MissingIdentityCannotChangeStatus)
 
 // Domain code depends on the port, never the adapter, so persistent storage can
 // replace the in-memory implementation without changing domain consumers.
+
 TEST_F(IdentityRepositoryTest, IsUsableThroughTheAbstractPort)
 {
     const std::unique_ptr<core::IdentityRepository> repository =

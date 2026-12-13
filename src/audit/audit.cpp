@@ -28,6 +28,7 @@ module;
 module openproof.audit;
 
 namespace openproof::audit {
+
 namespace {
 
 [[nodiscard]] bool validAtom(std::string_view value, std::size_t maximum) noexcept
@@ -121,16 +122,25 @@ foundation::Result<AuditEvent> AuditEvent::create(
 }
 
 const AuditEventId& AuditEvent::id() const noexcept { return m_id; }
+
 foundation::Instant AuditEvent::occurredAt() const noexcept { return m_occurredAt; }
+
 const foundation::CorrelationId& AuditEvent::correlation() const noexcept { return m_correlation; }
+
 const std::optional<identity::core::OrganizationId>& AuditEvent::organization() const noexcept { return m_organization; }
+
 const std::optional<identity::core::IdentityId>& AuditEvent::identity() const noexcept { return m_identity; }
+
 std::string_view AuditEvent::category() const noexcept { return m_category; }
+
 std::string_view AuditEvent::action() const noexcept { return m_action; }
+
 std::string_view AuditEvent::outcome() const noexcept { return m_outcome; }
+
 const AuditFields& AuditEvent::fields() const noexcept { return m_fields; }
 
 AuditKey::AuditKey(foundation::SecretString key) : m_key(std::move(key)) {}
+
 foundation::Result<AuditKey> AuditKey::create(foundation::SecretString key)
 {
     if (key.expose().size() < 32U) {
@@ -139,6 +149,7 @@ foundation::Result<AuditKey> AuditKey::create(foundation::SecretString key)
     }
     return AuditKey{std::move(key)};
 }
+
 const foundation::SecretString& AuditKey::secret() const noexcept { return m_key; }
 
 AuditRecord::AuditRecord(std::uint64_t sequence, AuditEvent event,
@@ -146,9 +157,13 @@ AuditRecord::AuditRecord(std::uint64_t sequence, AuditEvent event,
                          security::Sha256Digest hash)
     : m_sequence(sequence), m_event(std::move(event)),
       m_previousHash(previousHash), m_hash(hash) {}
+
 std::uint64_t AuditRecord::sequence() const noexcept { return m_sequence; }
+
 const AuditEvent& AuditRecord::event() const noexcept { return m_event; }
+
 const std::optional<security::Sha256Digest>& AuditRecord::previousHash() const noexcept { return m_previousHash; }
+
 const security::Sha256Digest& AuditRecord::hash() const noexcept { return m_hash; }
 
 foundation::Result<security::Sha256Digest> computeAuditRecordHash(
@@ -236,11 +251,17 @@ foundation::Result<SecurityEvent> SecurityEvent::create(
     return SecurityEvent{std::move(id), occurredAt, std::move(correlation), severity,
                          std::move(type), std::move(fields)};
 }
+
 const AuditEventId& SecurityEvent::id() const noexcept { return m_id; }
+
 foundation::Instant SecurityEvent::occurredAt() const noexcept { return m_occurredAt; }
+
 const foundation::CorrelationId& SecurityEvent::correlation() const noexcept { return m_correlation; }
+
 SecuritySeverity SecurityEvent::severity() const noexcept { return m_severity; }
+
 std::string_view SecurityEvent::type() const noexcept { return m_type; }
+
 const AuditFields& SecurityEvent::fields() const noexcept { return m_fields; }
 
 foundation::Status InMemorySecurityEventSink::publish(SecurityEvent event)

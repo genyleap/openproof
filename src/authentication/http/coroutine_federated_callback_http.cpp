@@ -31,22 +31,33 @@ import openproof.identity.provider;
 import openproof.security;
 
 namespace openproof::authentication::http {
+
 namespace {
+
 namespace asio = boost::asio;
+
 namespace idp = identity::provider;
+
 using Parameters = std::map<std::string, std::string, std::less<>>;
 
 constexpr std::string_view kContinuation = "__Host-openproof-federation-continuation";
+
 constexpr std::string_view kBinding = "__Host-openproof-federation-binding";
+
 constexpr std::string_view kTransaction = "__Host-openproof-federation-transaction";
+
 constexpr std::string_view kChallenge = "__Host-openproof-federation-challenge";
+
 constexpr std::string_view kReturn = "__Host-openproof-federation-return";
+
 constexpr std::string_view kMode = "__Host-openproof-federation-mode";
+
 constexpr std::string_view kSession = "__Host-openproof-session";
 
 // A callback that fails parsing, cookie validation, or rate/route checks must
 // erase raw credentials just as reliably as a callback which reaches SQL.
 // This guard is scoped to the native callback route, not delegated requests.
+
 class SensitiveFederatedCallbackRequestGuard final {
 public:
     explicit SensitiveFederatedCallbackRequestGuard(gateway::HttpRequest& request)
@@ -63,7 +74,6 @@ public:
 private:
     gateway::HttpRequest& m_request;
 };
-
 
 [[nodiscard]] bool isCallback(const gateway::HttpRequest& request) noexcept
 {

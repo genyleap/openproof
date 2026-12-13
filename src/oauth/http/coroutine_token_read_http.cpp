@@ -32,33 +32,45 @@ import openproof.security;
 import openproof.client;
 
 namespace openproof::oauth::http {
+
 namespace asio=boost::asio;
+
 namespace {
+
 using E=foundation::ErrorCode;
+
 using Method=gateway::HttpMethod;
+
 bool loginRoute(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/login" && (r.method()==Method::Get || r.method()==Method::Post);
 }
+
 bool tokenRoute(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/oauth/token" && (r.method()==Method::Post || r.method()==Method::Options);
 }
+
 bool userInfoRoute(const gateway::HttpRequest& r) {
     return r.path()=="/oauth/userinfo" &&
         (r.method()==Method::Get || r.method()==Method::Post || r.method()==Method::Options);
 }
+
 bool introspectRoute(const gateway::HttpRequest& r) {
     return r.path()=="/oauth/introspect" && r.method()==Method::Post;
 }
+
 bool revokeRoute(const gateway::HttpRequest& r) {
     return r.path()=="/oauth/revoke" && r.method()==Method::Post;
 }
+
 void scrub(gateway::HttpRequest& r) noexcept {
     r.wipeAuthorizationHeader(); r.wipeCookieHeader(); r.wipeBody(); r.wipeTargetQuery();
 }
+
 struct Scrub final {
     gateway::HttpRequest& request;
     ~Scrub() { scrub(request); }
 };
+
 void secure(gateway::HttpResponse& r) {
     r.setHeader("cache-control","no-store");
     r.setHeader("pragma","no-cache");
@@ -69,16 +81,19 @@ void secure(gateway::HttpResponse& r) {
     r.setHeader("access-control-allow-headers","authorization, content-type");
     r.setHeader("access-control-max-age","600");
 }
+
 gateway::HttpResponse json(int status,foundation::JsonObjectWriter body) {
     gateway::HttpResponse r{status, gateway::Headers{{"content-type","application/json"}},body.build()};
     secure(r); return r;
 }
+
 gateway::HttpResponse fail(E code,const gateway::HttpRequest& r) {
     gateway::HttpResponse response{foundation::errorHttpStatus(code),
         gateway::Headers{{"content-type","application/json"}},
         foundation::toClientJson(foundation::Error{code},r.correlation().value())};
     secure(response); return response;
 }
+
 gateway::HttpResponse invalidBearer() {
     foundation::JsonObjectWriter body;
     body.add("error","invalid_token").add("error_description","The access token is invalid or inactive.");
@@ -87,6 +102,7 @@ gateway::HttpResponse invalidBearer() {
         "Bearer error=\"invalid_token\", error_description=\"The access token is invalid or inactive.\"");
     return response;
 }
+
 std::string joined(const std::vector<std::string>& values) {
     std::string result;
     for (const auto& v:values) {
@@ -95,6 +111,7 @@ std::string joined(const std::vector<std::string>& values) {
     }
     return result;
 }
+
 int hex(char c) {
     if (c>='0' && c<='9') return c-'0';
     if (c>='a' && c<='f') return c-'a'+10;
@@ -102,6 +119,7 @@ int hex(char c) {
     return -1;
 }
 // Decode into a wiping owner even on invalid percent encoding.
+
 foundation::Result<foundation::SecretString> decode(std::string_view input,std::size_t max) {
     std::string result;
     struct Wipe { std::string& s; ~Wipe(){ foundation::secureWipe(s.data(),s.size()); } } wipe{result};
@@ -123,6 +141,7 @@ foundation::Result<foundation::SecretString> decode(std::string_view input,std::
 }
 // Classify only the grant_type field, without copying other raw credentials.
 // The legacy token endpoint independently denies migrated grants.
+
 bool grantRoute(const gateway::HttpRequest& r,std::string_view grantType) noexcept {
     if (r.path()!="/oauth/token" || r.method()!=Method::Post || r.body().size()>16U*1024U)
         return false;
@@ -143,13 +162,17 @@ bool grantRoute(const gateway::HttpRequest& r,std::string_view grantType) noexce
     } catch (...) {}
     return false;
 }
+
 bool refreshRoute(const gateway::HttpRequest& r) noexcept {
     return grantRoute(r,"refresh_token");
 }
+
 bool codeRoute(const gateway::HttpRequest& r) noexcept {
     return grantRoute(r,"authorization_code");
 }
+
 constexpr std::string_view kDeviceGrant="urn:ietf:params:oauth:grant-type:device_code";
+
 [[nodiscard]] bool unreserved(unsigned char value) noexcept
 {
     return (value >= 'A' && value <= 'Z') || (value >= 'a' && value <= 'z')
@@ -254,10 +277,13 @@ body{background:radial-gradient(circle at 18% 0%,rgba(113,118,255,.18),transpare
 }
 
 constexpr std::string_view kBrowserDeviceCsrf="__Host-openproof-device-csrf";
+
 constexpr std::string_view kBrowserSession="__Host-openproof-session";
+
 bool deviceBrowserRoute(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/oauth/device" && (r.method()==Method::Get || r.method()==Method::Post);
 }
+
 std::optional<foundation::SecretString> browserCookie(const gateway::HttpRequest& r,std::string_view key) {
     auto header=r.header("cookie");
     if (!header) return std::nullopt;
@@ -276,10 +302,12 @@ std::optional<foundation::SecretString> browserCookie(const gateway::HttpRequest
     }
     return value;
 }
+
 struct DeviceBrowserForm final {
     std::optional<foundation::SecretString> code,csrf;
     bool approve=false;
 };
+
 foundation::Result<DeviceBrowserForm> browserForm(const gateway::HttpRequest& r) {
     const bool post=r.method()==Method::Post;
     auto input=std::string_view{r.target()};
@@ -319,6 +347,7 @@ foundation::Result<DeviceBrowserForm> browserForm(const gateway::HttpRequest& r)
     result.approve=decision && decision->expose()=="approve";
     return result;
 }
+
 gateway::HttpResponse browserPage(std::string_view nonce,std::string_view title,std::string_view content) {
     gateway::HttpResponse response{200,gateway::Headers{{"content-type","text/html; charset=utf-8"}},
         devicePage(nonce,title,content)};
@@ -329,10 +358,12 @@ gateway::HttpResponse browserPage(std::string_view nonce,std::string_view title,
     response.setHeader("content-security-policy",devicePageCsp(nonce));
     return response;
 }
+
 std::string deviceCsrfCookie(std::string_view value,int age) {
     return std::string{kBrowserDeviceCsrf}+"="+std::string{value}+
         "; Path=/; Max-Age="+std::to_string(age)+"; Secure; HttpOnly; SameSite=Lax";
 }
+
 foundation::Result<std::string> deviceCsrf(const foundation::SecretString& key,
     const session::Session& actor,std::string_view digest,std::string_view nonce) {
     const auto mac=security::hmacSha256(key,"device-browser:"+std::string{actor.id().value()}+
@@ -340,11 +371,14 @@ foundation::Result<std::string> deviceCsrf(const foundation::SecretString& key,
     if (!mac) return foundation::fail(mac.error());
     return std::string{nonce}+"."+foundation::toHex(mac.value());
 }
+
 using Parameters=std::map<std::string,std::string,std::less<>>;
+
 std::optional<std::string> optionalPar(const Parameters& values,std::string_view key) {
     auto it=values.find(key);
     return it==values.end() || it->second.empty()?std::nullopt:std::optional<std::string>{it->second};
 }
+
 foundation::Result<AuthorizationRequest> parseParAuthorization(const Parameters& values) {
     auto type=optionalPar(values,"response_type"),id=optionalPar(values,"client_id"),
         redirect=optionalPar(values,"redirect_uri"),scope=optionalPar(values,"scope"),
@@ -382,12 +416,14 @@ foundation::Result<AuthorizationRequest> parseParAuthorization(const Parameters&
         std::move(pkce).value(),optionalPar(values,"state"),optionalPar(values,"nonce"),
         age,optionalPar(values,"resource"),mode);
 }
+
 std::optional<std::string> jsonString(const boost::json::object& object,std::string_view name) {
     const auto found=object.find(name);
     if (found==object.end() || !found->value().is_string()) return std::nullopt;
     const auto& value=found->value().as_string();
     return std::string{value.data(),value.size()};
 }
+
 [[nodiscard]] foundation::Result<NativeJarAuthorization> verifyNativeJar(
     std::string_view compactJwt, const client::ClientId& expectedClient,
     std::string_view expectedAudience,std::string_view expectedKeyId,std::string_view pem,foundation::Instant now)
@@ -492,11 +528,11 @@ std::optional<std::string> jsonString(const boost::json::object& object,std::str
     return NativeJarAuthorization{std::move(request).value(),*jwtId,issuedAt,expiresAt};
 }
 
-
 bool authorizationBrowserRoute(const gateway::HttpRequest& r) noexcept {
     return (r.path()=="/oauth/authorize" && r.method()==Method::Get)
         || (r.path()=="/oauth/consent" && r.method()==Method::Post);
 }
+
 foundation::Result<Parameters> browserParameters(std::string_view input,std::size_t maximum) {
     if (input.empty() || input.size()>maximum) return foundation::fail(E::InvalidArgument);
     Parameters result;
@@ -516,17 +552,21 @@ foundation::Result<Parameters> browserParameters(std::string_view input,std::siz
     }
     return result;
 }
+
 constexpr std::string_view kLoginCsrfCookie="__Host-openproof-login-csrf";
+
 std::string loginCookie(std::string_view name,std::string_view value,int age) {
     return std::string{name}+"="+std::string{value}+
         "; Path=/; Max-Age="+std::to_string(age)+"; Secure; HttpOnly; SameSite=Lax";
 }
+
 bool validLoginTarget(std::string_view target) noexcept {
     return (target.starts_with("/oauth/authorize?") || target=="/oauth/device"
         || target.starts_with("/oauth/device?") || target=="/admin/console" || target=="/account/security")
         && target.size()<=8192U
         && std::ranges::none_of(target,[](unsigned char c){return c<0x20U || c==0x7fU;});
 }
+
 foundation::Result<std::string> loginCsrf(const foundation::SecretString& key,std::string_view target,std::string_view nonce) {
     auto digest=security::sha256(target);
     if (!digest) return foundation::fail(digest.error());
@@ -534,6 +574,7 @@ foundation::Result<std::string> loginCsrf(const foundation::SecretString& key,st
     if (!mac) return foundation::fail(mac.error());
     return std::string{nonce}+"."+foundation::toHex(mac.value());
 }
+
 gateway::HttpResponse renderLoginPage(std::string_view target,std::string_view csrf,
     const std::string& pageNonce,bool totpEnrolled,bool authenticationFailed) {
     std::string body = R"HTML(<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -580,11 +621,13 @@ button{width:100%;appearance:none;border:0;border-radius:14px;background:linear-
     response.addHeader("set-cookie", loginCookie(kLoginCsrfCookie, csrf, 600));
     return response;
 }
+
 struct LoginForm final {
     std::string target,subject;
     foundation::SecretString csrf,password;
     std::optional<foundation::SecretString> totp;
 };
+
 foundation::Result<LoginForm> parseLoginForm(gateway::HttpRequest& r) {
     const auto media=r.header("content-type");
     if (!media || (*media!="application/x-www-form-urlencoded" &&
@@ -621,14 +664,17 @@ foundation::Result<LoginForm> parseLoginForm(gateway::HttpRequest& r) {
     r.wipeBody();
     return result;
 }
+
 bool validAuthorizationTarget(std::string_view target) noexcept {
     return target.starts_with("/oauth/authorize?") && target.size()<=8192U
         && std::ranges::none_of(target,[](unsigned char c){return c<0x20U || c==0x7fU;});
 }
+
 std::string authorizationCookie(std::string_view value,int age) {
     return "__Host-openproof-consent-csrf="+std::string{value}+
         "; Path=/; Max-Age="+std::to_string(age)+"; Secure; HttpOnly; SameSite=Lax";
 }
+
 foundation::Result<std::string> authorizationCsrf(const foundation::SecretString& key,
     const session::Session& actor,std::string_view target,std::string_view nonce) {
     auto digest=security::sha256(target);
@@ -638,39 +684,49 @@ foundation::Result<std::string> authorizationCsrf(const foundation::SecretString
     if (!mac) return foundation::fail(mac.error());
     return std::string{nonce}+"."+foundation::toHex(mac.value());
 }
+
 gateway::HttpResponse browserRedirect(std::string location,int status=302) {
     gateway::HttpResponse response{status,gateway::Headers{{"location",std::move(location)},
         {"cache-control","no-store"},{"pragma","no-cache"},{"referrer-policy","no-referrer"},
         {"x-content-type-options","nosniff"}},{}};
     return response;
 }
+
 std::string authorizationParameter(std::string uri,std::string_view name,std::string_view value) {
     uri.push_back(uri.contains('?')?'&':'?');
     uri.append(percentEncode(name)).push_back('=');
     uri.append(percentEncode(value));
     return uri;
 }
+
 bool parRoute(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/oauth/par" && (r.method()==Method::Post || r.method()==Method::Options);
 }
+
 bool beginDeviceRoute(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/oauth/device_authorization" &&
         (r.method()==Method::Post || r.method()==Method::Options);
 }
+
 bool deviceRoute(const gateway::HttpRequest& r) noexcept {
     return grantRoute(r,kDeviceGrant);
 }
+
 constexpr std::string_view kExchangeGrant="urn:ietf:params:oauth:grant-type:token-exchange";
+
 constexpr std::string_view kAccessType="urn:ietf:params:oauth:token-type:access_token";
+
 bool machineRoute(const gateway::HttpRequest& r) noexcept {
     return grantRoute(r,"client_credentials") || grantRoute(r,kExchangeGrant);
 }
+
 struct MachineForm final {
     std::string clientId,audience;
     foundation::SecretString secret;
     std::optional<foundation::SecretString> subject;
     std::vector<std::string> scopes;
 };
+
 foundation::Result<MachineForm> machineForm(gateway::HttpRequest& r) {
     const auto type=r.header("content-type");
     if (!type || (*type!="application/x-www-form-urlencoded" &&
@@ -722,12 +778,14 @@ foundation::Result<MachineForm> machineForm(gateway::HttpRequest& r) {
     r.wipeBody();
     return result;
 }
+
 struct BeginDeviceForm final {
     std::string clientId;
     foundation::SecretString secret;
     std::vector<std::string> scopes;
     std::optional<std::string> resource;
 };
+
 foundation::Result<BeginDeviceForm> beginDeviceForm(gateway::HttpRequest& r) {
     const auto type=r.header("content-type");
     if (!type || (*type!="application/x-www-form-urlencoded" &&
@@ -776,10 +834,12 @@ foundation::Result<BeginDeviceForm> beginDeviceForm(gateway::HttpRequest& r) {
     r.wipeBody();
     return result;
 }
+
 struct CodeForm final {
     std::string clientId,redirectUri;
     foundation::SecretString secret,code,verifier;
 };
+
 foundation::Result<CodeForm> codeForm(gateway::HttpRequest& r) {
     const auto type=r.header("content-type");
     if (!type || (*type!="application/x-www-form-urlencoded" &&
@@ -815,10 +875,12 @@ foundation::Result<CodeForm> codeForm(gateway::HttpRequest& r) {
     r.wipeBody();
     return result;
 }
+
 struct IntrospectionForm final {
     std::string clientId;
     foundation::SecretString secret,token;
 };
+
 foundation::Result<IntrospectionForm> form(gateway::HttpRequest& r,bool requireSecret=true,bool refresh=false,bool device=false) {
     const auto type=r.header("content-type");
     if (!type || (*type!="application/x-www-form-urlencoded" &&
@@ -871,6 +933,7 @@ CoroutineTokenReadAdapter::CoroutineTokenReadAdapter(gateway::http::CoroutineHtt
       m_codeExchange(std::move(codeExchange)),m_issueMachine(std::move(issueMachine)),
       m_devicePoll(std::move(devicePoll)),m_par(std::move(par)),m_login(std::move(login)),
       m_introspectAccess(std::move(introspectAccess)),m_bearerUserInfo(std::move(bearerUserInfo)) {}
+
 bool CoroutineTokenReadAdapter::nativeEnabledFor(const gateway::HttpRequest& r) const noexcept {
     if (userInfoRoute(r)) return m_access && m_profile && m_sender;
     if (introspectRoute(r)) return m_introspectAccess || (m_access && m_client);
@@ -889,9 +952,11 @@ bool CoroutineTokenReadAdapter::nativeEnabledFor(const gateway::HttpRequest& r) 
     if (tokenRoute(r)) return true; // Unknown/malformed grants are locally rejected.
     return m_fallback->nativeEnabledFor(r);
 }
+
 gateway::HttpResponse CoroutineTokenReadAdapter::handle(gateway::HttpRequest r) {
     scrub(r); return fail(E::Unavailable,r);
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::handleAsync(gateway::HttpRequest r) {
     if (!userInfoRoute(r) && !introspectRoute(r) && !revokeRoute(r) && !refreshRoute(r) && !codeRoute(r) && !machineRoute(r) && !deviceRoute(r) && !beginDeviceRoute(r) && !deviceBrowserRoute(r) && !parRoute(r) && !authorizationBrowserRoute(r) && !loginRoute(r) && !tokenRoute(r)) {
         if (m_fallback->nativeEnabledFor(r))
@@ -951,6 +1016,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::handleAsync(ga
     }
     co_return co_await introspect(std::move(r));
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::userInfo(gateway::HttpRequest r) {
     Scrub wipe{r};
     const auto header=r.header("authorization");
@@ -1016,6 +1082,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::userInfo(gatew
     }
     co_return json(200,std::move(body));
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::introspect(gateway::HttpRequest r) {
     Scrub wipe{r};
     auto input=form(r);
@@ -1057,6 +1124,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::introspect(gat
         .add("iat",seconds(issued)).add("exp",seconds(session.absoluteExpiresAt()));
     co_return json(200,std::move(body));
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::revoke(gateway::HttpRequest r) {
     Scrub wipe{r};
     auto input=form(r,false);
@@ -1081,6 +1149,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::revoke(gateway
     secure(response);
     co_return response;
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::refresh(gateway::HttpRequest r) {
     Scrub wipe{r};
     const auto oauthError=[](int status,std::string_view code) {
@@ -1138,6 +1207,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::refresh(gatewa
         .add("scope",joined(scopes.value()));
     co_return json(200,std::move(body));
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::exchangeCode(gateway::HttpRequest r) {
     Scrub wipe{r};
     const auto oauthError=[](int status,std::string_view code) {
@@ -1205,6 +1275,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::exchangeCode(g
     if (exchanged->idToken) body.add("id_token",exchanged->idToken->expose());
     co_return json(200,std::move(body));
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::issueMachine(gateway::HttpRequest r) {
     Scrub wipe{r};
     const auto oauthError=[](int status,std::string_view code) {
@@ -1273,6 +1344,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::issueMachine(g
     if (exchange) body.add("issued_token_type",kAccessType);
     co_return json(200,std::move(body));
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::loginBrowser(gateway::HttpRequest r) {
     Scrub wipe{r};
     if (r.header("authorization")) co_return fail(E::AuthenticationFailed,r);
@@ -1329,6 +1401,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::loginBrowser(g
     response.addHeader("set-cookie",loginCookie(kLoginCsrfCookie,"",0));
     co_return response;
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::authorizeBrowser(gateway::HttpRequest r) {
     Scrub wipe{r};
     using Decision=NativeAuthorizationDecision;
@@ -1480,6 +1553,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::authorizeBrows
     if (post) response.addHeader("set-cookie",authorizationCookie("",0));
     co_return response;
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::pushAuthorization(gateway::HttpRequest r) {
     Scrub wipe{r};
     const auto oauthError=[](int status,std::string_view code) {
@@ -1563,6 +1637,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::pushAuthorizat
     body.add("request_uri",uri.expose()).add("expires_in",static_cast<std::int64_t>(90));
     co_return json(201,std::move(body));
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::deviceBrowser(gateway::HttpRequest r) {
     Scrub wipe{r};
     const bool post=r.method()==Method::Post;
@@ -1662,6 +1737,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::deviceBrowser(
     foundation::secureWipe(csrf->data(),csrf->size());
     co_return response;
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::beginDevice(gateway::HttpRequest r) {
     Scrub wipe{r};
     const auto oauthError=[](int status,std::string_view code) {
@@ -1729,6 +1805,7 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::beginDevice(ga
     }
     co_return oauthError(503,"temporarily_unavailable");
 }
+
 asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::pollDevice(gateway::HttpRequest r) {
     Scrub wipe{r};
     const auto oauthError=[](int status,std::string_view code) {

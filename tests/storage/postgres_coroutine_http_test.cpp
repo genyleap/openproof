@@ -16,10 +16,15 @@ import openproof.gateway;
 import openproof.session;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace pg = openproof::storage::postgres;
+
 using namespace std::chrono_literals;
 
 struct TestFixture {

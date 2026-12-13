@@ -31,14 +31,23 @@ import openproof.session;
 namespace {
 
 namespace auth = openproof::authentication;
+
 namespace authHttp = openproof::authentication::http;
+
 namespace cred = openproof::credentials;
+
 namespace core = openproof::identity::core;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace idp = openproof::identity::provider;
+
 namespace local = openproof::provider::local;
+
 namespace sess = openproof::session;
+
 namespace json = boost::json;
 
 constexpr fnd::Instant kNow{std::chrono::seconds{1'770'000'000}};
@@ -69,6 +78,7 @@ public:
     {co_return fnd::fail(fnd::ErrorCode::Unavailable);}
     int syncCalls{};
 };
+
 class HandoffDelegatedAccess final : public sess::DelegatedAccessAuthenticator {
 public:
     int calls{};
@@ -435,6 +445,7 @@ void expectHostCookie(const gw::HttpResponse& response, std::string_view name)
 // Test-only in-memory adapter. Never wrap a blocking provider or repository
 // in this fashion in the executable. Production uses the native PostgreSQL
 // credential verifier and atomic session service.
+
 class MemoryLocalProvider final : public idp::AuthenticationProvider,
     public idp::CoroutineAuthenticationProvider {
 public:

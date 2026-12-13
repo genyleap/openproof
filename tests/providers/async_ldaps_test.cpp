@@ -27,11 +27,17 @@
 #include <unistd.h>
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace ldap = openproof::provider::enterprise::async_detail;
+
 using Tcp = asio::ip::tcp;
+
 using Byte = unsigned char;
+
 using Bytes = std::vector<Byte>;
+
 using namespace std::chrono_literals;
 
 template <typename T, void (*Deleter)(T*)>
@@ -43,6 +49,7 @@ struct Owned final {
     T* get() const noexcept { return ptr; }
     T* ptr;
 };
+
 void freeBio(BIO* ptr) { BIO_free(ptr); }
 
 void append(Bytes& to, Byte tag, const Bytes& body)

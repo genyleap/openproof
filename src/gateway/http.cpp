@@ -50,11 +50,15 @@ module openproof.gateway.http;
 import openproof.security;
 
 namespace openproof::gateway::http {
+
 namespace {
 
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace beastHttp = beast::http;
+
 using Tcp = asio::ip::tcp;
 
 [[nodiscard]] foundation::Error networkError(std::string_view operation,
@@ -164,16 +168,27 @@ foundation::Result<ServerConfig> ServerConfig::create(
 }
 
 std::string_view ServerConfig::bindAddress() const noexcept { return m_bindAddress; }
+
 std::uint16_t ServerConfig::port() const noexcept { return m_port; }
+
 std::size_t ServerConfig::headerLimitBytes() const noexcept { return m_headerLimitBytes; }
+
 std::size_t ServerConfig::bodyLimitBytes() const noexcept { return m_bodyLimitBytes; }
+
 foundation::Duration ServerConfig::readTimeout() const noexcept { return m_readTimeout; }
+
 foundation::Duration ServerConfig::writeTimeout() const noexcept { return m_writeTimeout; }
+
 std::size_t ServerConfig::maximumConnections() const noexcept { return m_maximumConnections; }
+
 std::size_t ServerConfig::workerThreads() const noexcept { return m_workerThreads; }
+
 std::size_t ServerConfig::handlerThreads() const noexcept { return m_handlerThreads; }
+
 bool ServerConfig::trustProxyClientIp() const noexcept { return m_trustProxyClientIp; }
+
 bool ServerConfig::reactorPublicReads() const noexcept { return m_reactorPublicReads; }
+
 std::size_t ServerConfig::pendingHandlers() const noexcept { return m_pendingHandlers; }
 
 class BeastHttpServer::Implementation final {
@@ -589,11 +604,15 @@ BeastHttpServer::BeastHttpServer(HttpHandler& handler, ServerConfig config)
     : m_implementation(std::make_unique<Implementation>(handler, std::move(config)))
 {
 }
-BeastHttpServer::~BeastHttpServer() { stop(); }
-foundation::Status BeastHttpServer::start() { return m_implementation->start(); }
-void BeastHttpServer::stop() noexcept { m_implementation->stop(); }
-bool BeastHttpServer::running() const noexcept { return m_implementation->running(); }
-std::uint16_t BeastHttpServer::boundPort() const noexcept { return m_implementation->boundPort(); }
 
+BeastHttpServer::~BeastHttpServer() { stop(); }
+
+foundation::Status BeastHttpServer::start() { return m_implementation->start(); }
+
+void BeastHttpServer::stop() noexcept { m_implementation->stop(); }
+
+bool BeastHttpServer::running() const noexcept { return m_implementation->running(); }
+
+std::uint16_t BeastHttpServer::boundPort() const noexcept { return m_implementation->boundPort(); }
 
 } // namespace openproof::gateway::http

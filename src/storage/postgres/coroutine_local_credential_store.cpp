@@ -26,11 +26,17 @@
 #include "bounded_password_executor.hpp"
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace core = identity::core;
+
 namespace idp = identity::provider;
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Params = std::vector<std::optional<std::string>>;
 
 bool bounded(std::string_view value, std::size_t limit)
@@ -38,6 +44,7 @@ bool bounded(std::string_view value, std::size_t limit)
     return !value.empty() && value.size() <= limit
         && value.find('\0') == std::string_view::npos;
 }
+
 bool decimal(std::string_view value)
 {
     std::uint64_t parsed{};
@@ -45,6 +52,7 @@ bool decimal(std::string_view value)
     return error == std::errc{} && end == value.data()+value.size()
         && parsed <= static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
 }
+
 bool valid(const LocalCredentialSnapshot& value)
 {
     if (!bounded(value.owner.value(), 200U) || !bounded(value.passwordHash, 4096U)
@@ -60,12 +68,14 @@ bool valid(const LocalCredentialSnapshot& value)
         if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
     return true;
 }
+
 foundation::Duration remaining(Clock::time_point deadline)
 {
     const auto left = std::chrono::duration_cast<foundation::Duration>(deadline - Clock::now());
     if (left <= foundation::Duration::zero()) throw std::runtime_error{"Credential SQL deadline"};
     return left;
 }
+
 foundation::Status confirmed(const async_detail::QueryRows& result, std::string_view owner)
 {
     if (result.rows.empty())
@@ -75,6 +85,7 @@ foundation::Status confirmed(const async_detail::QueryRows& result, std::string_
         return foundation::fail(foundation::ErrorCode::Unavailable);
     return foundation::ok();
 }
+
 constexpr std::string_view kUnavailable = "Native credential storage is unavailable.";
 }
 
@@ -105,6 +116,7 @@ CoroutineLocalCredentialStore::CoroutineLocalCredentialStore(asio::any_io_execut
     : m_impl(std::make_unique<Impl>(std::move(executor), std::move(connectionString),
         std::move(tenant), std::move(provider), capacity, acquireTimeout, connectTimeout, queryTimeout))
 {}
+
 CoroutineLocalCredentialStore::~CoroutineLocalCredentialStore() = default;
 
 asio::awaitable<foundation::Result<std::optional<LocalCredentialSnapshot>>>
@@ -562,6 +574,7 @@ asio::awaitable<foundation::Result<bool>> CoroutineLocalCredentialStore::rehashA
         co_return foundation::fail(foundation::ErrorCode::Unavailable, std::string{kUnavailable});
     }
 }
+
 class CoroutineTotpEnrollment::Impl final {
 public:
     struct Pending final {
@@ -591,6 +604,7 @@ CoroutineTotpEnrollment::CoroutineTotpEnrollment(CoroutineLocalCredentialStore& 
     credentials::BoundedPasswordExecutor& passwords,security::AeadKey key,
     unsigned int keyVersion,const foundation::ClockSource& clock)
     : m_impl(std::make_unique<Impl>(store,passwords,std::move(key),keyVersion,clock)) {}
+
 CoroutineTotpEnrollment::~CoroutineTotpEnrollment()=default;
 
 asio::awaitable<foundation::Result<CoroutineTotpEnrollment::Start>>
@@ -683,6 +697,5 @@ CoroutineTotpEnrollment::disableAsync(core::IdentityId owner,foundation::SecretS
         co_return foundation::fail(foundation::ErrorCode::FailedPrecondition);
     co_return co_await m_impl->store.changeTotpAsync(std::move(captured).value(),std::nullopt,m_impl->clock.now());
 }
-
 
 }

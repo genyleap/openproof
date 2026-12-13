@@ -31,7 +31,9 @@ import openproof.security;
 export namespace openproof::audit {
 
 struct AuditEventIdTag {};
+
 using AuditEventId = foundation::StrongId<AuditEventIdTag>;
+
 using AuditFields = std::map<std::string, std::string, std::less<>>;
 
 class AuditEvent final {
@@ -134,6 +136,7 @@ private:
 };
 
 enum class SecuritySeverity { Informational, Warning, Critical };
+
 [[nodiscard]] std::string_view securitySeverityName(SecuritySeverity severity) noexcept;
 
 class SecurityEvent final {

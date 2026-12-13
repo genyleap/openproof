@@ -9,6 +9,7 @@ import openproof.foundation;
 import openproof.telemetry;
 
 namespace fnd = openproof::foundation;
+
 namespace telemetry = openproof::telemetry;
 
 namespace {

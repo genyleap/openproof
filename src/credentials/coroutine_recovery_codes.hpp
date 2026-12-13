@@ -32,6 +32,7 @@ import openproof.identity.core;
 namespace openproof::credentials {
 
 // Non-secret snapshot of the exact local credential/factor generation.
+
 struct RecoveryIssuanceFence final {
     std::string subject;
     std::string credentialGeneration;

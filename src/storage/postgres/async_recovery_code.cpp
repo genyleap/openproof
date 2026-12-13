@@ -26,8 +26,11 @@
 #include <vector>
 
 namespace openproof::storage::postgres::async_detail {
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
 
 [[nodiscard]] std::string tableName(AsyncRecoveryCodeSql::Table table)

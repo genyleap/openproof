@@ -33,6 +33,7 @@ module openproof.gateway;
 import openproof.security;
 
 namespace openproof::gateway {
+
 namespace {
 
 [[nodiscard]] std::string lowercase(std::string_view text)
@@ -264,14 +265,19 @@ foundation::Result<HttpRequest> HttpRequest::create(
 }
 
 HttpMethod HttpRequest::method() const noexcept { return m_method; }
+
 std::string_view HttpRequest::target() const noexcept { return m_target; }
+
 std::string_view HttpRequest::path() const noexcept { return m_path; }
+
 std::string_view HttpRequest::body() const noexcept { return m_body; }
+
 void HttpRequest::wipeBody() noexcept
 {
     foundation::secureWipe(m_body.data(), m_body.size());
     m_body.clear();
 }
+
 void HttpRequest::wipeTargetQuery() noexcept
 {
     const auto question = m_target.find('?');
@@ -280,6 +286,7 @@ void HttpRequest::wipeTargetQuery() noexcept
         m_target.data() + question + 1U, m_target.size() - question - 1U);
     m_target.resize(question);
 }
+
 void HttpRequest::wipeCookieHeader() noexcept
 {
     const auto found = m_headers.find("cookie");
@@ -287,6 +294,7 @@ void HttpRequest::wipeCookieHeader() noexcept
     foundation::secureWipe(found->second.data(), found->second.size());
     m_headers.erase(found);
 }
+
 void HttpRequest::wipeAuthorizationHeader() noexcept
 {
     const auto found = m_headers.find("authorization");
@@ -294,9 +302,13 @@ void HttpRequest::wipeAuthorizationHeader() noexcept
     foundation::secureWipe(found->second.data(), found->second.size());
     m_headers.erase(found);
 }
+
 std::string_view HttpRequest::remoteAddress() const noexcept { return m_remoteAddress; }
+
 const foundation::CorrelationId& HttpRequest::correlation() const noexcept { return m_correlation; }
+
 const Headers& HttpRequest::headers() const noexcept { return m_headers; }
+
 std::optional<std::string_view> HttpRequest::header(std::string_view name) const
 {
     // Most protocol callers use canonical lowercase header literals.
@@ -310,25 +322,33 @@ std::optional<std::string_view> HttpRequest::header(std::string_view name) const
     return found == m_headers.end() ? std::nullopt
                                     : std::optional<std::string_view>{found->second};
 }
+
 void HttpRequest::setHeader(std::string name, std::string value)
 {
     m_headers.insert_or_assign(lowercase(name), std::move(value));
 }
+
 void HttpRequest::eraseHeader(std::string_view name) { m_headers.erase(lowercase(name)); }
 
 HttpResponse::HttpResponse(int status, Headers headers, std::string body)
     : m_status(status), m_headers(std::move(headers)), m_body(std::move(body))
 {
 }
+
 int HttpResponse::status() const noexcept { return m_status; }
+
 const Headers& HttpResponse::headers() const noexcept { return m_headers; }
+
 const std::vector<std::pair<std::string, std::string>>&
 HttpResponse::repeatedHeaders() const noexcept
 {
     return m_repeatedHeaders;
 }
+
 std::string_view HttpResponse::body() const noexcept { return m_body; }
+
 std::string HttpResponse::takeBody() && noexcept { return std::move(m_body); }
+
 void HttpResponse::addHeader(std::string name, std::string value)
 {
     name = lowercase(name);
@@ -338,6 +358,7 @@ void HttpResponse::addHeader(std::string name, std::string value)
     }
     m_headers.emplace(std::move(name), std::move(value));
 }
+
 void HttpResponse::setHeader(std::string name, std::string value)
 {
     name = lowercase(name);
@@ -346,6 +367,7 @@ void HttpResponse::setHeader(std::string name, std::string value)
     });
     m_headers.insert_or_assign(std::move(name), std::move(value));
 }
+
 void HttpResponse::eraseHeader(std::string_view name)
 {
     const auto normalized = lowercase(name);
@@ -497,14 +519,23 @@ foundation::Result<Route> Route::create(
 }
 
 const RouteId& Route::id() const noexcept { return m_id; }
+
 HttpMethod Route::method() const noexcept { return m_method; }
+
 std::string_view Route::pathPrefix() const noexcept { return m_pathPrefix; }
+
 const ServiceId& Route::service() const noexcept { return m_service; }
+
 bool Route::isProtected() const noexcept { return m_protected; }
+
 const identity::core::OrganizationId& Route::organization() const noexcept { return m_organization; }
+
 const policy::Action& Route::action() const noexcept { return m_action; }
+
 const policy::Resource& Route::resource() const noexcept { return m_resource; }
+
 std::string_view Route::requiredScope() const noexcept { return m_requiredScope; }
+
 std::string_view Route::requiredAudience() const noexcept { return m_requiredAudience; }
 
 foundation::Status Router::add(Route route)
@@ -570,10 +601,15 @@ foundation::Result<Endpoint> Endpoint::create(
     }
     return Endpoint{std::move(id), std::move(host), port, tls, weight};
 }
+
 const EndpointId& Endpoint::id() const noexcept { return m_id; }
+
 std::string_view Endpoint::host() const noexcept { return m_host; }
+
 std::uint16_t Endpoint::port() const noexcept { return m_port; }
+
 bool Endpoint::tls() const noexcept { return m_tls; }
+
 unsigned int Endpoint::weight() const noexcept { return m_weight; }
 
 foundation::Status StaticServiceDiscovery::set(ServiceId service,
@@ -1035,6 +1071,7 @@ namespace {
 // The composed application middleware owns these namespaces, even if an
 // operator configures a catch-all upstream route. Match path segments, not
 // string prefixes, so /api and /proxy-other remain ordinary proxy paths.
+
 bool localProtocolPath(std::string_view path) noexcept
 {
     for (const std::string_view prefix : {"/auth", "/admin", "/account", "/oauth",

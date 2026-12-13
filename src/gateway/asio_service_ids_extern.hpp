@@ -21,13 +21,17 @@
 // Release and other toolchains retain their original header-only linkage.
 #if defined(OPENPROOF_ASIO_SINGLE_SERVICE_IDS)
 #include <boost/asio/execution_context.hpp>
+
 namespace boost::asio { class config_service; }
+
 namespace boost::asio::detail { class scheduler; class epoll_reactor; }
 
 extern template boost::asio::detail::service_id<boost::asio::config_service>
     boost::asio::detail::execution_context_service_base<boost::asio::config_service>::id;
+
 extern template boost::asio::detail::service_id<boost::asio::detail::scheduler>
     boost::asio::detail::execution_context_service_base<boost::asio::detail::scheduler>::id;
+
 extern template boost::asio::detail::service_id<boost::asio::detail::epoll_reactor>
     boost::asio::detail::execution_context_service_base<boost::asio::detail::epoll_reactor>::id;
 #endif

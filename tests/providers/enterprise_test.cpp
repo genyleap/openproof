@@ -9,7 +9,6 @@
 #include <memory>
 #include <future>
 
-
 #include <chrono>
 #include <optional>
 #include <string>
@@ -24,7 +23,9 @@ import openproof.provider.enterprise;
 namespace {
 
 namespace enterprise = openproof::provider::enterprise;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
 
 [[nodiscard]] fnd::SecretString derivationKey()

@@ -18,8 +18,11 @@
 #include <vector>
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace pg = openproof::storage::postgres::async_detail;
+
 using namespace std::chrono_literals;
 
 asio::awaitable<void> queryWithParameter(
@@ -55,6 +58,7 @@ asio::awaitable<void> queryWithDeadline(
     }
     safelyDiscarded = !connection->healthy();
 }
+
 asio::awaitable<void> transactionBoundary(
     std::string connectionString, bool& initialIdle,
     bool& blockedDuringTransaction, bool& returnedIdle)
@@ -153,6 +157,7 @@ asio::awaitable<void> queryWithSqlError(
     }
     discarded = !connection->healthy();
 }
+
 asio::awaitable<void> streamingRowsPreserveResult(
     std::string connectionString, std::optional<pg::QueryRows>& rows)
 {

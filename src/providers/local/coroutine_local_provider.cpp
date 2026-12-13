@@ -16,19 +16,26 @@
 #include <string>
 #include <utility>
 #include "coroutine_local_provider.hpp"
+
 import openproof.security;
 
 namespace openproof::provider::local {
+
 namespace asio = boost::asio;
+
 CoroutineLocalAuthenticationProvider::CoroutineLocalAuthenticationProvider(
     idp::ProviderId id, CoroutineLocalProofVerifier& verifier,
     const foundation::ClockSource& clock, foundation::Duration lifetime)
     : m_id(std::move(id)), m_verifier(verifier), m_clock(clock), m_lifetime(lifetime) {}
+
 idp::ProviderId CoroutineLocalAuthenticationProvider::id() const { return m_id; }
+
 idp::InteractionModel CoroutineLocalAuthenticationProvider::interactionModel() const noexcept
 { return idp::InteractionModel::ChallengeResponse; }
+
 idp::AssuranceLevel CoroutineLocalAuthenticationProvider::maximumClaimableAssurance() const noexcept
 { return idp::AssuranceLevel::Ial2; }
+
 foundation::Result<idp::AuthenticationChallenge>
 CoroutineLocalAuthenticationProvider::beginAuthentication(const idp::AuthenticationRequest& request)
 {
@@ -44,16 +51,19 @@ CoroutineLocalAuthenticationProvider::beginAuthentication(const idp::Authenticat
     challenge.setParameter("method", "password_totp");
     return challenge;
 }
+
 foundation::Result<idp::AuthenticationOutcome>
 CoroutineLocalAuthenticationProvider::completeAuthentication(const idp::AuthenticationResponse&)
 {
     return foundation::fail(foundation::ErrorCode::Unavailable);
 }
+
 asio::awaitable<foundation::Result<idp::AuthenticationChallenge>>
 CoroutineLocalAuthenticationProvider::beginAuthenticationAsync(idp::AuthenticationRequest request)
 {
     co_return beginAuthentication(request);
 }
+
 asio::awaitable<foundation::Result<idp::AuthenticationOutcome>>
 CoroutineLocalAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationResponse response)
 {

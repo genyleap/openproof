@@ -25,6 +25,7 @@ module;
 module openproof.resource;
 
 namespace openproof::resource {
+
 namespace {
 
 [[nodiscard]] bool validAudience(std::string_view value) noexcept

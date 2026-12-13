@@ -12,7 +12,9 @@ import openproof.foundation;
 import openproof.security;
 
 namespace {
+
 namespace foundation = openproof::foundation;
+
 namespace security = openproof::security;
 
 TEST(SecurityRngLifetimeTest, FreshTokensAreUrlSafeAndHaveExpectedEntropyLength)

@@ -232,7 +232,6 @@ private:
     foundation::SecretString m_oauthClientSecretKey;
 };
 
-
 /** @brief OpenID Provider configuration and asymmetric signing material. */
 class OidcConfig final {
 public:

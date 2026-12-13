@@ -27,17 +27,29 @@ import openproof.trust;
 namespace {
 
 using namespace std::chrono_literals;
+
 namespace application = openproof::application;
+
 namespace client = openproof::client;
+
 namespace evidence = openproof::evidence;
+
 namespace foundation = openproof::foundation;
+
 namespace identity = openproof::identity;
+
 namespace oauth = openproof::oauth;
+
 namespace oidc = openproof::oidc;
+
 namespace sdk = openproof::sdk;
+
 namespace security = openproof::security;
+
 namespace session = openproof::session;
+
 namespace token = openproof::token;
+
 namespace trust = openproof::trust;
 
 constexpr foundation::Instant kNow{foundation::Duration{1'786'400'000'000LL}};

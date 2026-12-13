@@ -10,9 +10,13 @@ import openproof.identity.core;
 import openproof.identity.provider;
 
 namespace {
+
 namespace evidence = openproof::evidence::verification;
+
 namespace fnd = openproof::foundation;
+
 namespace identity = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
 
 constexpr fnd::Instant kNow{std::chrono::seconds{1'770'000'000}};

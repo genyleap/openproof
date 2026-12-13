@@ -60,6 +60,7 @@ consteval DecodeTable makeBase64UrlDecodeTable()
 }
 
 constexpr DecodeTable kHexDecodeTable = makeHexDecodeTable();
+
 constexpr DecodeTable kBase64UrlDecodeTable = makeBase64UrlDecodeTable();
 
 [[nodiscard]] std::int8_t lookup(const DecodeTable& table, char symbol) noexcept

@@ -27,11 +27,13 @@ import openproof.identity.core;
 export namespace openproof::resource {
 
 struct ResourceIdTag {};
+
 using ResourceId = foundation::StrongId<ResourceIdTag>;
 
 enum class ResourceStatus { Active, Suspended, Revoked };
 
 enum class ResourceMutation { Create, Suspend, Activate, Revoke };
+
 struct ResourceMutationCommand final {
     ResourceMutation operation;
     ResourceId id;
@@ -71,6 +73,7 @@ private:
 };
 
 enum class ServiceMutation { Provision, Activate, Deactivate };
+
 struct ServiceMutationCommand final {
     ServiceMutation operation;
     client::ClientId clientId;

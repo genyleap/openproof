@@ -6,6 +6,7 @@
 namespace {
 
 constexpr std::size_t kMapSize = 1U << 16U;
+
 std::array<std::uint8_t, kMapSize> coverage{};
 
 }

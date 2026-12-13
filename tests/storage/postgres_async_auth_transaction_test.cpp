@@ -13,13 +13,19 @@
 #include <utility>
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace pg = openproof::storage::postgres::async_detail;
+
 using namespace std::chrono_literals;
 
 constexpr auto kNonce = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
 constexpr auto kWrongNonce = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
 constexpr auto kBinding = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+
 constexpr auto kWrongBinding = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 
 [[nodiscard]] pg::AsyncAuthenticationTransactionSql::Record record(

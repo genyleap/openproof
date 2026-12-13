@@ -21,15 +21,21 @@ import openproof.security;
 import openproof.enterprise.scim.http;
 
 namespace openproof::enterprise::scim::http {
+
 namespace {
+
 using E=foundation::ErrorCode;
+
 bool owned(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/scim/v2" || r.path().starts_with("/scim/v2/");
 }
+
 void scrub(gateway::HttpRequest& r) noexcept {
     r.wipeBody();r.wipeAuthorizationHeader();r.wipeCookieHeader();r.wipeTargetQuery();
 }
+
 struct Scrub final {gateway::HttpRequest& request;~Scrub(){scrub(request);}};
+
 gateway::HttpResponse failure(E code) {
     auto out=renderScimError(foundation::Error{code});
     if (code==E::AuthenticationRequired) out.setHeader("www-authenticate","Bearer realm=\"OpenProof SCIM\"");

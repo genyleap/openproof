@@ -21,8 +21,11 @@
 #include "async_connection.hpp"
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace pg = openproof::storage::postgres::async_detail;
+
 using namespace std::chrono_literals;
 
 class ScopedEnv final {
@@ -50,6 +53,7 @@ private:
 
 // A real libpq service file, owned only by this test and never read from
 // system or production configuration.
+
 class TemporaryServiceFile final {
 public:
     TemporaryServiceFile()

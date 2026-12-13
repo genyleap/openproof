@@ -22,7 +22,9 @@
 #include "coroutine_session_repository.hpp"
 
 namespace openproof::storage::postgres {
+
 namespace async_detail { class AsyncConnection; }
+
 class CoroutinePostgresCanonicalFinalizer;
 
 /** @brief Native first-party bearer verification backed by PostgreSQL.

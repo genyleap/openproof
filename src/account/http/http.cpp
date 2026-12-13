@@ -13,6 +13,7 @@
  */
 
 module;
+
 #include <string>
 #include <string_view>
 #include <utility>
@@ -20,8 +21,10 @@ module;
 module openproof.account.http;
 
 namespace openproof::account::http {
+
 AccountHttpApi::AccountHttpApi(gateway::TokenBucketRateLimiter& limiter,gateway::HttpHandler& fallback)
     : m_limiter(&limiter),m_fallback(&fallback) {}
+
 AccountHttpApi::AccountHttpApi(AccountService&,authentication::AuthenticationService&,
     session::SessionService&,gateway::TokenBucketRateLimiter& limiter,
     gateway::HttpHandler& fallback,session::DelegatedAccessAuthenticator*)

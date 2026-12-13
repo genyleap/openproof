@@ -28,6 +28,7 @@ namespace openproof::storage::postgres::async_detail {
 // A tightly scoped, nonblocking SQL adapter for single-use identity proofs.
 // Only fixed identifiers may be selected; no caller-supplied SQL table names.
 // The temporary variant is for disposable per-connection PostgreSQL tests.
+
 class AsyncAuthenticationTransactionSql final {
 public:
     enum class Table { Production, TemporaryTest };

@@ -31,22 +31,32 @@ import openproof.identity.provider;
 import openproof.security;
 import openproof.session;
 
-
 namespace {
+
 namespace asio = boost::asio;
+
 namespace auth = openproof::authentication;
+
 namespace fnd = openproof::foundation;
+
 namespace ids = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
+
 namespace sec = openproof::security;
+
 namespace ses = openproof::session;
+
 namespace pg = openproof::storage::postgres;
 
 using namespace std::chrono_literals;
+
 constexpr std::string_view kDisposableDatabase =
     "postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_coroutine_ci";
+
 constexpr std::string_view kDisposableServerDatabase =
     "postgresql://openproof_ci:ci_disposable_only@127.0.0.1:55432/openproof_coroutine_ci";
+
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1770000000000}};
 
 struct PqDeleter {
@@ -54,6 +64,7 @@ struct PqDeleter {
         if (connection) PQfinish(connection);
     }
 };
+
 struct PqResultDeleter {
     void operator()(PGresult* result) const noexcept {
         if (result) PQclear(result);
@@ -609,6 +620,7 @@ asio::awaitable<void> verifyRealPostgresRepository(
     auto empty = co_await repository.size();
     r.purged = removed && *removed == 3U && empty && *empty == 0U;
 }
+
 struct AtomicReplacementChecks final {
     bool failedInsertRetainsOld{};
     bool committedPair{};

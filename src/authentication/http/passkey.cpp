@@ -33,19 +33,28 @@ import openproof.identity.core;
 import openproof.security;
 
 namespace openproof::authentication::http {
+
 namespace {
 
 namespace json = boost::json;
+
 namespace idp = identity::provider;
+
 namespace passkey = ::openproof::provider::passkey;
+
 using ActorIdentityId = std::remove_cvref_t<
     decltype(std::declval<const session::Session&>().identity())>;
 
 constexpr std::size_t kMaximumBody = 128U * 1024U;
+
 constexpr std::string_view kRegistrationCookie = "__Host-openproof-passkey-registration";
+
 constexpr std::string_view kContinuationCookie = "__Host-openproof-passkey-continuation";
+
 constexpr std::string_view kBindingCookie = "__Host-openproof-passkey-binding";
+
 constexpr std::string_view kTransactionCookie = "__Host-openproof-passkey-transaction";
+
 constexpr std::string_view kChallengeCookie = "__Host-openproof-passkey-challenge";
 
 [[nodiscard]] gateway::HttpResponse jsonResponse(int status, json::value body)

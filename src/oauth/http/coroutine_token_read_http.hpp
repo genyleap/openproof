@@ -33,6 +33,7 @@ import openproof.oauth;
 namespace openproof::oauth::http {
 // Native OAuth token reads and revocation. All persistence callbacks must use
 // native I/O. Client and token secrets are converted to keyed fingerprints.
+
 class CoroutineTokenReadAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
     using ReadAccess=std::function<boost::asio::awaitable<foundation::Result<session::DelegatedAccess>>(

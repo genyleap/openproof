@@ -27,8 +27,11 @@ import openproof.security;
 namespace openproof::token {
 
 namespace {
+
 constexpr std::size_t kMinimumKeyBytes = 32U;
+
 constexpr std::size_t kTokenEntropyBytes = 32U;
+
 constexpr std::size_t kFamilyEntropyBytes = 24U;
 
 [[nodiscard]] foundation::Error invalidToken(std::string detail)
@@ -52,11 +55,13 @@ TokenKey::TokenKey(TokenKey&& other) noexcept
     : m_secret(std::move(other.m_secret))
 {
 }
+
 TokenKey& TokenKey::operator=(TokenKey&& other) noexcept
 {
     if (this != &other) m_secret = std::move(other.m_secret);
     return *this;
 }
+
 TokenKey::~TokenKey() {}
 
 TokenGrant::TokenGrant(TokenGrant&& other) noexcept
@@ -66,6 +71,7 @@ TokenGrant::TokenGrant(TokenGrant&& other) noexcept
     , m_context(std::move(other.m_context))
 {
 }
+
 TokenGrant& TokenGrant::operator=(TokenGrant&& other) noexcept
 {
     if (this != &other) {
@@ -76,9 +82,11 @@ TokenGrant& TokenGrant::operator=(TokenGrant&& other) noexcept
     }
     return *this;
 }
+
 TokenGrant::~TokenGrant() {}
 
 TokenKey::TokenKey(foundation::SecretString secret) : m_secret(std::move(secret)) {}
+
 foundation::Result<TokenKey> TokenKey::create(foundation::SecretString secret)
 {
     if (secret.expose().size() < kMinimumKeyBytes) {
@@ -93,11 +101,13 @@ TokenPolicy::TokenPolicy(const TokenPolicy& other)
     , m_refreshLifetime(other.m_refreshLifetime)
 {
 }
+
 TokenPolicy::TokenPolicy(TokenPolicy&& other)
     : m_accessLifetime(other.m_accessLifetime)
     , m_refreshLifetime(other.m_refreshLifetime)
 {
 }
+
 TokenPolicy& TokenPolicy::operator=(const TokenPolicy& other)
 {
     if (this != &other) {
@@ -106,6 +116,7 @@ TokenPolicy& TokenPolicy::operator=(const TokenPolicy& other)
     }
     return *this;
 }
+
 TokenPolicy& TokenPolicy::operator=(TokenPolicy&& other)
 {
     if (this != &other) {
@@ -114,11 +125,13 @@ TokenPolicy& TokenPolicy::operator=(TokenPolicy&& other)
     }
     return *this;
 }
+
 TokenPolicy::~TokenPolicy() {}
 
 TokenPolicy::TokenPolicy(foundation::Duration accessLifetime,
                          foundation::Duration refreshLifetime)
     : m_accessLifetime(accessLifetime), m_refreshLifetime(refreshLifetime) {}
+
 foundation::Result<TokenPolicy> TokenPolicy::create(
     foundation::Duration accessLifetime, foundation::Duration refreshLifetime)
 {
@@ -131,16 +144,22 @@ foundation::Result<TokenPolicy> TokenPolicy::create(
     }
     return TokenPolicy{accessLifetime, refreshLifetime};
 }
+
 foundation::Duration TokenPolicy::accessLifetime() const noexcept { return m_accessLifetime; }
+
 foundation::Duration TokenPolicy::refreshLifetime() const noexcept { return m_refreshLifetime; }
 
 TokenGrant::TokenGrant(foundation::SecretString access, foundation::SecretString refresh,
                        foundation::Duration expiresIn, TokenContext context)
     : m_access(std::move(access)), m_refresh(std::move(refresh)), m_expiresIn(expiresIn),
       m_context(std::move(context)) {}
+
 const foundation::SecretString& TokenGrant::accessToken() const noexcept { return m_access; }
+
 const foundation::SecretString& TokenGrant::refreshToken() const noexcept { return m_refresh; }
+
 foundation::Duration TokenGrant::expiresIn() const noexcept { return m_expiresIn; }
+
 const TokenContext& TokenGrant::context() const noexcept { return m_context; }
 
 MachineTokenGrant::MachineTokenGrant(
@@ -148,11 +167,17 @@ MachineTokenGrant::MachineTokenGrant(
     : m_access(std::move(access)), m_expiresIn(expiresIn), m_context(std::move(context))
 {
 }
+
 MachineTokenGrant::MachineTokenGrant(MachineTokenGrant&&) noexcept = default;
+
 MachineTokenGrant& MachineTokenGrant::operator=(MachineTokenGrant&&) noexcept = default;
+
 MachineTokenGrant::~MachineTokenGrant() = default;
+
 const foundation::SecretString& MachineTokenGrant::accessToken() const noexcept { return m_access; }
+
 foundation::Duration MachineTokenGrant::expiresIn() const noexcept { return m_expiresIn; }
+
 const TokenContext& MachineTokenGrant::context() const noexcept { return m_context; }
 
 TokenService::TokenService(TokenRepository& repository, client::ClientManager& clients,

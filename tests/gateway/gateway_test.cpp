@@ -22,16 +22,25 @@ import openproof.session;
 namespace {
 
 namespace auth = openproof::authentication;
+
 namespace core = openproof::identity::core;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace idp = openproof::identity::provider;
+
 namespace pol = openproof::policy;
+
 namespace org = openproof::organization;
+
 namespace sec = openproof::security;
+
 namespace sess = openproof::session;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
+
 constexpr std::string_view kSessionKey =
     "0123456789abcdef0123456789abcdef";
 

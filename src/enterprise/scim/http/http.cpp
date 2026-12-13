@@ -32,13 +32,21 @@ module openproof.enterprise.scim.http;
 import openproof.security;
 
 namespace openproof::enterprise::scim::http {
+
 namespace {
+
 namespace json = boost::json;
+
 constexpr std::string_view kUserSchema{"urn:ietf:params:scim:schemas:core:2.0:User"};
+
 constexpr std::string_view kGroupSchema{"urn:ietf:params:scim:schemas:core:2.0:Group"};
+
 constexpr std::string_view kListSchema{"urn:ietf:params:scim:api:messages:2.0:ListResponse"};
+
 constexpr std::string_view kErrorSchema{"urn:ietf:params:scim:api:messages:2.0:Error"};
+
 constexpr std::string_view kPatchSchema{"urn:ietf:params:scim:api:messages:2.0:PatchOp"};
+
 constexpr std::size_t kMaximumBody = 1024U * 1024U;
 
 void secure(gateway::HttpResponse& response)
@@ -97,6 +105,7 @@ void secure(gateway::HttpResponse& response)
 }
 
 using Query = std::map<std::string, std::string, std::less<>>;
+
 [[nodiscard]] foundation::Result<Query> query(const gateway::HttpRequest& request)
 {
     const auto target = request.target();
@@ -654,6 +663,7 @@ gateway::HttpResponse Api::group(gateway::HttpRequest request, GroupId id)
 }
 
 namespace {
+
 gateway::HttpResponse discoveryConfig()
 {
     json::object body;
@@ -693,7 +703,9 @@ gateway::HttpResponse discoverySchemas()
 } // namespace
 
 gateway::HttpResponse Api::serviceProviderConfig(const gateway::HttpRequest&) const {return discoveryConfig();}
+
 gateway::HttpResponse Api::resourceTypes(const gateway::HttpRequest&) const {return discoveryResourceTypes();}
+
 gateway::HttpResponse Api::schemas(const gateway::HttpRequest&) const {return discoverySchemas();}
 
 std::optional<gateway::HttpResponse> renderDiscovery(const gateway::HttpRequest& request)

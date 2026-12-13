@@ -25,11 +25,17 @@
 #include <unistd.h>
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace wire = beast::http;
+
 namespace pghttp = openproof::provider::http::async_detail;
+
 using Tcp = asio::ip::tcp;
+
 using namespace std::chrono_literals;
 
 template <typename T, void(*Cleanup)(T*)>
@@ -385,6 +391,7 @@ TEST(AsyncProviderHttpsTest, AbsoluteDeadlineCapsLongPerHopTimeout)
 // The real transport is also called from a shared multithreaded executor.
 // Exercise simultaneous DNS, handshake, framed HTTP response and already
 // expired absolute deadlines without external network dependencies.
+
 TEST(AsyncProviderHttpsTest, ConcurrentExchangesOnFourThreadsPreserveDeadline)
 {
     asio::io_context io;

@@ -28,6 +28,7 @@ import openproof.identity.core;
 export namespace openproof::consent {
 
 struct ConsentIdTag {};
+
 using ConsentId = foundation::StrongId<ConsentIdTag>;
 
 /** @brief Remembered end-user authorization grant for one client/resource pair. */

@@ -24,6 +24,7 @@ module;
 module openproof.trust;
 
 namespace openproof::trust {
+
 namespace {
 
 [[nodiscard]] bool hasControlCharacter(std::string_view value) noexcept {
@@ -116,10 +117,15 @@ foundation::Result<TrustAssessment> TrustAssessment::create(
 }
 
 const identity::core::IdentityId& TrustAssessment::identity() const noexcept { return m_data->identity; }
+
 unsigned int TrustAssessment::trustScore() const noexcept { return m_data->trustScore; }
+
 unsigned int TrustAssessment::riskScore() const noexcept { return m_data->riskScore; }
+
 unsigned int TrustAssessment::confidence() const noexcept { return m_data->confidence; }
+
 const std::vector<std::string>& TrustAssessment::evidenceIds() const noexcept { return m_data->evidenceIds; }
+
 const std::vector<RiskSignal>& TrustAssessment::risks() const noexcept { return m_data->risks; }
 
 } // namespace openproof::trust

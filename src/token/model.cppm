@@ -34,6 +34,7 @@ import openproof.identity.provider;
 export namespace openproof::token {
 
 struct TokenFamilyIdTag {};
+
 using TokenFamilyId = foundation::StrongId<TokenFamilyIdTag>;
 
 /** @brief Server-keyed fingerprint of an opaque OAuth bearer credential. */
@@ -110,6 +111,7 @@ private:
 };
 
 enum class AccessTokenState { Active, Revoked };
+
 enum class RefreshTokenState { Active, Used, Revoked };
 
 /** @brief Persistable access token record. The raw bearer value is never stored. */

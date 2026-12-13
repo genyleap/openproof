@@ -26,8 +26,11 @@
 #include <vector>
 
 namespace openproof::storage::postgres::async_detail {
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 constexpr std::size_t kMaximumTransactionMetadataRows = 64U;
 
 [[nodiscard]] bool validDigest(std::string_view digest)

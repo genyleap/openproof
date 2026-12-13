@@ -14,9 +14,13 @@ import openproof.provider.local;
 namespace {
 
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
+
 namespace core = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
+
 namespace local = openproof::provider::local;
 
 constexpr fnd::Instant kNow{std::chrono::seconds{1'770'000'000}};
@@ -54,7 +58,6 @@ accountDirectory()
     response.setParameter("password", idp::CredentialValue{std::move(password)});
     return response;
 }
-
 
 TEST(LocalProviderTest, OptionalPasswordUpgradeRequiresCurrentPassword)
 {

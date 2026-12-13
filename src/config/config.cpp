@@ -56,10 +56,13 @@ namespace openproof::config {
 namespace {
 
 constexpr std::string_view kEnvironmentPrefix = "env:";
+
 constexpr std::string_view kFilePrefix = "file:";
+
 constexpr std::string_view kHexFilePrefix = "hexfile:";
 
 constexpr std::string_view kDefaultBindAddress = "127.0.0.1";
+
 constexpr std::uint16_t kDefaultPort = 8443;
 
 [[nodiscard]] bool isAllowedKey(
@@ -636,8 +639,10 @@ foundation::Result<OperationsConfig> OperationsConfig::create(
 }
 
 bool OperationsConfig::metricsEnabled() const noexcept { return m_metricsEnabled; }
+
 const foundation::SecretString& OperationsConfig::metricsBearerToken() const noexcept
 { return m_metricsBearerToken; }
+
 std::size_t OperationsConfig::metricsMaximumSeries() const noexcept
 { return m_metricsMaximumSeries; }
 
@@ -716,6 +721,7 @@ bool SecurityConfig::hasDedicatedPersistentKeys() const noexcept
 }
 
 OidcConfig::OidcConfig() = default;
+
 OidcConfig::OidcConfig(bool enabled, std::string issuer, std::string keyId,
                        foundation::SecretString signingKey,
                        std::string previousSigningKeysDirectory, std::string pqcKeyId,
@@ -725,14 +731,22 @@ OidcConfig::OidcConfig(bool enabled, std::string issuer, std::string keyId,
       m_previousSigningKeysDirectory(std::move(previousSigningKeysDirectory)),
       m_pqcKeyId(std::move(pqcKeyId)), m_pqcSigningKey(std::move(pqcSigningKey)),
       m_pqcClients(std::move(pqcClients)) {}
+
 bool OidcConfig::enabled() const noexcept { return m_enabled; }
+
 std::string_view OidcConfig::issuer() const noexcept { return m_issuer; }
+
 std::string_view OidcConfig::keyId() const noexcept { return m_keyId; }
+
 const foundation::SecretString& OidcConfig::signingKey() const noexcept { return m_signingKey; }
+
 std::string_view OidcConfig::previousSigningKeysDirectory() const noexcept
 { return m_previousSigningKeysDirectory; }
+
 std::string_view OidcConfig::pqcKeyId() const noexcept { return m_pqcKeyId; }
+
 const foundation::SecretString& OidcConfig::pqcSigningKey() const noexcept { return m_pqcSigningKey; }
+
 const std::vector<std::string>& OidcConfig::pqcClients() const noexcept { return m_pqcClients; }
 
 GatewayConfig::GatewayConfig(bool enabled, std::string routePrefix,
@@ -792,27 +806,40 @@ foundation::Result<GatewayConfig> GatewayConfig::create(
 }
 
 bool GatewayConfig::enabled() const noexcept { return m_enabled; }
+
 std::string_view GatewayConfig::routePrefix() const noexcept { return m_routePrefix; }
+
 std::string_view GatewayConfig::upstreamHost() const noexcept { return m_upstreamHost; }
+
 std::uint16_t GatewayConfig::upstreamPort() const noexcept { return m_upstreamPort; }
+
 bool GatewayConfig::upstreamTls() const noexcept { return m_upstreamTls; }
+
 std::string_view GatewayConfig::upstreamCaFile() const noexcept { return m_upstreamCaFile; }
+
 std::size_t GatewayConfig::rateLimitCapacity() const noexcept { return m_rateLimitCapacity; }
+
 std::size_t GatewayConfig::rateLimitRefillPerSecond() const noexcept
 { return m_rateLimitRefillPerSecond; }
+
 std::size_t GatewayConfig::rateLimitMaximumKeys() const noexcept
 { return m_rateLimitMaximumKeys; }
 
 DatabaseConfig::DatabaseConfig() = default;
+
 DatabaseConfig::DatabaseConfig(foundation::SecretString connectionString,
                                std::size_t poolSize,
                                std::filesystem::path migrationDirectory)
     : m_connectionString(std::move(connectionString)), m_poolSize(poolSize),
       m_migrationDirectory(std::move(migrationDirectory)) {}
+
 bool DatabaseConfig::enabled() const noexcept { return !m_connectionString.empty(); }
+
 const foundation::SecretString& DatabaseConfig::connectionString() const noexcept
 { return m_connectionString; }
+
 std::size_t DatabaseConfig::poolSize() const noexcept { return m_poolSize; }
+
 const std::filesystem::path& DatabaseConfig::migrationDirectory() const noexcept
 { return m_migrationDirectory; }
 
@@ -885,16 +912,22 @@ foundation::Result<RoutePolicyConfig> RoutePolicyConfig::create(
 
 std::string_view RoutePolicyConfig::pathPrefix() const noexcept
 { return m_pathPrefix; }
+
 const std::vector<std::string>& RoutePolicyConfig::methods() const noexcept
 { return m_methods; }
+
 const std::vector<std::string>& RoutePolicyConfig::requiredRoles() const noexcept
 { return m_requiredRoles; }
+
 std::string_view RoutePolicyConfig::roleMatch() const noexcept
 { return m_roleMatch; }
+
 std::string_view RoutePolicyConfig::minimumAssurance() const noexcept
 { return m_minimumAssurance; }
+
 std::string_view RoutePolicyConfig::requiredScope() const noexcept
 { return m_requiredScope; }
+
 std::string_view RoutePolicyConfig::requiredAudience() const noexcept
 { return m_requiredAudience; }
 
@@ -921,12 +954,19 @@ AccountConfig::AccountConfig(
 }
 
 bool AccountConfig::enabled() const noexcept { return m_enabled; }
+
 std::string_view AccountConfig::phoneProviderId() const noexcept { return m_phoneProviderId; }
+
 std::string_view AccountConfig::deliveryHost() const noexcept { return m_deliveryHost; }
+
 std::uint16_t AccountConfig::deliveryPort() const noexcept { return m_deliveryPort; }
+
 bool AccountConfig::deliveryTls() const noexcept { return m_deliveryTls; }
+
 std::string_view AccountConfig::deliveryPath() const noexcept { return m_deliveryPath; }
+
 std::string_view AccountConfig::deliveryCaFile() const noexcept { return m_deliveryCaFile; }
+
 const foundation::SecretString& AccountConfig::deliveryAuthorization() const noexcept
 { return m_deliveryAuthorization; }
 
@@ -976,11 +1016,16 @@ foundation::Result<AuthConfig> AuthConfig::create(
     return AuthConfig{enabled, std::move(providerId), std::move(organizationId),
                       std::move(protectedRoutePrefix), std::move(routePolicies)};
 }
+
 bool AuthConfig::enabled() const noexcept { return m_enabled; }
+
 std::string_view AuthConfig::providerId() const noexcept { return m_providerId; }
+
 std::string_view AuthConfig::organizationId() const noexcept { return m_organizationId; }
+
 std::string_view AuthConfig::protectedRoutePrefix() const noexcept
 { return m_protectedRoutePrefix; }
+
 const std::vector<RoutePolicyConfig>& AuthConfig::routePolicies() const noexcept
 { return m_routePolicies; }
 
@@ -1441,9 +1486,13 @@ const SecurityConfig& PlatformConfig::security() const noexcept
 }
 
 const GatewayConfig& PlatformConfig::gateway() const noexcept { return m_gateway; }
+
 const DatabaseConfig& PlatformConfig::database() const noexcept { return m_database; }
+
 const AuthConfig& PlatformConfig::auth() const noexcept { return m_auth; }
+
 const AccountConfig& PlatformConfig::account() const noexcept { return m_account; }
+
 const OidcConfig& PlatformConfig::oidc() const noexcept { return m_oidc; }
 
 foundation::Status PlatformConfig::validateServerDeployment() const

@@ -31,9 +31,11 @@ module openproof.application.http;
 import openproof.security;
 
 namespace openproof::application::http {
+
 namespace {
 
 namespace json = boost::json;
+
 constexpr std::size_t kMaximumBody = 32U * 1024U;
 
 [[nodiscard]] gateway::HttpResponse redirect(std::string location)
@@ -624,8 +626,8 @@ gateway::HttpResponse ApplicationManagementHttpApi::changeClient(
     return changed ? jsonResponse(200, clientJson(changed.value())) : error(changed.error(), request);
 }
 
-
 namespace {
+
 [[nodiscard]] json::object resourceJson(const resource::ResourceServer& value)
 {
     json::object output;

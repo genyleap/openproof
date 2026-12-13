@@ -47,6 +47,7 @@ TEST(ResultTest, FailCarriesMessageAndInternalDetail)
 
 // std::expected is [[nodiscard]], so a dropped failure is a compiler diagnostic
 // rather than a silently swallowed error (ERR-004).
+
 TEST(ResultTest, ResultIsNodiscard)
 {
     static_assert(std::is_same_v<fnd::Result<void>, fnd::Status>);

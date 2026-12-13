@@ -30,6 +30,7 @@ import openproof.session;
 import openproof.resource;
 
 namespace openproof::application::http {
+
 class CoroutineManagementReadAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
     using Authenticate=std::function<boost::asio::awaitable<foundation::Result<session::Session>>(foundation::SecretString)>;

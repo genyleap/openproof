@@ -38,6 +38,7 @@
 #include <utility>
 
 namespace openproof::storage::postgres::async_detail {
+
 namespace asio = boost::asio;
 
 struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {

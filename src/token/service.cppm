@@ -85,7 +85,6 @@ private:
     TokenContext m_context;
 };
 
-
 /** @brief Access-token-only machine grant returned by client_credentials. */
 class MachineTokenGrant final {
 public:

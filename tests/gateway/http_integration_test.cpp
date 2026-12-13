@@ -40,13 +40,21 @@ import openproof.session;
 namespace {
 
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace beastHttp = beast::http;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace httpAdapter = openproof::gateway::http;
+
 namespace pol = openproof::policy;
+
 namespace sess = openproof::session;
+
 using Tcp = asio::ip::tcp;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
@@ -124,6 +132,7 @@ public:
 
 // An implementation that exposes handleAsync() but never opts in must
 // remain on the legacy bounded handler path, not the native dispatcher.
+
 class UnconfiguredCoroutineHandler final : public httpAdapter::CoroutineHttpHandler {
 public:
     [[nodiscard]] gw::HttpResponse handle(gw::HttpRequest) override
@@ -625,6 +634,7 @@ TEST(BeastHttpIntegrationTest, RouteOverlayPreservesCompatibilityAndDeniesUnread
 // Migrating a read-only route must not hijack the same path's PATCH/PUT
 // compatibility handlers. Security-critical strict-path overlays still
 // refuse ALL methods rather than silently falling back to blocking auth.
+
 TEST(BeastHttpIntegrationTest, StrictMethodPrefixNeverFallsBackForReads)
 {
     CountingFastHandler compatibility;

@@ -30,10 +30,13 @@ module;
 module openproof.security;
 
 namespace openproof::security {
+
 namespace {
 
 constexpr std::size_t kNonceBytes = 12U;
+
 constexpr std::size_t kTagBytes = 16U;
+
 constexpr std::size_t kMaximumPlaintextBytes = 4096U;
 
 struct ContextDeleter final {
@@ -42,6 +45,7 @@ struct ContextDeleter final {
         if (context != nullptr) EVP_CIPHER_CTX_free(context);
     }
 };
+
 using Context = std::unique_ptr<EVP_CIPHER_CTX, ContextDeleter>;
 
 [[nodiscard]] unsigned char* octets(std::byte* data) noexcept

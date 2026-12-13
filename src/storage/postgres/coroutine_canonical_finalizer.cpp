@@ -49,14 +49,23 @@ import openproof.security;
 import openproof.client;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace core = identity::core;
+
 namespace idp = identity::provider;
+
 namespace profile = identity::profile;
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
+
 using Row = std::vector<std::optional<std::string>>;
+
 using Params = std::vector<std::optional<std::string>>;
 
 [[nodiscard]] std::chrono::milliseconds remaining(Deadline deadline)
@@ -549,6 +558,7 @@ CoroutinePostgresCanonicalFinalizer::updateProfileAsync(core::IdentityId owner,
 // The active identity row anchors the LEFT JOIN, so a legitimate account
 // with no linked providers returns an empty list without confusing a missing
 // or cross-tenant identity with an empty result.
+
 asio::awaitable<foundation::Result<std::pair<core::IdentityId,
     std::vector<core::ExternalIdentityRef>>>>
 CoroutinePostgresCanonicalFinalizer::readConnectionsAsync(core::IdentityId owner)
@@ -4064,6 +4074,7 @@ CoroutinePostgresCanonicalFinalizer::verifyPasskeyAssertionAsync(const provider:
 }
 
 namespace {
+
 std::string scimProjection(bool users,enterprise::scim::ReadSelector selector)
 {
     namespace scim=enterprise::scim;

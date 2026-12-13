@@ -25,10 +25,15 @@
 namespace openproof::provider::github::detail {
 
 constexpr std::size_t kPreferredUsernameMaximum = 128U;
+
 constexpr std::size_t kDisplayNameMaximum = 256U;
+
 constexpr std::size_t kEmailMaximum = 320U;
+
 constexpr std::size_t kPictureUrlMaximum = 2048U;
+
 constexpr std::size_t kAccessTokenMaximum = 4096U;
+
 constexpr std::size_t kScopeMaximum = 4096U;
 
 [[nodiscard]] inline bool safeProfileText(

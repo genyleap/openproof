@@ -13,6 +13,7 @@ import openproof.audit;
 import openproof.foundation;
 
 namespace audit = openproof::audit;
+
 namespace fnd = openproof::foundation;
 
 namespace {

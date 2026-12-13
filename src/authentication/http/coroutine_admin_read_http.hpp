@@ -30,6 +30,7 @@ namespace openproof::administration::http {
 
 // The SQL adapter must check owner membership and return the same actor in
 // one tenant-scoped snapshot. No synchronous storage SPI is accepted here.
+
 class CoroutineAdministrationReadAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
     using Authenticate = std::function<boost::asio::awaitable<

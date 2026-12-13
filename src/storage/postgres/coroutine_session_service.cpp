@@ -33,8 +33,11 @@ import openproof.security;
 import openproof.session;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace {
+
 constexpr std::size_t kEntropyBytes = 32U;
 
 struct PreparedIssue final {
@@ -195,10 +198,12 @@ const session::SessionId& CoroutineSessionGrant::id() const noexcept
 {
     return m_id;
 }
+
 const foundation::SecretString& CoroutineSessionGrant::token() const noexcept
 {
     return m_bearer;
 }
+
 foundation::SecretString CoroutineSessionGrant::takeToken() && noexcept
 {
     return std::move(m_bearer);

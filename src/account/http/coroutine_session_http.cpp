@@ -27,17 +27,22 @@
 import openproof.identity.provider;
 
 namespace openproof::account::http {
+
 namespace asio = boost::asio;
+
 namespace json = boost::json;
+
 namespace {
 
 // Match the native SQL list ceiling without introducing a PostgreSQL
 // dependency into the provider-neutral Account HTTP adapter.
+
 constexpr std::size_t kMaximumSessionResponseRows = 256U;
 
 // Authentication may be rejected before takeSessionCredential() (routing,
 // rate limiting, JSON validation). Scrub request-owned secrets even then.
 // Once extracted, the SecretString itself owns its secure-wipe lifecycle.
+
 class SensitiveSessionHeadersGuard final {
 public:
     explicit SensitiveSessionHeadersGuard(gateway::HttpRequest& request) noexcept
@@ -504,7 +509,6 @@ CoroutineAccountSessionAdapter::sessionRevoke(gateway::HttpRequest request)
     co_return jsonResponse(200, json::object{{"revoked", true}});
 }
 
-
 asio::awaitable<gateway::HttpResponse>
 CoroutineAccountSessionAdapter::profileRead(gateway::HttpRequest request)
 {
@@ -820,35 +824,42 @@ CoroutineAccountSessionAdapter::profileUpdate(gateway::HttpRequest request)
 }
 
 namespace {
+
 [[nodiscard]] bool totpMutationRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method()==gateway::HttpMethod::Post &&
         (request.path()=="/account/totp/start" || request.path()=="/account/totp/complete"
             || request.path()=="/account/totp/disable");
 }
+
 [[nodiscard]] bool emailChangeVerifyRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method()==gateway::HttpMethod::Post && request.path()=="/account/email/change/verify";
 }
+
 [[nodiscard]] bool phoneVerifyRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method()==gateway::HttpMethod::Post && request.path()=="/account/phone/verify";
 }
+
 [[nodiscard]] bool resetRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method()==gateway::HttpMethod::Post && request.path()=="/account/password/reset";
 }
+
 [[nodiscard]] bool signupRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method()==gateway::HttpMethod::Post
         && (request.path()=="/account/signup" || request.path()=="/account/email/verify");
 }
+
 [[nodiscard]] bool contactIssueRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method()==gateway::HttpMethod::Post
         && (request.path()=="/account/email/change" || request.path()=="/account/phone"
             || request.path()=="/account/email/resend" || request.path()=="/account/password/forgot");
 }
+
 [[nodiscard]] bool publicEmailIssue(const gateway::HttpRequest& request) noexcept
 {
     return request.path()=="/account/email/resend" || request.path()=="/account/password/forgot";

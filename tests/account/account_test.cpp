@@ -20,12 +20,19 @@ import openproof.session;
 namespace {
 
 namespace account = openproof::account;
+
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
+
 namespace core = openproof::identity::core;
+
 namespace profile = openproof::identity::profile;
+
 namespace idp = openproof::identity::provider;
+
 namespace local = openproof::provider::local;
+
 namespace sess = openproof::session;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'790'000'000'000}};
@@ -86,6 +93,7 @@ public:
     EXPECT_TRUE(directory);
     return directory ? std::move(directory).value() : nullptr;
 }
+
 [[nodiscard]] sess::SessionKey sessionKey()
 {
     return sess::SessionKey::create(
@@ -320,6 +328,7 @@ TEST(AccountEmailLinkingTest, VerifyingContactEmailWithoutPasswordDoesNotCreateL
     ASSERT_TRUE(owner);
     EXPECT_FALSE(owner->has_value());
 }
+
 TEST(AccountEmailLinkingTest, WrongIdentityDoesNotConsumeEmailProof)
 {
     Fixture fixture;

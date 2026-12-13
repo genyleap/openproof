@@ -15,12 +15,17 @@ import openproof.identity.provider;
 import openproof.provider.web3;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace web3 = openproof::provider::web3;
 
 constexpr auto kNow = fnd::Instant{std::chrono::milliseconds{1770000000000LL}};
+
 constexpr std::string_view kAddress{"0x1111111111111111111111111111111111111111"};
 
 [[nodiscard]] web3::FarcasterProviderConfig config()

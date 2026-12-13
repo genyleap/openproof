@@ -13,8 +13,11 @@ import openproof.credentials;
 import openproof.foundation;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
 
 TEST(BoundedPasswordExecutorTest, VerifiesRealHashesAndNeverAuthenticatesDummy)

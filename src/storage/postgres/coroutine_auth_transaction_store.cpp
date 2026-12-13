@@ -34,15 +34,20 @@ import openproof.identity.provider;
 import openproof.security;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace idp = identity::provider;
 
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
 
 // Enforce one end-to-end budget through pool admission, reconnection,
 // session reset and all SQL statements in a single authentication operation.
+
 [[nodiscard]] std::chrono::milliseconds remaining(Deadline deadline)
 {
     const auto budget = std::chrono::duration_cast<std::chrono::milliseconds>(

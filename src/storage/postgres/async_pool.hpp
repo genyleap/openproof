@@ -30,6 +30,7 @@ namespace openproof::storage::postgres::async_detail {
 // Unlike a raw function-pointer deleter, this POD is default-constructible.
 // Asio's channel cancellation/close messages may need an empty permit token.
 // A nonempty token must always carry an explicit recovery callback.
+
 struct PoolPermitDeleter final {
     void (*recover)(void*) noexcept = nullptr;
     void operator()(void* raw) const noexcept

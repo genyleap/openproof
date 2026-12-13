@@ -25,12 +25,15 @@ import openproof.foundation;
 import openproof.gateway;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace {
 
 // The native route can deny a request before credential extraction on a
 // method mismatch or rate limit. Securely scrub headers on every exit,
 // including exceptions during coroutine resumption.
+
 class SensitiveSessionHeadersGuard final {
 public:
     explicit SensitiveSessionHeadersGuard(gateway::HttpRequest& request) noexcept

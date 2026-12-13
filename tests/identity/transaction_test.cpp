@@ -13,12 +13,15 @@ import openproof.identity.provider;
 import openproof.security;
 
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace sec = openproof::security;
 
 namespace {
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
+
 constexpr fnd::Duration kLifetime{std::chrono::milliseconds{300'000}};
 
 [[nodiscard]] idp::BindingDigest bindingOf(std::string_view agentSecret)
@@ -148,6 +151,7 @@ TEST(AuthenticationTransactionTest, AnotherAgentCannotRedeemAValidAnswer)
 }
 
 // The client-facing message must not say which of the two checks failed.
+
 TEST(AuthenticationTransactionTest, FailureMessageDoesNotDistinguishNonceFromBinding)
 {
     idp::AuthenticationTransaction wrongNonce = makeTransaction();
@@ -214,6 +218,7 @@ TEST(TransactionStoreTest, ConsumeSucceedsExactlyOnce)
 // Single-use enforcement is only real if the check and the state change are
 // atomic. Without that, concurrent redemptions both observe Pending and both
 // succeed -- which is the defect this store exists to prevent.
+
 TEST(TransactionStoreTest, ConcurrentRedemptionYieldsExactlyOneWinner)
 {
     for (int attempt = 0; attempt < 20; ++attempt) {

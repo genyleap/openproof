@@ -10,12 +10,15 @@ import openproof.identity.core;
 import openproof.identity.provider;
 
 namespace fnd = openproof::foundation;
+
 namespace core = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
 
 namespace {
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
+
 constexpr fnd::Duration kValidFor{std::chrono::minutes{15}};
 
 [[nodiscard]] core::Identity makeIdentity(const char* id)
@@ -79,6 +82,7 @@ TEST_F(MergeFixture, RequestStartsUnverified)
 
 // Merging an identity into itself would mark the survivor as merged, disabling
 // the account the operation was meant to preserve.
+
 TEST_F(MergeFixture, RefusesToMergeAnIdentityIntoItself)
 {
     const auto merge = core::IdentityMerge::request(m_acme, core::IdentityId{"source"},
@@ -89,6 +93,7 @@ TEST_F(MergeFixture, RefusesToMergeAnIdentityIntoItself)
 
 // The core §72 acceptance criterion: merge is explicit. There is no path from
 // Requested to Applied.
+
 TEST_F(MergeFixture, CannotApplyWithoutVerification)
 {
     auto merge = core::IdentityMerge::request(m_acme, core::IdentityId{"source"},
@@ -165,6 +170,7 @@ TEST_F(MergeFixture, MovesExternalAssociationsToTheTarget)
 
 // §52: a merge must not cross tenants. It cannot even be attempted, because the
 // identities are resolved through an organization-scoped repository.
+
 TEST_F(MergeFixture, CannotMergeAcrossOrganizations)
 {
     ASSERT_TRUE(m_identities.add(m_globex, makeIdentity("foreign")).has_value());
@@ -239,6 +245,7 @@ TEST_F(MergeFixture, RejectedMergeIsTerminal)
 }
 
 // A merge that was already applied must not be replayable.
+
 TEST_F(MergeFixture, AppliedMergeCannotBeAppliedTwice)
 {
     auto merge = verifiedMerge();
@@ -251,6 +258,7 @@ TEST_F(MergeFixture, AppliedMergeCannotBeAppliedTwice)
 
 // reassign is the primitive merge uses. On its own it must not be usable to
 // take an association from someone else.
+
 TEST_F(MergeFixture, ReassignRefusesWhenTheExpectedOwnerIsWrong)
 {
     const core::ExternalIdentityRef external = externalRef("provider-a", "subject-1");

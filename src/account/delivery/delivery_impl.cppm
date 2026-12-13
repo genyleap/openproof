@@ -37,6 +37,7 @@ import openproof.identity.provider;
 import openproof.security;
 
 namespace openproof::account::delivery {
+
 namespace detail {
 
 class WebhookConfig final {

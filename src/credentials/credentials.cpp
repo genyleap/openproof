@@ -40,21 +40,31 @@ module;
 module openproof.credentials;
 
 namespace openproof::credentials {
+
 namespace {
 
 constexpr std::string_view kPasswordPrefix = "scrypt$v1$";
+
 constexpr std::string_view kArgon2Prefix = "$argon2id$";
 #if defined(OPENPROOF_HAS_LIBSODIUM)
 constexpr unsigned long long kArgon2Iterations = 3ULL;
+
 constexpr std::size_t kArgon2Memory = 64ULL * 1024ULL * 1024ULL;
 #endif
 constexpr std::size_t kMinimumPepperBytes = 32U;
+
 constexpr std::size_t kMinimumPasswordBytes = 8U;
+
 constexpr std::size_t kMaximumPasswordBytes = 1024U;
+
 constexpr std::uint64_t kMaximumScryptCost = 1U << 20U;
+
 constexpr std::uint64_t kMaximumScryptBlockSize = 32U;
+
 constexpr std::uint64_t kMaximumScryptParallelism = 16U;
+
 constexpr std::uint64_t kMaximumScryptMemoryBytes = 256U * 1024U * 1024U;
+
 constexpr std::string_view kBase32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
 [[nodiscard]] foundation::Error authenticationFailure(std::string detail)
@@ -274,10 +284,15 @@ PasswordPolicy PasswordPolicy::recommended() noexcept
 }
 
 std::uint64_t PasswordPolicy::cost() const noexcept { return m_cost; }
+
 std::uint64_t PasswordPolicy::blockSize() const noexcept { return m_blockSize; }
+
 std::uint64_t PasswordPolicy::parallelism() const noexcept { return m_parallelism; }
+
 std::size_t PasswordPolicy::saltBytes() const noexcept { return m_saltBytes; }
+
 std::size_t PasswordPolicy::derivedBytes() const noexcept { return m_derivedBytes; }
+
 std::uint64_t PasswordPolicy::maximumMemoryBytes() const noexcept { return m_maximumMemoryBytes; }
 
 PasswordHash::PasswordHash(std::string encoded) : m_encoded(std::move(encoded)) {}
@@ -478,8 +493,11 @@ TotpPolicy TotpPolicy::recommended() noexcept
 }
 
 foundation::Duration TotpPolicy::step() const noexcept { return m_step; }
+
 unsigned int TotpPolicy::digits() const noexcept { return m_digits; }
+
 unsigned int TotpPolicy::pastWindow() const noexcept { return m_pastWindow; }
+
 unsigned int TotpPolicy::futureWindow() const noexcept { return m_futureWindow; }
 
 TotpSecret::TotpSecret(foundation::SecretString bytes) : m_bytes(std::move(bytes)) {}

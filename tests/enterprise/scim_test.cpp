@@ -14,10 +14,15 @@ import openproof.identity.profile;
 import openproof.organization;
 
 namespace {
+
 namespace scim = openproof::enterprise::scim;
+
 namespace fnd = openproof::foundation;
+
 namespace identity = openproof::identity::core;
+
 namespace profile = openproof::identity::profile;
+
 namespace organization = openproof::organization;
 
 constexpr fnd::Instant kNow{std::chrono::seconds{1'770'000'000}};

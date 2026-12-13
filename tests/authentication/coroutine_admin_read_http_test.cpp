@@ -23,15 +23,25 @@ import openproof.security;
 import openproof.session;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace core = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
+
 namespace org = openproof::organization;
+
 namespace adm = openproof::administration;
+
 namespace ses = openproof::session;
+
 namespace sec = openproof::security;
+
 constexpr fnd::Instant now{std::chrono::milliseconds{1770000000000}};
 
 struct Fallback final : gw::http::CoroutineHttpHandler {
@@ -47,17 +57,20 @@ struct Fallback final : gw::http::CoroutineHttpHandler {
     }
     int sync{}, async{};
 };
+
 gw::HttpRequest request(gw::HttpMethod method, std::string path, std::string token = {}) {
     std::vector<std::pair<std::string, std::string>> headers;
     if (!token.empty()) headers.emplace_back("cookie", "__Host-openproof-session=" + token);
     return gw::HttpRequest::create(method, std::move(path), std::move(headers), {},
         "127.0.0.1", fnd::CorrelationId{"admin-read-test"}).value();
 }
+
 asio::awaitable<std::optional<gw::HttpResponse>> dispatch(
     adm::http::CoroutineAdministrationReadAdapter& api, gw::HttpRequest request) {
     co_return std::optional<gw::HttpResponse>{
         co_await api.handleAsync(std::move(request))};
 }
+
 struct Fixture final {
     fnd::ManualClockSource clock{now};
     gw::TokenBucketRateLimiter limiter{
@@ -93,6 +106,7 @@ struct Fixture final {
         return std::move(done.get()).value();
     }
 };
+
 TEST(NativeAdministrationReadTest, Ial2AndOwnerAreRequiredBeforeSerialization) {
     Fixture f;
     EXPECT_EQ(f.run(request(gw::HttpMethod::Get, "/admin/local-members")).status(), 401);
@@ -116,6 +130,7 @@ TEST(NativeAdministrationReadTest, Ial2AndOwnerAreRequiredBeforeSerialization) {
     EXPECT_EQ(members[1].as_object().at("identity_status").as_string(), "locked");
     EXPECT_EQ(members[1].as_object().at("membership_state").as_string(), "suspended");
 }
+
 TEST(NativeAdministrationReadTest, OnlyGetIsNativeAndOtherCapabilityPreserved) {
     Fixture f;
     EXPECT_TRUE(f.api.nativeEnabledFor(request(gw::HttpMethod::Get, "/admin/local-members")));

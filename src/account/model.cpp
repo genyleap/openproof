@@ -105,17 +105,26 @@ foundation::Result<VerificationChallenge> VerificationChallenge::restore(
 }
 
 const VerificationId& VerificationChallenge::id() const noexcept { return m_state->id; }
+
 const identity::core::IdentityId& VerificationChallenge::identity() const noexcept
 { return m_state->identity; }
+
 VerificationPurpose VerificationChallenge::purpose() const noexcept { return m_state->purpose; }
+
 VerificationChannel VerificationChallenge::channel() const noexcept { return m_state->channel; }
+
 std::string_view VerificationChallenge::destination() const noexcept
 { return m_state->destination; }
+
 const VerificationDigest& VerificationChallenge::digest() const noexcept
 { return m_state->digest; }
+
 foundation::Instant VerificationChallenge::createdAt() const noexcept { return m_state->createdAt; }
+
 foundation::Instant VerificationChallenge::expiresAt() const noexcept { return m_state->expiresAt; }
+
 std::uint32_t VerificationChallenge::attempts() const noexcept { return m_state->attempts; }
+
 bool VerificationChallenge::expiredAt(foundation::Instant now) const noexcept
 { return now >= m_state->expiresAt; }
 
@@ -131,12 +140,18 @@ VerificationDispatch::VerificationDispatch(
 }
 
 const VerificationId& VerificationDispatch::id() const noexcept { return m_id; }
+
 const identity::core::IdentityId& VerificationDispatch::identity() const noexcept
 { return m_identity; }
+
 VerificationPurpose VerificationDispatch::purpose() const noexcept { return m_purpose; }
+
 VerificationChannel VerificationDispatch::channel() const noexcept { return m_channel; }
+
 std::string_view VerificationDispatch::destination() const noexcept { return m_destination; }
+
 const foundation::SecretString& VerificationDispatch::secret() const noexcept { return m_secret; }
+
 foundation::Instant VerificationDispatch::expiresAt() const noexcept { return m_expiresAt; }
 
 }

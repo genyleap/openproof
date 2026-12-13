@@ -29,10 +29,15 @@ import openproof.identity.provider;
 import openproof.security;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
+
 using Params = std::vector<std::optional<std::string>>;
 
 [[nodiscard]] foundation::Duration remaining(Deadline deadline)

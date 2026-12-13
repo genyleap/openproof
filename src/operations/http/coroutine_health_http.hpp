@@ -25,6 +25,7 @@ namespace openproof::operations::http {
 
 // A readiness probe must exercise the native database pool; liveness
 // remains independent of storage. No synchronous readiness fallback.
+
 class CoroutineHealthAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
     using Check=std::function<boost::asio::awaitable<foundation::Status>()>;

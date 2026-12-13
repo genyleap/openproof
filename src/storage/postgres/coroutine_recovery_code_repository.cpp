@@ -32,13 +32,18 @@
 import openproof.foundation;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
+
 namespace {
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
 
 // The queue, physical connection/reset, DELETE/INSERT and COMMIT must
 // consume one shared operation budget; a saturated pool does not reset it.
+
 [[nodiscard]] std::chrono::milliseconds remaining(Deadline deadline)
 {
     const auto budget = std::chrono::duration_cast<std::chrono::milliseconds>(

@@ -28,17 +28,24 @@ import openproof.client;
 import openproof.security;
 
 namespace openproof::oauth::http {
+
 namespace asio = boost::asio;
+
 namespace {
+
 constexpr std::string_view kSessionCookie = "__Host-openproof-session";
+
 constexpr std::string_view kCsrfCookie = "__Host-openproof-consent-csrf";
+
 constexpr std::size_t kMaximumForm = 16U * 1024U;
+
 constexpr std::size_t kMaximumResponse = 4U * 1024U * 1024U;
 
 bool listRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method() == gateway::HttpMethod::Get && request.path() == "/oauth/consents";
 }
+
 bool revokeRoute(const gateway::HttpRequest& request) noexcept
 {
     return request.method() == gateway::HttpMethod::Post && request.path() == "/oauth/consents/revoke";
@@ -51,6 +58,7 @@ void scrub(gateway::HttpRequest& request) noexcept
     request.wipeAuthorizationHeader();
     request.wipeTargetQuery();
 }
+
 struct RequestScrub {
     gateway::HttpRequest& request;
     ~RequestScrub() { scrub(request); }

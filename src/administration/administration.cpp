@@ -23,6 +23,7 @@ module;
 module openproof.administration;
 
 namespace openproof::administration {
+
 namespace {
 
 [[nodiscard]] bool validText(std::string_view value, std::size_t maximum) noexcept
@@ -107,14 +108,19 @@ foundation::Result<InitialAdministrator> InitialAdministrator::create(
 
 const organization::Organization&
 InitialAdministrator::organization() const noexcept { return m_organization; }
+
 const identity::core::Identity&
 InitialAdministrator::identity() const noexcept { return m_identity; }
+
 const identity::core::IdentityLink&
 InitialAdministrator::link() const noexcept { return m_link; }
+
 const organization::Membership&
 InitialAdministrator::membership() const noexcept { return m_membership; }
+
 const foundation::SecretString&
 InitialAdministrator::password() const noexcept { return m_password; }
+
 const credentials::TotpSecret&
 InitialAdministrator::totp() const noexcept { return m_totp; }
 
@@ -197,15 +203,20 @@ foundation::Result<LocalMemberEnrollment> LocalMemberEnrollment::create(
 
 const identity::core::OrganizationId&
 LocalMemberEnrollment::organizationId() const noexcept { return m_organizationId; }
+
 const identity::core::Identity&
 LocalMemberEnrollment::identity() const noexcept { return m_identity; }
+
 const identity::core::IdentityLink&
 LocalMemberEnrollment::link() const noexcept { return m_link; }
+
 const organization::Membership&
 LocalMemberEnrollment::membership() const noexcept { return m_membership; }
+
 const foundation::SecretString&
 LocalMemberEnrollment::generatedPassword() const noexcept
 { return m_generatedPassword; }
+
 const credentials::TotpSecret&
 LocalMemberEnrollment::generatedTotp() const noexcept { return m_generatedTotp; }
 
@@ -256,10 +267,13 @@ foundation::Result<MemberRoleReplacement> MemberRoleReplacement::create(
 
 const identity::core::OrganizationId&
 MemberRoleReplacement::organizationId() const noexcept { return m_organizationId; }
+
 const identity::core::IdentityId&
 MemberRoleReplacement::identityId() const noexcept { return m_identityId; }
+
 const std::vector<organization::Role>&
 MemberRoleReplacement::roles() const noexcept { return m_roles; }
+
 foundation::Instant MemberRoleReplacement::occurredAt() const noexcept
 { return m_occurredAt; }
 
@@ -293,9 +307,12 @@ foundation::Result<MemberLifecycleChange> MemberLifecycleChange::create(
 
 const identity::core::OrganizationId&
 MemberLifecycleChange::organizationId() const noexcept { return m_organizationId; }
+
 const identity::core::IdentityId&
 MemberLifecycleChange::identityId() const noexcept { return m_identityId; }
+
 MemberLifecycleAction MemberLifecycleChange::action() const noexcept { return m_action; }
+
 foundation::Instant MemberLifecycleChange::occurredAt() const noexcept
 { return m_occurredAt; }
 
@@ -333,12 +350,16 @@ foundation::Result<LocalCredentialReset> LocalCredentialReset::create(
 
 const identity::core::OrganizationId&
 LocalCredentialReset::organizationId() const noexcept { return m_organizationId; }
+
 const identity::core::IdentityId&
 LocalCredentialReset::identityId() const noexcept { return m_identityId; }
+
 const foundation::SecretString&
 LocalCredentialReset::generatedPassword() const noexcept { return m_generatedPassword; }
+
 const credentials::TotpSecret&
 LocalCredentialReset::generatedTotp() const noexcept { return m_generatedTotp; }
+
 foundation::Instant LocalCredentialReset::occurredAt() const noexcept
 { return m_occurredAt; }
 

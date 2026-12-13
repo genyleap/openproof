@@ -27,15 +27,25 @@ import openproof.session;
 import openproof.security;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace json = boost::json;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace http = openproof::account::http;
+
 namespace sess = openproof::session;
+
 namespace idp = openproof::identity::provider;
+
 namespace core = openproof::identity::core;
+
 namespace profile = openproof::identity::profile;
+
 namespace sec = openproof::security;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
@@ -520,7 +530,6 @@ TEST(AccountCoroutineSessionHttpTest, RevokeRejectsCurrentAndMalformedRequests)
     EXPECT_EQ(f.revokeCalls, 1);
     EXPECT_EQ(f.legacy.invoked, 0);
 }
-
 
 TEST(AccountCoroutineSessionHttpTest, ProfileReadRequiresExplicitNativeCapabilityAndSession)
 {

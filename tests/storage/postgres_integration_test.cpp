@@ -55,24 +55,43 @@ import openproof.token;
 namespace {
 
 namespace asio = boost::asio;
+
 using namespace std::chrono_literals;
+
 namespace app = openproof::application;
+
 namespace cli = openproof::client;
+
 namespace core = openproof::identity::core;
+
 namespace admin = openproof::administration;
+
 namespace audit = openproof::audit;
+
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace profile = openproof::identity::profile;
+
 namespace oauth = openproof::oauth;
+
 namespace pg = openproof::storage::postgres;
+
 namespace pol = openproof::policy;
+
 namespace org = openproof::organization;
+
 namespace local = openproof::provider::local;
+
 namespace passkey = openproof::provider::passkey;
+
 namespace sec = openproof::security;
+
 namespace sess = openproof::session;
+
 namespace tok = openproof::token;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
@@ -226,7 +245,6 @@ TEST_F(PostgresIntegrationTest, MigrationIsIdempotentAndPoolIsHealthy)
         core::OrganizationId{"org"},2U,2s,2s,4s};
     EXPECT_TRUE(run(native.healthCheckAsync()));
 }
-
 
 TEST_F(PostgresIntegrationTest, HistoricalTenantSeedsNeverAutoApply)
 {
@@ -706,7 +724,6 @@ TEST_F(PostgresIntegrationTest, RejectedAuthorizationIsChainedAndPublished)
     EXPECT_STREQ(PQgetvalue(evidence.get(), 0, 0), "1");
     EXPECT_STREQ(PQgetvalue(evidence.get(), 0, 1), "1");
 }
-
 
 TEST_F(PostgresIntegrationTest, PasswordKdfPolicySwitchPreservesAndUpgradesLogin)
 {
@@ -1364,7 +1381,6 @@ TEST_F(PostgresIntegrationTest, OwnerProvisioningIsAtomicAuditedAndDeniedToMembe
     EXPECT_STREQ(PQgetvalue(lifecycleEvidence.get(), 0, 3), "0");
 }
 
-
 TEST_F(PostgresIntegrationTest, IdentityPlatformPersistenceAndOneTimeOAuthStateAreTransactional)
 {
     const core::IdentityId owner{"identity-1"};
@@ -1470,7 +1486,6 @@ TEST_F(PostgresIntegrationTest, IdentityPlatformPersistenceAndOneTimeOAuthStateA
     EXPECT_EQ(refreshState("refresh-pg-1"),"2");
     EXPECT_FALSE(run(native.readDelegatedAccessAsync(digest("access-pg-1"),kNow+2min)));
 }
-
 
 TEST_F(PostgresIntegrationTest, PasskeyZeroCounterUseUpdatesLastUsedAt)
 {

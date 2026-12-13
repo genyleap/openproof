@@ -31,9 +31,13 @@ import openproof.gateway.http;
 namespace {
 
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace native = openproof::gateway::http;
+
 namespace oidc = openproof::oauth::http;
 
 class NativeFallback final : public native::CoroutineHttpHandler {
@@ -192,7 +196,9 @@ TEST(NativeOidcDiscoveryTest, LegacySynchronousEntryNeverDelegates)
 }
 
 namespace beast = boost::beast;
+
 namespace beastHttp = boost::beast::http;
+
 using Tcp = asio::ip::tcp;
 
 [[nodiscard]] native::ServerConfig isolatedServerConfig()

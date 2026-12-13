@@ -45,17 +45,25 @@ module openproof.provider.web3;
 import openproof.security;
 
 namespace openproof::provider::web3 {
+
 namespace {
 
 namespace asio = boost::asio;
+
 namespace json = boost::json;
+
 namespace idp = identity::provider;
 
 constexpr std::size_t kMaximumRpcResponse = 2U * 1024U * 1024U;
+
 constexpr std::string_view kWalletStatement{"Sign in to OpenProof with your Ethereum account."};
+
 constexpr std::string_view kFarcasterStatement{"Farcaster Auth"};
+
 constexpr std::string_view kErc1271Magic{"0x1626ba7e"};
+
 constexpr std::uint64_t kOptimismMainnetChainId = 10U;
+
 constexpr std::uint64_t kFarcasterAuthAddressKeyType = 2U;
 
 constexpr std::string_view kUniversalSignatureValidatorByteCode{
@@ -409,12 +417,19 @@ void keccakF1600(std::array<std::uint64_t, 25>& state) noexcept
 }
 
 struct BnDeleter { void operator()(BIGNUM* value) const noexcept { BN_free(value); } };
+
 struct BnCtxDeleter { void operator()(BN_CTX* value) const noexcept { BN_CTX_free(value); } };
+
 struct GroupDeleter { void operator()(EC_GROUP* value) const noexcept { EC_GROUP_free(value); } };
+
 struct PointDeleter { void operator()(EC_POINT* value) const noexcept { EC_POINT_free(value); } };
+
 using BnPtr = std::unique_ptr<BIGNUM, BnDeleter>;
+
 using BnCtxPtr = std::unique_ptr<BN_CTX, BnCtxDeleter>;
+
 using GroupPtr = std::unique_ptr<EC_GROUP, GroupDeleter>;
+
 using PointPtr = std::unique_ptr<EC_POINT, PointDeleter>;
 
 [[nodiscard]] foundation::Result<std::string> recoverAddress(
@@ -498,14 +513,18 @@ using PointPtr = std::unique_ptr<EC_POINT, PointDeleter>;
 struct RpcResponse final { json::value result; };
 
 // Remote verification uses only the bounded coroutine HTTPS client.
+
 using NativeRpcClient = openproof::provider::http::async_detail::AsyncHttpsClient;
+
 using NativeRpcRequest = openproof::provider::http::async_detail::HttpsRequest;
+
 using RpcDeadline = std::chrono::steady_clock::time_point;
 
 // Native Web3 RPC transport. The configured HTTPS authority is immutable
 // provider state, and all redirects/private DNS answers are rejected by the
 // shared transport. A single monotonic deadline bounds all RPC probes in one
 // signature verification; retries never reset that budget.
+
 [[nodiscard]] asio::awaitable<foundation::Result<RpcResponse>> rpcAsync(
     NativeRpcClient& client, std::string_view endpoint,
     std::string_view method, json::array parameters,
@@ -1270,7 +1289,9 @@ foundation::Result<WalletProviderConfig> WalletProviderConfig::create(
 }
 
 std::string_view WalletProviderConfig::domain() const noexcept { return m_domain; }
+
 std::string_view WalletProviderConfig::uri() const noexcept { return m_uri; }
+
 std::optional<std::string_view> WalletProviderConfig::rpcEndpoint(
     std::uint64_t chainId) const noexcept
 {
@@ -1278,9 +1299,13 @@ std::optional<std::string_view> WalletProviderConfig::rpcEndpoint(
     if (found == m_rpcEndpoints.end()) return std::nullopt;
     return found->second;
 }
+
 const foundation::SecretString& WalletProviderConfig::derivationKey() const noexcept { return m_derivationKey; }
+
 foundation::Duration WalletProviderConfig::challengeLifetime() const noexcept { return m_challengeLifetime; }
+
 std::string_view WalletProviderConfig::caFile() const noexcept { return m_caFile; }
+
 const foundation::SecretString& WalletProviderConfig::authorizationHeader() const noexcept { return m_authorizationHeader; }
 
 class WalletAuthenticationProvider::Implementation final {
@@ -1296,9 +1321,13 @@ public:
 WalletAuthenticationProvider::WalletAuthenticationProvider(
     WalletProviderConfig config, const foundation::ClockSource& clock)
     : m_implementation(std::make_unique<Implementation>(std::move(config), clock)) {}
+
 WalletAuthenticationProvider::~WalletAuthenticationProvider() = default;
+
 idp::ProviderId WalletAuthenticationProvider::id() const { return idp::ProviderId{"ethereum-wallet"}; }
+
 idp::InteractionModel WalletAuthenticationProvider::interactionModel() const noexcept { return idp::InteractionModel::ChallengeResponse; }
+
 idp::AssuranceLevel WalletAuthenticationProvider::maximumClaimableAssurance() const noexcept { return idp::AssuranceLevel::Ial1; }
 
 foundation::Result<idp::AuthenticationChallenge>
@@ -1443,17 +1472,27 @@ foundation::Result<FarcasterProviderConfig> FarcasterProviderConfig::create(
 }
 
 std::string_view FarcasterProviderConfig::domain() const noexcept { return m_domain; }
+
 std::string_view FarcasterProviderConfig::uri() const noexcept { return m_uri; }
+
 std::uint64_t FarcasterProviderConfig::chainId() const noexcept { return m_chainId; }
+
 std::string_view FarcasterProviderConfig::rpcEndpoint() const noexcept { return m_rpcEndpoint; }
+
 std::string_view FarcasterProviderConfig::idRegistryAddress() const noexcept { return m_idRegistryAddress; }
+
 std::string_view FarcasterProviderConfig::keyRegistryAddress() const noexcept { return m_keyRegistryAddress; }
+
 const foundation::SecretString& FarcasterProviderConfig::derivationKey() const noexcept { return m_derivationKey; }
+
 foundation::Duration FarcasterProviderConfig::challengeLifetime() const noexcept { return m_challengeLifetime; }
+
 std::string_view FarcasterProviderConfig::caFile() const noexcept { return m_caFile; }
+
 bool FarcasterProviderConfig::trustedLoopbackRpc() const noexcept {
     return m_trustedLoopbackRpc;
 }
+
 const foundation::SecretString& FarcasterProviderConfig::authorizationHeader() const noexcept { return m_authorizationHeader; }
 
 class FarcasterAuthenticationProvider::Implementation final {
@@ -1473,9 +1512,13 @@ FarcasterAuthenticationProvider::FarcasterAuthenticationProvider(
     std::unique_ptr<FarcasterChainVerifier> verifier)
     : m_implementation(std::make_unique<Implementation>(
           std::move(config), clock, std::move(verifier))) {}
+
 FarcasterAuthenticationProvider::~FarcasterAuthenticationProvider() = default;
+
 idp::ProviderId FarcasterAuthenticationProvider::id() const { return idp::ProviderId{"farcaster"}; }
+
 idp::InteractionModel FarcasterAuthenticationProvider::interactionModel() const noexcept { return idp::InteractionModel::ChallengeResponse; }
+
 idp::AssuranceLevel FarcasterAuthenticationProvider::maximumClaimableAssurance() const noexcept { return idp::AssuranceLevel::Ial1; }
 
 foundation::Result<idp::AuthenticationChallenge>

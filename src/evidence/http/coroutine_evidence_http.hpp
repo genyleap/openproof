@@ -29,6 +29,7 @@ import openproof.session;
 import openproof.trust;
 
 namespace openproof::evidence::http {
+
 class CoroutineEvidenceAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
     using Authenticate=std::function<boost::asio::awaitable<foundation::Result<session::Session>>(foundation::SecretString)>;

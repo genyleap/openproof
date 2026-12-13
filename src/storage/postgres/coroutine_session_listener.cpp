@@ -23,6 +23,7 @@ import openproof.gateway;
 import openproof.gateway.http;
 
 namespace openproof::storage::postgres {
+
 namespace asio = boost::asio;
 
 CoroutineSessionListenerAdapter::CoroutineSessionListenerAdapter(

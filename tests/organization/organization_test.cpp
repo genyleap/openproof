@@ -12,7 +12,9 @@ import openproof.organization;
 import openproof.policy;
 
 namespace fnd = openproof::foundation;
+
 namespace org = openproof::organization;
+
 namespace pol = openproof::policy;
 
 namespace {
@@ -115,6 +117,7 @@ TEST(MembershipTest, GrantsAndRevokesRoles)
 
 // Revoking a role that was never held must not report success, or a caller
 // could believe it removed authority it never found.
+
 TEST(MembershipTest, RevokingAnUnheldRoleIsReportedHonestly)
 {
     org::Membership membership = makeMembership("org-acme", "id-1");
@@ -127,6 +130,7 @@ TEST(MembershipTest, RevokingAnUnheldRoleIsReportedHonestly)
 
 // A suspended member keeps roles so reinstatement need not re-grant them, but
 // those roles must grant nothing meanwhile.
+
 TEST(MembershipTest, SuspensionMakesRolesInertWithoutDiscardingThem)
 {
     org::Membership membership = makeMembership("org-acme", "id-1");
@@ -144,6 +148,7 @@ TEST(MembershipTest, SuspensionMakesRolesInertWithoutDiscardingThem)
 
 // Privilege resurrection: a removed member who is later re-invited must not
 // silently regain the authority they previously held.
+
 TEST(MembershipTest, RemovalDropsRoles)
 {
     org::Membership membership = makeMembership("org-acme", "id-1");
@@ -201,6 +206,7 @@ TEST(MembershipRepositoryTest, RejectsASecondMembershipForTheSamePair)
 }
 
 // One identity, different roles in different tenants, with no leakage.
+
 TEST(MembershipRepositoryTest, RolesAreScopedPerOrganization)
 {
     org::InMemoryMembershipRepository repository;

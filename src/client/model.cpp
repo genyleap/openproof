@@ -30,6 +30,7 @@ module;
 module openproof.client;
 
 namespace openproof::client {
+
 namespace {
 
 [[nodiscard]] bool validDisplayName(std::string_view value) noexcept
@@ -172,31 +173,39 @@ bool clientPermitsAuthorization(ClientStatus status) noexcept
 }
 
 Scope::Scope(const Scope& other) : m_value(other.m_value) {}
+
 Scope::Scope(Scope&& other) : m_value(std::move(other.m_value)) {}
+
 Scope& Scope::operator=(const Scope& other)
 {
     if (this != &other) m_value = other.m_value;
     return *this;
 }
+
 Scope& Scope::operator=(Scope&& other)
 {
     if (this != &other) m_value = std::move(other.m_value);
     return *this;
 }
+
 Scope::~Scope() {}
 
 RedirectUri::RedirectUri(const RedirectUri& other) : m_value(other.m_value) {}
+
 RedirectUri::RedirectUri(RedirectUri&& other) : m_value(std::move(other.m_value)) {}
+
 RedirectUri& RedirectUri::operator=(const RedirectUri& other)
 {
     if (this != &other) m_value = other.m_value;
     return *this;
 }
+
 RedirectUri& RedirectUri::operator=(RedirectUri&& other)
 {
     if (this != &other) m_value = std::move(other.m_value);
     return *this;
 }
+
 RedirectUri::~RedirectUri() {}
 
 Scope::Scope(std::string value) : m_value(std::move(value)) {}
@@ -354,20 +363,31 @@ foundation::Result<Client> Client::restore(
 }
 
 const ClientId& Client::id() const noexcept { return m_state->id; }
+
 const application::ApplicationId& Client::applicationId() const noexcept
 { return m_state->applicationId; }
+
 std::string_view Client::displayName() const noexcept { return m_state->displayName; }
+
 ClientKind Client::kind() const noexcept { return m_state->kind; }
+
 ClientStatus Client::status() const noexcept { return m_state->status; }
+
 bool Client::isPublic() const noexcept { return clientIsPublic(m_state->kind); }
+
 bool Client::permitsAuthorization() const noexcept
 { return clientPermitsAuthorization(m_state->status); }
+
 const std::vector<RedirectUri>& Client::redirectUris() const noexcept
 { return m_state->redirectUris; }
+
 const std::vector<Scope>& Client::scopes() const noexcept { return m_state->scopes; }
+
 const std::optional<ClientSecretDigest>& Client::secretDigest() const noexcept
 { return m_state->secretDigest; }
+
 foundation::Instant Client::createdAt() const noexcept { return m_state->createdAt; }
+
 foundation::Instant Client::updatedAt() const noexcept { return m_state->updatedAt; }
 
 bool matchesRegisteredRedirect(ClientKind kind,std::string_view registered,
@@ -376,6 +396,7 @@ bool matchesRegisteredRedirect(ClientKind kind,std::string_view registered,
     return registered==presented || (kind==ClientKind::Native
         && sameNativeLoopbackRedirect(registered,presented));
 }
+
 bool Client::permitsRedirect(std::string_view redirectUri) const noexcept
 {
     return std::ranges::any_of(m_state->redirectUris, [&](const RedirectUri& item) {

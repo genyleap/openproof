@@ -66,18 +66,27 @@ module openproof.provider.enterprise;
 import openproof.security;
 
 namespace openproof::provider::enterprise {
+
 namespace {
 
 namespace idp = identity::provider;
+
 using namespace std::chrono_literals;
 
 constexpr std::string_view kSamlProtocol{"urn:oasis:names:tc:SAML:2.0:protocol"};
+
 constexpr std::string_view kSamlAssertion{"urn:oasis:names:tc:SAML:2.0:assertion"};
+
 constexpr std::string_view kXmlDsig{"http://www.w3.org/2000/09/xmldsig#"};
+
 constexpr std::string_view kExclusiveC14n{"http://www.w3.org/2001/10/xml-exc-c14n#"};
+
 constexpr std::string_view kRsaSha256{"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256"};
+
 constexpr std::string_view kSha256{"http://www.w3.org/2001/04/xmlenc#sha256"};
+
 constexpr std::string_view kEnvelopedSignature{"http://www.w3.org/2000/09/xmldsig#enveloped-signature"};
+
 constexpr std::string_view kSamlSuccess{"urn:oasis:names:tc:SAML:2.0:status:Success"};
 
 [[nodiscard]] foundation::Error authenticationFailure(std::string detail)
@@ -379,16 +388,27 @@ constexpr std::string_view kSamlSuccess{"urn:oasis:names:tc:SAML:2.0:status:Succ
 }
 
 struct XmlDocDeleter final { void operator()(xmlDoc* value) const noexcept { if (value) xmlFreeDoc(value); } };
+
 using XmlDocPtr = std::unique_ptr<xmlDoc, XmlDocDeleter>;
+
 struct XmlBufferDeleter final { void operator()(xmlChar* value) const noexcept { if (value) xmlFree(value); } };
+
 using XmlBufferPtr = std::unique_ptr<xmlChar, XmlBufferDeleter>;
+
 struct X509Deleter final { void operator()(X509* value) const noexcept { X509_free(value); } };
+
 using X509Ptr = std::unique_ptr<X509, X509Deleter>;
+
 struct PkeyDeleter final { void operator()(EVP_PKEY* value) const noexcept { EVP_PKEY_free(value); } };
+
 using PkeyPtr = std::unique_ptr<EVP_PKEY, PkeyDeleter>;
+
 struct BioDeleter final { void operator()(BIO* value) const noexcept { BIO_free(value); } };
+
 using BioPtr = std::unique_ptr<BIO, BioDeleter>;
+
 struct MdCtxDeleter final { void operator()(EVP_MD_CTX* value) const noexcept { EVP_MD_CTX_free(value); } };
+
 using MdCtxPtr = std::unique_ptr<EVP_MD_CTX, MdCtxDeleter>;
 
 [[nodiscard]] foundation::Result<std::string> canonicalizeCopy(xmlNodePtr node,
@@ -630,17 +650,26 @@ foundation::Result<LdapProviderConfig> LdapProviderConfig::create(
         std::move(caFile), challengeLifetime};
 }
 
-
 std::string_view LdapProviderConfig::uri() const noexcept { return m_uri; }
+
 std::string_view LdapProviderConfig::baseDn() const noexcept { return m_baseDn; }
+
 std::string_view LdapProviderConfig::usernameAttribute() const noexcept { return m_usernameAttribute; }
+
 std::string_view LdapProviderConfig::subjectAttribute() const noexcept { return m_subjectAttribute; }
+
 std::string_view LdapProviderConfig::displayNameAttribute() const noexcept { return m_displayNameAttribute; }
+
 std::string_view LdapProviderConfig::emailAttribute() const noexcept { return m_emailAttribute; }
+
 std::string_view LdapProviderConfig::serviceBindDn() const noexcept { return m_serviceBindDn; }
+
 const foundation::SecretString& LdapProviderConfig::serviceBindPassword() const noexcept { return m_serviceBindPassword; }
+
 const foundation::SecretString& LdapProviderConfig::derivationKey() const noexcept { return m_derivationKey; }
+
 std::string_view LdapProviderConfig::caFile() const noexcept { return m_caFile; }
+
 foundation::Duration LdapProviderConfig::challengeLifetime() const noexcept { return m_challengeLifetime; }
 
 class LdapAuthenticationProvider::Implementation final {
@@ -657,13 +686,18 @@ public:
 LdapAuthenticationProvider::LdapAuthenticationProvider(LdapProviderConfig config,
                                                        const foundation::ClockSource& clock)
     : m_implementation(std::make_unique<Implementation>(std::move(config), clock)) {}
+
 LdapAuthenticationProvider::~LdapAuthenticationProvider() = default;
+
 bool LdapAuthenticationProvider::nativeTrustReady() const noexcept
 {
     return static_cast<bool>(m_implementation->trust);
 }
+
 idp::ProviderId LdapAuthenticationProvider::id() const { return idp::ProviderId{"ldap"}; }
+
 idp::InteractionModel LdapAuthenticationProvider::interactionModel() const noexcept { return idp::InteractionModel::ChallengeResponse; }
+
 idp::AssuranceLevel LdapAuthenticationProvider::maximumClaimableAssurance() const noexcept { return idp::AssuranceLevel::Ial1; }
 
 foundation::Result<idp::AuthenticationChallenge> LdapAuthenticationProvider::beginAuthentication(
@@ -844,9 +878,13 @@ public:
 SamlAuthenticationProvider::SamlAuthenticationProvider(SamlProviderConfig config,
                                                        const foundation::ClockSource& clock)
     : m_implementation(std::make_unique<Implementation>(std::move(config), clock)) {}
+
 SamlAuthenticationProvider::~SamlAuthenticationProvider() { m_implementation->worker.join(); }
+
 idp::ProviderId SamlAuthenticationProvider::id() const { return idp::ProviderId{"saml"}; }
+
 idp::InteractionModel SamlAuthenticationProvider::interactionModel() const noexcept { return idp::InteractionModel::Redirect; }
+
 idp::AssuranceLevel SamlAuthenticationProvider::maximumClaimableAssurance() const noexcept { return idp::AssuranceLevel::Ial1; }
 
 foundation::Result<idp::AuthenticationChallenge> SamlAuthenticationProvider::beginAuthentication(
@@ -1024,6 +1062,7 @@ foundation::Result<idp::AuthenticationOutcome> SamlAuthenticationProvider::compl
 }
 
 namespace {
+
 struct SamlPermit final {
     explicit SamlPermit(std::atomic<bool>& active) noexcept : busy(&active) {}
     SamlPermit(SamlPermit&& other) noexcept : busy(std::exchange(other.busy,nullptr)) {}

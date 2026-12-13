@@ -21,14 +21,21 @@ import openproof.security;
 import openproof.telemetry;
 
 namespace client = openproof::client;
+
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
+
 namespace gateway = openproof::gateway;
+
 namespace security = openproof::security;
+
 namespace telemetry = openproof::telemetry;
 
 namespace openproof::fuzzing {
+
 void resetCoverage() noexcept;
+
 [[nodiscard]] std::span<const std::uint8_t> currentCoverage() noexcept;
 }
 

@@ -141,54 +141,99 @@ import openproof.token;
 namespace {
 
 namespace fnd = openproof::foundation;
+
 namespace account = openproof::account;
+
 namespace accountDelivery = openproof::account::delivery;
+
 namespace accountHttp = openproof::account::http;
+
 namespace administration = openproof::administration;
+
 namespace adminHttp = openproof::administration::http;
+
 namespace application = openproof::application;
+
 namespace applicationHttp = openproof::application::http;
+
 namespace client = openproof::client;
+
 namespace consent = openproof::consent;
+
 namespace resource = openproof::resource;
+
 namespace audit = openproof::audit;
+
 namespace cfg = openproof::config;
+
 namespace auth = openproof::authentication;
+
 namespace authHttp = openproof::authentication::http;
+
 namespace credentials = openproof::credentials;
+
 namespace obs = openproof::observability;
+
 namespace oauth = openproof::oauth;
+
 namespace oauthHttp = openproof::oauth::http;
+
 namespace operationsHttp = openproof::operations::http;
+
 namespace oidc = openproof::oidc;
+
 namespace identity = openproof::identity::core;
+
 namespace scim = openproof::enterprise::scim;
+
 namespace scimHttp = openproof::enterprise::scim::http;
+
 namespace evidence = openproof::evidence;
+
 namespace evidenceVerification = openproof::evidence::verification;
+
 namespace evidenceHttp = openproof::evidence::http;
+
 namespace trustModel = openproof::trust;
+
 namespace gateway = openproof::gateway;
+
 namespace gatewayHttp = openproof::gateway::http;
+
 namespace policy = openproof::policy;
+
 namespace github = openproof::provider::github;
+
 namespace xProvider = openproof::provider::x;
+
 namespace local = openproof::provider::local;
+
 namespace externalOidc = openproof::provider::oidc;
+
 namespace passkey = openproof::provider::passkey;
+
 namespace web3 = openproof::provider::web3;
+
 namespace enterprise = openproof::provider::enterprise;
+
 namespace security = openproof::security;
+
 namespace session = openproof::session;
+
 namespace postgres = openproof::storage::postgres;
+
 namespace telemetry = openproof::telemetry;
+
 namespace token = openproof::token;
+
 namespace idp = openproof::identity::provider;
 
 // OPENPROOF_VERSION is injected by the build system, which is the only thing that
 // knows it. It is bound to a real constant here so that no other code depends
 // on a macro (SYN-011).
+
 constexpr std::string_view kVersion = OPENPROOF_VERSION;
+
 constexpr std::string_view kProgramName = "opp";
 
 #if defined(__cpp_pp_embed) && __cpp_pp_embed >= 202502
@@ -211,11 +256,13 @@ constexpr char kDefaultConfigBytes[] = {
 };
 
 constexpr std::string_view kDefaultConfig{kDefaultConfigBytes, sizeof(kDefaultConfigBytes)};
+
 constexpr bool kDefaultConfigEmbedded = true;
 
 #else
 
 constexpr std::string_view kDefaultConfig{};
+
 constexpr bool kDefaultConfigEmbedded = false;
 
 #endif
@@ -598,6 +645,7 @@ extern "C" void requestShutdown(int) noexcept
 // Preserve local administration namespace ownership without constructing
 // any legacy SQL-backed HTTP administrator. Application-management routes
 // are owned by the native route overlay before this boundary.
+
 class LocalAdministrationFallback final : public gateway::HttpHandler {
 public:
     LocalAdministrationFallback(gateway::HttpHandler& fallback, gateway::TokenBucketRateLimiter& limiter)

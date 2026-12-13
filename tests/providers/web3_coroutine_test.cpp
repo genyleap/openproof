@@ -14,9 +14,13 @@ import openproof.identity.provider;
 import openproof.provider.web3;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace web3 = openproof::provider::web3;
 
 [[nodiscard]] web3::WalletProviderConfig config()

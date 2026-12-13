@@ -12,6 +12,7 @@
  */
 
 module;
+
 #include <string>
 #include <utility>
 
@@ -20,6 +21,7 @@ module openproof.administration.http;
 namespace openproof::administration::http {
 // Legacy constructor retained as a fail-closed ABI; no synchronous
 // administrator, session service or membership repository is retained.
+
 AdministrationHttpApi::AdministrationHttpApi(
     session::SessionService&, LocalMemberAdministrator&,
     identity::core::IdentityRepository&, organization::MembershipRepository&,

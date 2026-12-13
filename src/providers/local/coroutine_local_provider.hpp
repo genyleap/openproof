@@ -15,6 +15,7 @@
 #include <boost/asio/awaitable.hpp>
 #include <optional>
 #include <string>
+
 import openproof.foundation;
 import openproof.identity.provider;
 import openproof.provider.local;
@@ -23,6 +24,7 @@ namespace openproof::provider::local {
 
 // Implementations must verify the full proof against a current credential
 // generation. The trusted coordinator owns single-use challenge redemption.
+
 struct LocalCredentialProof final {
     LocalVerification verification;
     std::string canonicalOwner;

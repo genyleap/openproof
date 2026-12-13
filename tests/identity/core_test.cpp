@@ -13,12 +13,15 @@ import openproof.identity.core;
 import openproof.identity.provider;
 
 namespace fnd = openproof::foundation;
+
 namespace core = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
 
 namespace {
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'770'000'000'000}};
+
 constexpr fnd::Duration kLifetime{std::chrono::milliseconds{600'000}};
 
 // ---------------------------------------------------------------------------
@@ -30,10 +33,12 @@ constexpr fnd::Duration kLifetime{std::chrono::milliseconds{600'000}};
 static_assert(!std::is_same_v<core::IdentityId, idp::ExternalSubject>);
 static_assert(!std::is_convertible_v<idp::ExternalSubject, core::IdentityId>,
               "A provider subject must never convert to a canonical OpenProof identity key.");
+
 static_assert(!std::is_convertible_v<core::IdentityId, idp::ExternalSubject>);
 static_assert(!std::is_convertible_v<idp::ProviderId, core::IdentityId>);
 static_assert(!std::is_convertible_v<core::OrganizationId, core::IdentityId>,
               "An organization key must never be usable as a subject key.");
+
 static_assert(!std::is_convertible_v<std::string, core::IdentityId>,
               "Identity keys must be constructed explicitly, never from a bare string.");
 
@@ -85,6 +90,7 @@ TEST(IdentityTest, RejectsAnEmptyIdentifier)
 }
 
 // Not every subject is a person; service-to-service authentication is first class.
+
 TEST(IdentityTest, SupportsNonHumanSubjects)
 {
     for (const core::SubjectKind kind :
@@ -98,6 +104,7 @@ TEST(IdentityTest, SupportsNonHumanSubjects)
 
 // Only Active permits authentication. Written as an allow-list so a status added
 // later is denied by default.
+
 TEST(IdentityTest, OnlyActiveIdentitiesMayAuthenticate)
 {
     EXPECT_TRUE(core::permitsAuthentication(core::IdentityStatus::Active));
@@ -149,6 +156,7 @@ TEST(IdentityLinkTest, FollowsTheMandatedPath)
 
 // The single most important transition rule: nothing reaches Linked except from
 // Verified. A request cannot be "completed" straight from creation.
+
 TEST(IdentityLinkTest, CannotReachLinkedWithoutVerification)
 {
     auto link = core::IdentityLink::request(core::IdentityId{"id-1"},
@@ -228,6 +236,7 @@ TEST(ExternalIdentityDirectoryTest, RecordsOwnership)
 
 // The headline invariant: an external identity already owned by one canonical
 // identity is never transferred to another. Silent transfer is account takeover.
+
 TEST(ExternalIdentityDirectoryTest, RefusesToTransferAnAlreadyOwnedExternalIdentity)
 {
     core::InMemoryExternalIdentityDirectory directory;
@@ -260,6 +269,7 @@ TEST(ExternalIdentityDirectoryTest, ReattachingTheSameOwnerIsIdempotent)
 
 // Two providers asserting the same email address are still two separate external
 // identities. Nothing in this platform lets a matching attribute create a link.
+
 TEST(ExternalIdentityDirectoryTest, MatchingAttributesDoNotMergeIdentities)
 {
     core::InMemoryExternalIdentityDirectory directory;
@@ -284,6 +294,7 @@ TEST(ExternalIdentityDirectoryTest, MatchingAttributesDoNotMergeIdentities)
 }
 
 // The same subject string from two different providers must never collide.
+
 TEST(ExternalIdentityDirectoryTest, SubjectsAreScopedToTheirProvider)
 {
     core::InMemoryExternalIdentityDirectory directory;

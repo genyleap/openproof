@@ -47,6 +47,7 @@ namespace openproof::app::runtime_capacity {
 
 // cpu.max: quota and period in microseconds. "max" is unlimited.
 // Round a fractional core up (at least one worker), never overflow.
+
 [[nodiscard]] inline std::optional<std::size_t> quotaWorkers(
     std::string_view quota, std::string_view period) noexcept
 {
@@ -69,6 +70,7 @@ namespace openproof::app::runtime_capacity {
 // Walk from the process's cgroup to its ancestors, applying the tightest
 // finite limit. Refuse traversal and cap the number of filesystem reads.
 // A cgroup namespace whose mount root is not visible falls back to affinity.
+
 [[nodiscard]] inline std::optional<std::size_t> hierarchyQuota(
     const std::filesystem::path& root, const std::filesystem::path& relative)
 {

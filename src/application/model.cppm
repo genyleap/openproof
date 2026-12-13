@@ -24,9 +24,11 @@ import openproof.identity.core;
 export namespace openproof::application {
 
 struct ApplicationIdTag {};
+
 using ApplicationId = foundation::StrongId<ApplicationIdTag>;
 
 // Native administrative read projection; resource registry is platform-wide.
+
 enum class ManagementRead { Applications, Clients, JarKey, Resources, ServiceIdentity, Console };
 
 enum class Environment {
@@ -38,6 +40,7 @@ enum class Environment {
 [[nodiscard]] std::string_view environmentName(Environment environment) noexcept;
 
 enum class ApplicationMutation { Create, Suspend, Activate, Revoke };
+
 struct ApplicationMutationCommand final {
     ApplicationMutation operation;
     ApplicationId id;
@@ -53,6 +56,7 @@ enum class ApplicationStatus {
 };
 
 [[nodiscard]] std::string_view applicationStatusName(ApplicationStatus status) noexcept;
+
 [[nodiscard]] bool applicationPermitsAuthorization(ApplicationStatus status) noexcept;
 
 /**

@@ -22,6 +22,7 @@
 import openproof.security;
 
 namespace openproof::credentials {
+
 namespace asio = boost::asio;
 
 foundation::Result<CoroutineRecoveryCodeService>

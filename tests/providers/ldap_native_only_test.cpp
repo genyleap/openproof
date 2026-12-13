@@ -8,8 +8,11 @@ import openproof.identity.provider;
 import openproof.provider.enterprise;
 
 namespace {
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace enterprise = openproof::provider::enterprise;
 
 TEST(LdapNativeOnlyTest, LegacyCompletionFailsClosedWithoutDirectoryNetworkIo)

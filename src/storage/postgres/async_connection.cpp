@@ -43,13 +43,19 @@
 #include <unistd.h>
 
 namespace openproof::storage::postgres::async_detail {
+
 namespace {
+
 namespace asio = boost::asio;
+
 using Clock = std::chrono::steady_clock;
+
 using Deadline = Clock::time_point;
 // Bound the application-owned copy of a SQL result. The underlying libpq
 // PGresult is still buffered; streaming large responses is a separate gate.
+
 constexpr std::size_t kMaximumCopiedResultBytes = 8U * 1024U * 1024U;
+
 constexpr std::size_t kMaximumResultCells = 250'000U;
 
 struct PgDeleter final {
@@ -58,11 +64,13 @@ struct PgDeleter final {
         if (connection != nullptr) PQfinish(connection);
     }
 };
+
 using PgPointer = std::unique_ptr<PGconn, PgDeleter>;
 
 // libpq's parsed options may contain the complete database password.
 // Erase every owned copy before PQconninfoFree; malloc/libpq/OpenSSL
 // internal buffers are not covered by this best-effort scrubbing.
+
 struct ConnInfoDeleter final {
     void operator()(PQconninfoOption* options) const noexcept
     {
@@ -76,6 +84,7 @@ struct ConnInfoDeleter final {
         PQconninfoFree(options);
     }
 };
+
 using ConnInfoPointer = std::unique_ptr<PQconninfoOption, ConnInfoDeleter>;
 
 struct SecretBufferScrub final {
@@ -104,12 +113,14 @@ struct ResultDeleter final {
         if (result != nullptr) PQclear(result);
     }
 };
+
 using ResultPointer = std::unique_ptr<PGresult, ResultDeleter>;
 
 // libpq consumes the pointer table during PQsendQueryParams. Keep the
 // small table in a synchronous stack frame (not a suspended coroutine),
 // with an owned heap fallback for arbitrary larger parameter counts.
 // The caller validates count and NUL boundaries before entering this helper.
+
 int submitParameterized(PGconn* connection, const std::string& sql,
     const std::vector<std::optional<std::string>>& params,const char* preparedName=nullptr)
 {
@@ -147,6 +158,7 @@ int submitParameterized(PGconn* connection, const std::string& sql,
 // A query on an already-connected PGconn owns its readiness descriptor
 // for that operation only. Connect polling must not reuse it: libpq may
 // replace the physical socket while trying connection addresses.
+
 struct QuerySocketReadiness final {
     std::optional<asio::posix::stream_descriptor> descriptor;
     int originalFd{-1};

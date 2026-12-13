@@ -34,7 +34,9 @@ module openproof.oauth.http.sender;
 import openproof.security;
 
 namespace openproof::oauth::http {
+
 namespace {
+
 namespace json = boost::json;
 
 [[nodiscard]] foundation::Result<json::object> parseJsonObject(std::string_view text)

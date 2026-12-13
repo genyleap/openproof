@@ -44,51 +44,73 @@ module openproof.evidence.verifiers;
 import openproof.security;
 
 namespace openproof::evidence::verification {
+
 namespace {
+
 namespace json = boost::json;
 
 constexpr std::size_t kChallengeBytes = 32U;
+
 constexpr std::size_t kMaximumAssertionBytes = 16U * 1024U;
+
 constexpr std::size_t kMaximumCertificateBytes = 64U * 1024U;
+
 constexpr std::size_t kMaximumEvidenceItems = 32U;
+
 constexpr std::int64_t kClockSkewSeconds = 60;
 
 struct BioDeleter final {
     void operator()(BIO* value) const noexcept { BIO_free(value); }
 };
+
 struct PkeyDeleter final {
     void operator()(EVP_PKEY* value) const noexcept { EVP_PKEY_free(value); }
 };
+
 struct MdContextDeleter final {
     void operator()(EVP_MD_CTX* value) const noexcept { EVP_MD_CTX_free(value); }
 };
+
 struct X509Deleter final {
     void operator()(X509* value) const noexcept { X509_free(value); }
 };
+
 struct StoreDeleter final {
     void operator()(X509_STORE* value) const noexcept { X509_STORE_free(value); }
 };
+
 struct StoreContextDeleter final {
     void operator()(X509_STORE_CTX* value) const noexcept { X509_STORE_CTX_free(value); }
 };
+
 struct CrlDeleter final {
     void operator()(X509_CRL* value) const noexcept { X509_CRL_free(value); }
 };
+
 struct GeneralNamesDeleter final {
     void operator()(GENERAL_NAMES* value) const noexcept { GENERAL_NAMES_free(value); }
 };
+
 struct X509StackDeleter final {
     void operator()(STACK_OF(X509)* value) const noexcept { sk_X509_free(value); }
 };
 
 using BioPointer = std::unique_ptr<BIO, BioDeleter>;
+
 using PkeyPointer = std::unique_ptr<EVP_PKEY, PkeyDeleter>;
+
 using MdContextPointer = std::unique_ptr<EVP_MD_CTX, MdContextDeleter>;
+
 using X509Pointer = std::unique_ptr<X509, X509Deleter>;
+
 using StorePointer = std::unique_ptr<X509_STORE, StoreDeleter>;
+
 using StoreContextPointer = std::unique_ptr<X509_STORE_CTX, StoreContextDeleter>;
+
 using CrlPointer = std::unique_ptr<X509_CRL, CrlDeleter>;
+
 using GeneralNamesPointer = std::unique_ptr<GENERAL_NAMES, GeneralNamesDeleter>;
+
 using X509StackPointer = std::unique_ptr<STACK_OF(X509), X509StackDeleter>;
 
 [[nodiscard]] foundation::Error authenticationError(std::string message)
@@ -282,7 +304,6 @@ using X509StackPointer = std::unique_ptr<STACK_OF(X509), X509StackDeleter>;
     return digestHex(std::span{reinterpret_cast<const std::byte*>(digest.data()), length});
 }
 
-
 [[nodiscard]] foundation::Status loadCrl(X509_STORE* store, std::string_view crlFile)
 {
     if (crlFile.empty()) return foundation::ok();
@@ -405,9 +426,13 @@ foundation::Result<Challenge> Challenge::create(
 }
 
 const ChallengeDigest& Challenge::digest() const noexcept { return m_digest; }
+
 const identity::core::IdentityId& Challenge::identity() const noexcept { return m_identity; }
+
 const identity::provider::ProviderId& Challenge::provider() const noexcept { return m_provider; }
+
 foundation::Instant Challenge::issuedAt() const noexcept { return m_issuedAt; }
+
 foundation::Instant Challenge::expiresAt() const noexcept { return m_expiresAt; }
 
 ChallengeService::ChallengeService(ChallengeStore& store,

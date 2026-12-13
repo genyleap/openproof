@@ -53,6 +53,7 @@ TEST(EncodingTest, HexRejectsMalformedInput)
 }
 
 // RFC 4648 section 10 vectors, in the URL-safe unpadded alphabet.
+
 TEST(EncodingTest, Base64UrlMatchesKnownVectors)
 {
     EXPECT_EQ(fnd::toBase64Url(bytesOf("")), "");
@@ -116,6 +117,7 @@ TEST(EncodingTest, Base64UrlRejectsImpossibleLength)
 
 // Two spellings of one value would let an attacker slip a replayed nonce past a
 // single-use cache that keys on the encoded string.
+
 TEST(EncodingTest, Base64UrlRejectsNonCanonicalTrailingBits)
 {
     const auto canonical = fnd::fromBase64Url("Zg");

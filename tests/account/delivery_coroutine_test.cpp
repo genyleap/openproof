@@ -27,18 +27,31 @@ import openproof.provider.local;
 import openproof.session;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace account = openproof::account;
+
 namespace delivery = openproof::account::delivery;
+
 namespace cred = openproof::credentials;
+
 namespace fnd = openproof::foundation;
+
 namespace gw = openproof::gateway;
+
 namespace gh = openproof::gateway::http;
+
 namespace core = openproof::identity::core;
+
 namespace profile = openproof::identity::profile;
+
 namespace idp = openproof::identity::provider;
+
 namespace local = openproof::provider::local;
+
 namespace sess = openproof::session;
+
 using namespace std::chrono_literals;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'790'000'000'000}};
@@ -183,6 +196,7 @@ TEST(NativeVerificationDeliveryTest, DispatchLifetimeAndWebhookStatusOverRealTcp
     EXPECT_EQ(receiver.calls.load(), 2);
     server.stop();
 }
+
 class IssuanceProbe final : public delivery::CoroutineVerificationDelivery {
 public:
     asio::awaitable<fnd::Status> deliverAsync(const account::VerificationDispatch& dispatch) override

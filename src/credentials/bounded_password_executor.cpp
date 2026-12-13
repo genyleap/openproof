@@ -24,8 +24,11 @@
 #include "bounded_password_executor.hpp"
 
 namespace openproof::credentials {
+
 namespace asio = boost::asio;
+
 namespace {
+
 struct State final {
     State(PasswordHasher value, PasswordHash dummyValue, std::size_t count)
         : hasher(std::move(value)), dummy(std::move(dummyValue)), capacity(count) {}
@@ -37,6 +40,7 @@ struct State final {
 
 // A permit travels with the worker coroutine frame, not the awaiting
 // request. A cancelled waiter cannot release capacity while a KDF runs.
+
 struct Permit final {
     explicit Permit(std::shared_ptr<State> value) noexcept : state(std::move(value)) {}
     Permit(Permit&&) noexcept = default;
@@ -102,6 +106,7 @@ public:
 
 BoundedPasswordExecutor::BoundedPasswordExecutor(std::unique_ptr<Impl> implementation)
     : m_impl(std::move(implementation)) {}
+
 BoundedPasswordExecutor::~BoundedPasswordExecutor() = default;
 
 foundation::Result<std::unique_ptr<BoundedPasswordExecutor>>

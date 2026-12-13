@@ -18,10 +18,15 @@ import openproof.security;
 import openproof.session;
 
 namespace auth = openproof::authentication;
+
 namespace core = openproof::identity::core;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace sec = openproof::security;
+
 namespace sess = openproof::session;
 
 namespace {

@@ -23,6 +23,7 @@ import openproof.gateway.http;
 import openproof.enterprise.scim;
 
 namespace openproof::enterprise::scim::http {
+
 class CoroutineReadAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
     using Read=std::function<boost::asio::awaitable<foundation::Result<ReadResult>>(ReadRequest)>;

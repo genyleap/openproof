@@ -16,16 +16,20 @@
 #include "coroutine_health_http.hpp"
 
 namespace openproof::operations::http {
+
 namespace {
+
 bool owned(const gateway::HttpRequest& request) noexcept {
     return request.path()=="/health/live" || request.path()=="/health/ready";
 }
+
 void scrub(gateway::HttpRequest& request) noexcept {
     request.wipeBody();
     request.wipeAuthorizationHeader();
     request.wipeCookieHeader();
     request.wipeTargetQuery();
 }
+
 gateway::HttpResponse response(int status,bool ready) {
     gateway::HttpResponse result{status,gateway::Headers{{"content-type","application/json"}},
         ready?R"({"status":"ok"})":R"({"status":"unavailable"})"};

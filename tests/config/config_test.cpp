@@ -13,7 +13,9 @@ import openproof.foundation;
 import openproof.observability;
 
 namespace fnd = openproof::foundation;
+
 namespace cfg = openproof::config;
+
 namespace obs = openproof::observability;
 
 namespace {
@@ -529,6 +531,7 @@ TEST(ConfigTest, RejectsAnUnknownLogLevel)
 
 // The central rule of the secret model: configuration holds a reference, never
 // the credential itself.
+
 TEST(SecretReferenceTest, RejectsAnInlineLiteral)
 {
     const cfg::MapEnvironment environment;

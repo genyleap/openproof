@@ -27,6 +27,7 @@ module;
 module openproof.evidence;
 
 namespace openproof::evidence {
+
 namespace {
 
 [[nodiscard]] bool validText(std::string_view value, std::size_t maximum) noexcept
@@ -116,14 +117,23 @@ foundation::Result<Evidence> Evidence::restore(
 }
 
 const EvidenceId& Evidence::id() const noexcept { return m_data->id; }
+
 const identity::core::IdentityId& Evidence::identity() const noexcept { return m_data->identity; }
+
 const identity::provider::ProviderId& Evidence::provider() const noexcept { return m_data->provider; }
+
 std::string_view Evidence::kind() const noexcept { return m_data->kind; }
+
 std::string_view Evidence::claim() const noexcept { return m_data->claim; }
+
 std::string_view Evidence::value() const noexcept { return m_data->value; }
+
 unsigned int Evidence::confidence() const noexcept { return m_data->confidence; }
+
 EvidenceStatus Evidence::status() const noexcept { return m_data->status; }
+
 foundation::Instant Evidence::verifiedAt() const noexcept { return m_data->verifiedAt; }
+
 const std::optional<foundation::Instant>& Evidence::expiresAt() const noexcept { return m_data->expiresAt; }
 
 bool Evidence::activeAt(foundation::Instant now) const noexcept

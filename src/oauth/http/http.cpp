@@ -35,15 +35,23 @@ module openproof.oauth.http;
 import openproof.security;
 
 namespace openproof::oauth::http {
+
 namespace {
+
 namespace json = boost::json;
+
 namespace idp = identity::provider;
 
 constexpr std::size_t kMaximumFormBody = 16U * 1024U;
+
 constexpr std::string_view kSessionCookie = "__Host-openproof-session";
+
 constexpr std::string_view kLoginCsrfCookie = "__Host-openproof-login-csrf";
+
 constexpr std::string_view kConsentCsrfCookie = "__Host-openproof-consent-csrf";
+
 constexpr std::string_view kDeviceCsrfCookie = "__Host-openproof-device-csrf";
+
 using Parameters = std::map<std::string, std::string, std::less<>>;
 
 [[nodiscard]] bool unreserved(unsigned char value) noexcept

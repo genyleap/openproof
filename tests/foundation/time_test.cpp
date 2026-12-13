@@ -67,6 +67,7 @@ TEST(TimeTest, SystemClockIsMonotonicallyReadable)
 
 // The clock is injected so that expiry, nonce windows and session lifetimes can
 // be tested without sleeping.
+
 TEST(TimeTest, ClockSourceIsUsableThroughItsInterface)
 {
     fnd::ManualClockSource concrete{kEpoch};

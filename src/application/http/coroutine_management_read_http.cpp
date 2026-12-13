@@ -23,9 +23,13 @@ import openproof.security;
 import openproof.application.http;
 
 namespace openproof::application::http {
+
 namespace {
+
 using E=foundation::ErrorCode;
+
 using Method=gateway::HttpMethod;
+
 std::optional<ManagementRead> operation(const gateway::HttpRequest& r) noexcept {
     if (r.method()!=Method::Get) return std::nullopt;
     if (r.path()=="/admin/console") return ManagementRead::Console;
@@ -36,6 +40,7 @@ std::optional<ManagementRead> operation(const gateway::HttpRequest& r) noexcept 
     if (r.path()=="/admin/service-identities") return ManagementRead::ServiceIdentity;
     return std::nullopt;
 }
+
 std::optional<ApplicationMutation> mutation(const gateway::HttpRequest& r) noexcept {
     if (r.method()!=Method::Post) return std::nullopt;
     if (r.path()=="/admin/applications") return ApplicationMutation::Create;
@@ -44,6 +49,7 @@ std::optional<ApplicationMutation> mutation(const gateway::HttpRequest& r) noexc
     if (r.path()=="/admin/applications/revoke") return ApplicationMutation::Revoke;
     return std::nullopt;
 }
+
 foundation::Result<ApplicationMutationCommand> parseMutation(gateway::HttpRequest& r,ApplicationMutation op) {
     namespace json=boost::json;
     const auto media=r.header("content-type");
@@ -82,6 +88,7 @@ foundation::Result<ApplicationMutationCommand> parseMutation(gateway::HttpReques
     return ApplicationMutationCommand{op,ApplicationId{std::move(id).value()},std::move(*identifier),
         std::move(*name),parsed};
 }
+
 std::optional<client::ManagementMutation> clientMutation(const gateway::HttpRequest& r) noexcept {
     using Op=client::ManagementMutation;
     if (r.method()!=Method::Post) return std::nullopt;
@@ -92,6 +99,7 @@ std::optional<client::ManagementMutation> clientMutation(const gateway::HttpRequ
     if (r.path()=="/admin/clients/rotate-secret") return Op::RotateSecret;
     return std::nullopt;
 }
+
 foundation::Result<client::ManagementMutationCommand> parseClientMutation(
     gateway::HttpRequest& r,client::ManagementMutation op)
 {
@@ -152,14 +160,17 @@ foundation::Result<client::ManagementMutationCommand> parseClientMutation(
     return client::ManagementMutationCommand{op,client::ClientId{"opc_"+id.value()},
         ApplicationId{std::move(*app)},std::move(*name),parsed,std::move(redirects),std::move(grants),std::nullopt};
 }
+
 bool jarMutation(const gateway::HttpRequest& r) noexcept {
     return r.path()=="/admin/clients/jar-key"
         && (r.method()==Method::Post || r.method()==Method::Delete);
 }
+
 struct JarCommand final {
     client::ClientId id;
     std::optional<std::string> kid,pem;
 };
+
 foundation::Result<JarCommand> parseJarMutation(gateway::HttpRequest& r) {
     if (r.method()==Method::Delete) {
         auto target=r.target();
@@ -193,6 +204,7 @@ foundation::Result<JarCommand> parseJarMutation(gateway::HttpRequest& r) {
     if (object.size()!=3U || !id || !kid || !pem) return foundation::fail(E::InvalidArgument);
     return JarCommand{client::ClientId{std::move(*id)},std::move(kid),std::move(pem)};
 }
+
 std::optional<resource::ResourceMutation> resourceMutation(const gateway::HttpRequest& r) noexcept {
     using Op=resource::ResourceMutation;
     if (r.method()!=Method::Post) return std::nullopt;
@@ -202,6 +214,7 @@ std::optional<resource::ResourceMutation> resourceMutation(const gateway::HttpRe
     if (r.path()=="/admin/resources/revoke") return Op::Revoke;
     return std::nullopt;
 }
+
 foundation::Result<resource::ResourceMutationCommand> parseResourceMutation(
     gateway::HttpRequest& r,resource::ResourceMutation op)
 {
@@ -246,6 +259,7 @@ foundation::Result<resource::ResourceMutationCommand> parseResourceMutation(
     return resource::ResourceMutationCommand{op,resource::ResourceId{"opr_"+id.value()},
         std::move(*audience),std::move(*name),std::move(grants)};
 }
+
 std::optional<resource::ServiceMutation> serviceMutation(const gateway::HttpRequest& r) noexcept {
     using Op=resource::ServiceMutation;
     if (r.method()!=Method::Post) return std::nullopt;
@@ -254,6 +268,7 @@ std::optional<resource::ServiceMutation> serviceMutation(const gateway::HttpRequ
     if (r.path()=="/admin/service-identities/deactivate") return Op::Deactivate;
     return std::nullopt;
 }
+
 foundation::Result<resource::ServiceMutationCommand> parseServiceMutation(
     gateway::HttpRequest& r,resource::ServiceMutation op)
 {
@@ -299,10 +314,13 @@ foundation::Result<resource::ServiceMutationCommand> parseServiceMutation(
     return resource::ServiceMutationCommand{op,std::move(id),identity::core::IdentityId{"opsi_"+random.value()},
         std::move(targets),std::move(grants)};
 }
+
 void scrub(gateway::HttpRequest& r) noexcept {
     r.wipeBody(); r.wipeAuthorizationHeader(); r.wipeCookieHeader(); r.wipeTargetQuery();
 }
+
 struct Scrub {gateway::HttpRequest& request; ~Scrub(){scrub(request);}};
+
 gateway::HttpResponse response(int status,std::string body) {
     gateway::HttpResponse result{status,gateway::Headers{{"content-type","application/json"}},std::move(body)};
     result.setHeader("cache-control","no-store");
@@ -311,11 +329,13 @@ gateway::HttpResponse response(int status,std::string body) {
     result.setHeader("referrer-policy","no-referrer");
     return result;
 }
+
 gateway::HttpResponse failure(E code,const gateway::HttpRequest& r) {
     auto denied=response(foundation::errorHttpStatus(code),foundation::toClientJson(foundation::Error{code},r.correlation().value()));
     if (code==E::AuthenticationRequired) denied.setHeader("www-authenticate","Bearer");
     return denied;
 }
+
 gateway::HttpResponse consoleFailure(E code,const gateway::HttpRequest& r,bool console) {
     if (!console || (code!=E::AuthenticationRequired && code!=E::AuthenticationFailed && code!=E::AssuranceInsufficient))
         return failure(code,r);
@@ -328,6 +348,7 @@ gateway::HttpResponse consoleFailure(E code,const gateway::HttpRequest& r,bool c
         "__Host-openproof-session=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict");
     return result;
 }
+
 foundation::Result<std::optional<std::string>> filter(const gateway::HttpRequest& r,ManagementRead op) {
     if (op==ManagementRead::Applications || op==ManagementRead::Resources || op==ManagementRead::Console)
         return std::optional<std::string>{};

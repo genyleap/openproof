@@ -175,7 +175,9 @@ private:
 
 // Committed native authorization-code exchange result. Raw access and
 // refresh credentials stay with the HTTP caller; persistence sees digests.
+
 enum class NativeAuthorizationDecision { ExistingConsent, Approve, Deny };
+
 struct NativeAuthorizationResult final {
     AuthorizationRequest request;
     std::string clientName;
@@ -196,6 +198,7 @@ struct NativeDeviceApproval final {
 };
 
 enum class NativeDevicePollState { Pending, SlowDown, Denied, Expired, Issued };
+
 struct NativeDevicePollResult final {
     NativeDevicePollState state;
     std::vector<std::string> scopes;

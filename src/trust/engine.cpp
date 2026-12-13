@@ -24,6 +24,7 @@ module;
 module openproof.trust;
 
 namespace openproof::trust {
+
 namespace {
 
 [[nodiscard]] bool validEvidenceKind(std::string_view value) noexcept {

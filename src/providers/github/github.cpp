@@ -48,19 +48,29 @@ module openproof.provider.github;
 import openproof.security;
 
 namespace openproof::provider::github {
+
 namespace {
 
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace http = beast::http;
+
 namespace json = boost::json;
+
 namespace idp = identity::provider;
+
 using Tcp = asio::ip::tcp;
 
 constexpr std::string_view kAuthorizationEndpoint{"https://github.com/login/oauth/authorize"};
+
 constexpr std::string_view kTokenHost{"github.com"};
+
 constexpr std::string_view kApiHost{"api.github.com"};
+
 constexpr std::string_view kApiVersion{"2026-03-10"};
+
 constexpr std::size_t kMaximumResponseBytes = 2U * 1024U * 1024U;
 
 [[nodiscard]] foundation::Error authFailure(std::string detail)
@@ -172,6 +182,7 @@ struct HttpResponse final {
 };
 
 // All remote exchanges use the bounded shared native HTTPS transport.
+
 [[nodiscard]] asio::awaitable<foundation::Result<HttpResponse>> httpsRequestAsync(
     openproof::provider::http::async_detail::AsyncHttpsClient& client,
     std::string_view host, std::string_view target, http::verb method,
@@ -307,9 +318,13 @@ foundation::Result<GitHubProviderConfig> GitHubProviderConfig::create(
 }
 
 std::string_view GitHubProviderConfig::clientId() const noexcept { return m_clientId; }
+
 const foundation::SecretString& GitHubProviderConfig::clientSecret() const noexcept { return m_clientSecret; }
+
 std::string_view GitHubProviderConfig::callbackUri() const noexcept { return m_callbackUri; }
+
 const foundation::SecretString& GitHubProviderConfig::derivationKey() const noexcept { return m_derivationKey; }
+
 foundation::Duration GitHubProviderConfig::challengeLifetime() const noexcept { return m_challengeLifetime; }
 
 GitHubAuthenticationProvider::GitHubAuthenticationProvider(
@@ -319,8 +334,10 @@ GitHubAuthenticationProvider::GitHubAuthenticationProvider(
 GitHubAuthenticationProvider::~GitHubAuthenticationProvider() = default;
 
 idp::ProviderId GitHubAuthenticationProvider::id() const { return idp::ProviderId{"github"}; }
+
 idp::InteractionModel GitHubAuthenticationProvider::interactionModel() const noexcept
 { return idp::InteractionModel::Redirect; }
+
 idp::AssuranceLevel GitHubAuthenticationProvider::maximumClaimableAssurance() const noexcept
 { return idp::AssuranceLevel::Ial1; }
 

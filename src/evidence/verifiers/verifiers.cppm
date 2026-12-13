@@ -29,6 +29,7 @@ import openproof.identity.provider;
 export namespace openproof::evidence::verification {
 
 struct ChallengeDigestTag {};
+
 using ChallengeDigest = foundation::StrongId<ChallengeDigestTag>;
 
 class Challenge final {
@@ -67,6 +68,7 @@ protected:
 };
 
 enum class AccountOperation { List, Issue, Consume, Persist };
+
 struct AccountCommand final {
     AccountOperation operation;
     identity::provider::ProviderId provider;

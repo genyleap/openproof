@@ -30,7 +30,9 @@
 #include <vector>
 
 namespace openproof::storage::postgres::async_detail {
+
 namespace asio = boost::asio;
+
 namespace {
 
 constexpr std::string_view kSessionFields = sessionFields;
@@ -438,6 +440,7 @@ AsyncSessionSql::find(AsyncConnection& connection, std::string sessionId,
         sql, {std::move(sessionId)}, deadline);
     co_return singleSession(std::move(rows));
 }
+
 asio::awaitable<std::vector<AsyncSessionSql::SessionFields>>
 AsyncSessionSql::list(AsyncConnection& connection, std::string identityId,
                        std::chrono::milliseconds deadline)

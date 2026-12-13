@@ -32,6 +32,7 @@ module;
 module openproof.gateway.http;
 
 namespace openproof::gateway::http {
+
 namespace asio = boost::asio;
 
 CoroutineRouteOverlay::CoroutineRouteOverlay(

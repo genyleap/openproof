@@ -27,6 +27,7 @@ namespace openproof::provider::enterprise::async_detail {
 
 // Passwords are heap-owned so transferring a coroutine request cannot leave
 // a moved-from small-string-optimized plaintext copy in the caller's frame.
+
 class SensitiveString final {
 public:
     explicit SensitiveString(std::string_view value)
@@ -48,6 +49,7 @@ private:
 // A startup-prepared TLS context. The object exposes no mutation after
 // construction; each request gets its own SSL stream and hostname check.
 // Explicit CA files are loaded once, never opened from authenticate().
+
 class LdapsTrust final {
 public:
     [[nodiscard]] static std::shared_ptr<const LdapsTrust>
@@ -110,6 +112,7 @@ struct LdapsResult final {
 // awaited on the calling Asio executor. No OpenLDAP sync APIs, blocking
 // worker offload, referral chasing, StartTLS downgrade or reused connection.
 // A single 10s steady-clock deadline bounds every network phase.
+
 class AsyncLdapsClient final {
 public:
     [[nodiscard]] static boost::asio::awaitable<LdapsResult>

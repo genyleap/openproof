@@ -33,18 +33,26 @@
 import openproof.storage.migration_package;
 
 namespace openproof::storage::postgres {
+
 namespace {
+
 namespace asio=boost::asio;
+
 namespace pg=async_detail;
+
 using E=foundation::ErrorCode;
+
 using Clock=std::chrono::steady_clock;
+
 using Params=std::vector<std::optional<std::string>>;
+
 std::chrono::milliseconds remaining(Clock::time_point deadline)
 {
     auto budget=std::chrono::duration_cast<std::chrono::milliseconds>(deadline-Clock::now());
     if (budget<=std::chrono::milliseconds::zero()) throw std::runtime_error{"Startup deadline expired"};
     return budget;
 }
+
 asio::awaitable<foundation::Status> validateAsync(foundation::SecretString dsn,
     std::optional<identity::core::OrganizationId> tenant,unsigned int version,security::Sha256Digest fingerprint)
 {
@@ -152,6 +160,7 @@ migrateSchemaAsync(foundation::SecretString dsn,std::filesystem::path directory,
         co_return foundation::fail(E::Unavailable,"Native schema migration is unavailable.");
     }
 }
+
 foundation::Result<NativeMigrationReport> migrateSchemaBeforeListener(
     foundation::SecretString dsn,std::filesystem::path directory)
 {
@@ -162,6 +171,7 @@ foundation::Result<NativeMigrationReport> migrateSchemaBeforeListener(
         return migrated.get();
     } catch (const std::exception&) {return foundation::fail(E::Unavailable,"Database migration failed.");}
 }
+
 foundation::Status verifyMasterKeyBeforeListener(foundation::SecretString dsn,
     unsigned int version,security::Sha256Digest fingerprint)
 {
@@ -173,6 +183,7 @@ foundation::Status verifyMasterKeyBeforeListener(foundation::SecretString dsn,
 }
 
 namespace {
+
 asio::awaitable<foundation::Result<NativeMasterRotationReport>> rotateMasterAsync(
     foundation::SecretString dsn,unsigned int currentVersion,security::Sha256Digest currentFingerprint,
     unsigned int replacementVersion,security::Sha256Digest replacementFingerprint,bool dryRun)
@@ -268,7 +279,9 @@ foundation::Result<NativeMasterRotationReport> rotateMasterKeyOffline(
         io.run();return result.get();
     } catch (const std::exception&) {return foundation::fail(E::Unavailable,"Master key rotation failed.");}
 }
+
 namespace {
+
 asio::awaitable<foundation::Result<NativeCredentialRekeyReport>> rekeyTotpAsync(
     foundation::SecretString dsn,const security::AeadKey& currentKey,unsigned int currentVersion,
     const security::AeadKey& replacementKey,unsigned int replacementVersion,bool dryRun)
@@ -361,6 +374,7 @@ foundation::Result<NativeCredentialRekeyReport> rekeyTotpOffline(
         io.run();return result.get();
     } catch (const std::exception&) {return foundation::fail(E::Unavailable,"TOTP rekey failed.");}
 }
+
 foundation::Status nativeDatabasePreflight(foundation::SecretString dsn,std::filesystem::path directory,
     identity::core::OrganizationId tenant,unsigned int masterVersion,security::Sha256Digest fingerprint)
 {

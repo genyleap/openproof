@@ -26,6 +26,7 @@ import openproof.organization;
 import openproof.session;
 
 export namespace openproof::administration::http {
+
 /** Retired synchronous administrative HTTP ABI. All /admin requests deny
  *  without reading or mutating storage; use the native coroutine adapter.
  */

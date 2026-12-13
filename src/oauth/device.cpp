@@ -32,6 +32,7 @@ module openproof.oauth;
 import openproof.security;
 
 namespace openproof::oauth {
+
 namespace {
 
 [[nodiscard]] std::string digestKey(const std::array<std::byte, 32>& bytes)
@@ -64,11 +65,14 @@ DeviceCodeDigest::DeviceCodeDigest(std::array<std::byte, 32> value) noexcept
     : m_value(value)
 {
 }
+
 const std::array<std::byte, 32>& DeviceCodeDigest::bytes() const noexcept { return m_value; }
+
 DeviceUserCodeDigest::DeviceUserCodeDigest(std::array<std::byte, 32> value) noexcept
     : m_value(value)
 {
 }
+
 const std::array<std::byte, 32>& DeviceUserCodeDigest::bytes() const noexcept { return m_value; }
 
 struct DeviceAuthorization::State final {
@@ -93,6 +97,7 @@ DeviceAuthorization::DeviceAuthorization(std::shared_ptr<State> state)
     : m_state(std::move(state))
 {
 }
+
 void DeviceAuthorization::detach()
 {
     if (!m_state.unique()) m_state = std::make_shared<State>(*m_state);
@@ -149,20 +154,35 @@ foundation::Result<DeviceAuthorization> DeviceAuthorization::restore(
 }
 
 const DeviceCodeDigest& DeviceAuthorization::deviceCode() const noexcept { return m_state->deviceCode; }
+
 const DeviceUserCodeDigest& DeviceAuthorization::userCode() const noexcept { return m_state->userCode; }
+
 const client::ClientId& DeviceAuthorization::clientId() const noexcept { return m_state->clientId; }
+
 const std::vector<client::Scope>& DeviceAuthorization::scopes() const noexcept { return m_state->scopes; }
+
 const std::optional<std::string>& DeviceAuthorization::resource() const noexcept { return m_state->resource; }
+
 foundation::Instant DeviceAuthorization::issuedAt() const noexcept { return m_state->issuedAt; }
+
 foundation::Instant DeviceAuthorization::expiresAt() const noexcept { return m_state->expiresAt; }
+
 foundation::Duration DeviceAuthorization::pollInterval() const noexcept { return m_state->pollInterval; }
+
 DeviceAuthorizationStatus DeviceAuthorization::status() const noexcept { return m_state->status; }
+
 const std::optional<identity::core::IdentityId>& DeviceAuthorization::identity() const noexcept { return m_state->identity; }
+
 const std::optional<identity::provider::ProviderId>& DeviceAuthorization::provider() const noexcept { return m_state->provider; }
+
 const std::optional<identity::provider::AssuranceLevel>& DeviceAuthorization::assurance() const noexcept { return m_state->assurance; }
+
 const std::optional<identity::provider::AuthenticationStrength>& DeviceAuthorization::strength() const noexcept { return m_state->strength; }
+
 const std::optional<foundation::Instant>& DeviceAuthorization::authenticatedAt() const noexcept { return m_state->authenticatedAt; }
+
 const std::optional<foundation::Instant>& DeviceAuthorization::lastPollAt() const noexcept { return m_state->lastPollAt; }
+
 bool DeviceAuthorization::expiredAt(foundation::Instant now) const noexcept { return now >= m_state->expiresAt; }
 
 foundation::Status DeviceAuthorization::approve(
@@ -233,8 +253,11 @@ DevicePollResult::DevicePollResult(
       m_retryAfter(retryAfter)
 {
 }
+
 DevicePollDisposition DevicePollResult::disposition() const noexcept { return m_disposition; }
+
 const std::optional<DeviceAuthorization>& DevicePollResult::authorization() const noexcept { return m_authorization; }
+
 foundation::Duration DevicePollResult::retryAfter() const noexcept { return m_retryAfter; }
 
 struct InMemoryDeviceAuthorizationStore::Impl final {
@@ -247,6 +270,7 @@ InMemoryDeviceAuthorizationStore::InMemoryDeviceAuthorizationStore()
     : m_impl(std::make_unique<Impl>())
 {
 }
+
 InMemoryDeviceAuthorizationStore::~InMemoryDeviceAuthorizationStore() = default;
 
 foundation::Status InMemoryDeviceAuthorizationStore::add(DeviceAuthorization authorization)
@@ -358,6 +382,7 @@ DeviceAuthorizationKey::DeviceAuthorizationKey(foundation::SecretString secret)
     : m_secret(std::move(secret))
 {
 }
+
 foundation::Result<DeviceAuthorizationKey> DeviceAuthorizationKey::create(
     foundation::SecretString secret)
 {
@@ -375,9 +400,13 @@ DeviceAuthorizationGrant::DeviceAuthorizationGrant(
       m_expiresIn(expiresIn), m_interval(interval)
 {
 }
+
 const foundation::SecretString& DeviceAuthorizationGrant::deviceCode() const noexcept { return m_deviceCode; }
+
 std::string_view DeviceAuthorizationGrant::userCode() const noexcept { return m_userCode; }
+
 foundation::Duration DeviceAuthorizationGrant::expiresIn() const noexcept { return m_expiresIn; }
+
 foundation::Duration DeviceAuthorizationGrant::interval() const noexcept { return m_interval; }
 
 DeviceAuthorizationService::DeviceAuthorizationService(

@@ -17,8 +17,11 @@
 #include <vector>
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace pg = openproof::storage::postgres::async_detail;
+
 using namespace std::chrono_literals;
 
 [[nodiscard]] const char* disposableDatabase()
@@ -172,6 +175,7 @@ asio::awaitable<void> poisonedLeaseIsReplaced(
         && result.rows.size() == 1U && result.rows[0].size() == 1U
         && result.rows[0][0] == "17";
 }
+
 asio::awaitable<void> contendForExclusiveSlot(pg::AsyncConnectionPool& pool,
     std::atomic<unsigned int>& active, std::atomic<unsigned int>& completed)
 {

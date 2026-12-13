@@ -32,13 +32,19 @@ module openproof.account;
 import openproof.security;
 
 namespace openproof::account {
+
 namespace {
 
 constexpr std::size_t kIdentityEntropyBytes = 24U;
+
 constexpr std::size_t kVerificationIdEntropyBytes = 24U;
+
 constexpr std::size_t kEmailSecretEntropyBytes = 24U;
+
 constexpr std::size_t kTotpEnrollmentIdEntropyBytes = 24U;
+
 constexpr foundation::Duration kTotpEnrollmentLifetime = std::chrono::minutes{10};
+
 constexpr std::uint32_t kTotpEnrollmentMaximumAttempts = 5U;
 
 [[nodiscard]] bool validEmail(std::string_view value) noexcept
@@ -152,10 +158,13 @@ foundation::Result<AccountPolicy> AccountPolicy::create(
 
 foundation::Duration AccountPolicy::emailVerificationLifetime() const noexcept
 { return m_emailLifetime; }
+
 foundation::Duration AccountPolicy::phoneVerificationLifetime() const noexcept
 { return m_phoneLifetime; }
+
 foundation::Duration AccountPolicy::passwordResetLifetime() const noexcept
 { return m_resetLifetime; }
+
 std::uint32_t AccountPolicy::maximumAttempts() const noexcept { return m_maximumAttempts; }
 
 AccountService::AccountService(
@@ -873,6 +882,7 @@ foundation::Status AccountService::updateProfile(
     }
     return m_profiles->save(profile.value());
 }
+
 foundation::Result<identity::profile::IdentityProfile> AccountService::profile(
     const identity::core::IdentityId& identity) const
 {

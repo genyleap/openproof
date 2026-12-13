@@ -18,12 +18,17 @@ import openproof.provider.web3;
 namespace {
 
 namespace asio=boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace web3 = openproof::provider::web3;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1'788'086'400'000LL}};
+
 constexpr std::string_view kAddress{"0x1111111111111111111111111111111111111111"};
+
 constexpr std::uint64_t kFid = 6841U;
 
 template<class T>
@@ -148,7 +153,6 @@ public:
     EXPECT_NE(found, challenge.parameters().end());
     return found == challenge.parameters().end() ? std::string{} : found->second;
 }
-
 
 TEST(FarcasterProviderTest, TrustedLoopbackRpcNeedsExplicitOptInAndPinnedCa)
 {

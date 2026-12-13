@@ -28,14 +28,21 @@ import openproof.security;
 import openproof.session;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace auth = openproof::authentication;
+
 namespace fnd = openproof::foundation;
+
 namespace ids = openproof::identity::core;
+
 namespace idp = openproof::identity::provider;
+
 namespace security = openproof::security;
 
 constexpr fnd::Instant kNow{std::chrono::milliseconds{1770000000000LL}};
+
 constexpr fnd::Duration kLifetime{std::chrono::minutes{5}};
 
 [[nodiscard]] idp::BindingDigest binding(std::string_view text)
@@ -131,6 +138,7 @@ public:
 
 // Test-only implementation: the directory is memory-backed and guarded by
 // its own short critical section. Never use this adapter with PostgreSQL.
+
 class MemoryNativeCanonicalFinalizer final
     : public auth::CoroutineCanonicalIdentityFinalizer {
 public:
@@ -392,6 +400,7 @@ TEST(TrustedAuthenticationCoroutineTest, VerifiesNativeProofAndConsumesTransacti
 // authenticate an explicitly linked subject and reject a verified but
 // unlinked subject without creating any canonical identity. No sync provider
 // method may be called on the coroutine reactor.
+
 asio::awaitable<void> optOutKeepsLinkedAndRejectsUnknown(
     auth::AuthenticationService& service, Fixture& fixture,
     bool& linkedAllowed, bool& unknownRefused)
@@ -454,6 +463,7 @@ TEST(TrustedAuthenticationCoroutineTest,
 // Disabling automatic wallet identity creation must NOT disable the explicit
 // owner-authorized link ceremony. After a verified new wallet has been bound to
 // an existing canonical identity, a normal native login can reuse that link.
+
 asio::awaitable<void> optOutAllowsExplicitNativeWalletLink(
     auth::AuthenticationService& service, Fixture& fixture, bool& accepted)
 {
@@ -706,6 +716,7 @@ TEST(TrustedAuthenticationCoroutineTest, IncorrectChallengeBurnsTransactionBefor
 // Convert move-only non-default-constructible domain results into
 // awaitable<void> completion flags so Boost.Asio co_spawn never needs to
 // default-construct std::expected<AuthenticationStart/VerifiedAuthentication>.
+
 asio::awaitable<void> startRacingTransaction(
     auth::AuthenticationService& service, idp::AuthenticationRequest request,
     idp::BindingDigest bound, fnd::CorrelationId correlation,
@@ -767,6 +778,7 @@ TEST(TrustedAuthenticationCoroutineTest, ConcurrentCompletionsVerifyOnlyOnce)
 
 // A forged callback is consumed before any provider coroutine suspends,
 // so a correct callback cannot redeem the same continuation afterward.
+
 TEST(TrustedAuthenticationCoroutineTest, ConcurrentForgedCallbackNeverDuplicatesVerification)
 {
     Fixture fixture;
@@ -863,6 +875,7 @@ TEST(TrustedAuthenticationCoroutineTest, BlockingTransactionStoreCannotRunOnReac
     EXPECT_EQ(native->nativeBeginCalls, 0);
     EXPECT_EQ(native->syncCalls, 0);
 }
+
 TEST(TrustedAuthenticationCoroutineTest, MissingNativeConnectionFinalizerPreservesProof)
 {
     Fixture fixture;
@@ -1001,6 +1014,7 @@ public:
 // Boost.Asio's use_future co_spawn completion requires a default-constructible
 // T. HttpResponse deliberately has no default constructor, so deliver it via
 // an owned optional and an awaitable<void> instead.
+
 asio::awaitable<void> collectFederatedResponse(
     auth::http::CoroutineFederatedStartAdapter& adapter,
     openproof::gateway::HttpRequest request,
@@ -1079,6 +1093,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedStartRejectsInvalidQueryAndLeg
 // The native service must reject untrusted or malformed provider redirects
 // before writing any authentication transaction (including in PostgreSQL).
 // A mere "https://" prefix is insufficient to protect the Location header.
+
 TEST(TrustedAuthenticationCoroutineTest, FederatedStartUnsafeRedirectDoesNotPersistTransaction)
 {
     Fixture fixture;
@@ -1188,6 +1203,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedStartRealHttpLoopbackPreserves
 
 // Test-only native session issuer: verifies that callback really suspends on
 // a native issuer, never touching the synchronous SessionService.
+
 class FederatedNativeSessionIssuer final
     : public openproof::session::CoroutineReplacingSessionIssuer {
 public:

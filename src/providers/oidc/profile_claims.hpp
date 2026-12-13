@@ -27,7 +27,9 @@
 namespace openproof::provider::oidc::detail {
 
 inline constexpr std::size_t kDisplayNameMaximum = 256U;
+
 inline constexpr std::size_t kPreferredUsernameMaximum = 128U;
+
 inline constexpr std::size_t kPictureUrlMaximum = 2048U;
 
 [[nodiscard]] inline bool safeProfileText(

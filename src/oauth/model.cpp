@@ -30,6 +30,7 @@ module;
 module openproof.oauth;
 
 namespace openproof::oauth {
+
 namespace {
 
 [[nodiscard]] bool validOpaque(std::string_view value, std::size_t maximum) noexcept
@@ -50,17 +51,21 @@ namespace {
 }
 
 PkceChallenge::PkceChallenge(const PkceChallenge& other) : m_value(other.m_value) {}
+
 PkceChallenge::PkceChallenge(PkceChallenge&& other) : m_value(std::move(other.m_value)) {}
+
 PkceChallenge& PkceChallenge::operator=(const PkceChallenge& other)
 {
     if (this != &other) m_value = other.m_value;
     return *this;
 }
+
 PkceChallenge& PkceChallenge::operator=(PkceChallenge&& other)
 {
     if (this != &other) m_value = std::move(other.m_value);
     return *this;
 }
+
 PkceChallenge::~PkceChallenge() {}
 
 PkceChallenge::PkceChallenge(std::string value) : m_value(std::move(value)) {}
@@ -136,15 +141,23 @@ foundation::Result<AuthorizationRequest> AuthorizationRequest::create(
 }
 
 const client::ClientId& AuthorizationRequest::clientId() const noexcept { return m_data->clientId; }
+
 std::string_view AuthorizationRequest::redirectUri() const noexcept { return m_data->redirectUri; }
+
 const std::vector<client::Scope>& AuthorizationRequest::scopes() const noexcept { return m_data->scopes; }
+
 const PkceChallenge& AuthorizationRequest::codeChallenge() const noexcept { return m_data->codeChallenge; }
+
 const std::optional<std::string>& AuthorizationRequest::state() const noexcept { return m_data->state; }
+
 const std::optional<std::string>& AuthorizationRequest::nonce() const noexcept { return m_data->nonce; }
+
 const std::optional<foundation::Duration>& AuthorizationRequest::maximumAuthenticationAge() const noexcept
 { return m_data->maximumAuthenticationAge; }
+
 const std::optional<std::string>& AuthorizationRequest::resource() const noexcept
 { return m_data->resource; }
+
 AuthorizationResponseMode AuthorizationRequest::responseMode() const noexcept
 { return m_data->responseMode; }
 
@@ -245,19 +258,33 @@ foundation::Result<AuthorizationCode> AuthorizationCode::restore(
 }
 
 const CodeDigest& AuthorizationCode::digest() const noexcept { return m_data->digest; }
+
 const client::ClientId& AuthorizationCode::clientId() const noexcept { return m_data->clientId; }
+
 const identity::core::IdentityId& AuthorizationCode::identity() const noexcept { return m_data->identity; }
+
 std::string_view AuthorizationCode::redirectUri() const noexcept { return m_data->redirectUri; }
+
 const std::vector<client::Scope>& AuthorizationCode::scopes() const noexcept { return m_data->scopes; }
+
 const PkceChallenge& AuthorizationCode::codeChallenge() const noexcept { return m_data->codeChallenge; }
+
 const std::optional<std::string>& AuthorizationCode::nonce() const noexcept { return m_data->nonce; }
+
 const std::optional<std::string>& AuthorizationCode::resource() const noexcept { return m_data->resource; }
+
 const identity::provider::ProviderId& AuthorizationCode::provider() const noexcept { return m_data->provider; }
+
 identity::provider::AssuranceLevel AuthorizationCode::assurance() const noexcept { return m_data->assurance; }
+
 const identity::provider::AuthenticationStrength& AuthorizationCode::strength() const noexcept { return m_data->strength; }
+
 foundation::Instant AuthorizationCode::authenticatedAt() const noexcept { return m_data->authenticatedAt; }
+
 foundation::Instant AuthorizationCode::issuedAt() const noexcept { return m_data->issuedAt; }
+
 foundation::Instant AuthorizationCode::expiresAt() const noexcept { return m_data->expiresAt; }
+
 bool AuthorizationCode::expiredAt(foundation::Instant now) const noexcept { return now >= m_data->expiresAt; }
 
 AuthorizationGrant::AuthorizationGrant(AuthorizationGrant&& other) noexcept
@@ -266,6 +293,7 @@ AuthorizationGrant::AuthorizationGrant(AuthorizationGrant&& other) noexcept
     , m_state(std::move(other.m_state))
 {
 }
+
 AuthorizationGrant& AuthorizationGrant::operator=(AuthorizationGrant&& other) noexcept
 {
     if (this != &other) {
@@ -275,6 +303,7 @@ AuthorizationGrant& AuthorizationGrant::operator=(AuthorizationGrant&& other) no
     }
     return *this;
 }
+
 AuthorizationGrant::~AuthorizationGrant() {}
 
 AuthorizationGrant::AuthorizationGrant(foundation::SecretString code,
@@ -285,7 +314,9 @@ AuthorizationGrant::AuthorizationGrant(foundation::SecretString code,
 }
 
 const foundation::SecretString& AuthorizationGrant::code() const noexcept { return m_code; }
+
 std::string_view AuthorizationGrant::redirectUri() const noexcept { return m_redirectUri; }
+
 const std::optional<std::string>& AuthorizationGrant::state() const noexcept { return m_state; }
 
 }

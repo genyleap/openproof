@@ -26,11 +26,13 @@ ClientSecretKey::ClientSecretKey(ClientSecretKey&& other) noexcept
     : m_key(std::move(other.m_key))
 {
 }
+
 ClientSecretKey& ClientSecretKey::operator=(ClientSecretKey&& other) noexcept
 {
     if (this != &other) m_key = std::move(other.m_key);
     return *this;
 }
+
 ClientSecretKey::~ClientSecretKey() {}
 
 ClientRegistration::ClientRegistration(ClientRegistration&& other) noexcept
@@ -38,6 +40,7 @@ ClientRegistration::ClientRegistration(ClientRegistration&& other) noexcept
     , m_secret(std::move(other.m_secret))
 {
 }
+
 ClientRegistration& ClientRegistration::operator=(ClientRegistration&& other) noexcept
 {
     if (this != &other) {
@@ -46,6 +49,7 @@ ClientRegistration& ClientRegistration::operator=(ClientRegistration&& other) no
     }
     return *this;
 }
+
 ClientRegistration::~ClientRegistration() {}
 
 ClientSecretKey::ClientSecretKey(foundation::SecretString key)
@@ -69,6 +73,7 @@ ClientRegistration::ClientRegistration(
 }
 
 const Client& ClientRegistration::client() const noexcept { return m_client; }
+
 const std::optional<foundation::SecretString>& ClientRegistration::secret() const noexcept
 { return m_secret; }
 
@@ -168,7 +173,6 @@ ClientManager::rotateSecret(const ClientId& id)
     if (!saved) return foundation::fail(saved.error());
     return secret;
 }
-
 
 foundation::Result<Client> ClientManager::require(const ClientId& id) const
 {

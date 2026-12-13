@@ -36,21 +36,35 @@ module;
 module openproof.security;
 
 namespace openproof::security {
+
 namespace {
 
 struct BioDeleter final { void operator()(BIO* value) const noexcept { BIO_free(value); } };
+
 struct PkeyDeleter final { void operator()(EVP_PKEY* value) const noexcept { EVP_PKEY_free(value); } };
+
 struct ContextDeleter final { void operator()(EVP_MD_CTX* value) const noexcept { EVP_MD_CTX_free(value); } };
+
 struct BigNumDeleter final { void operator()(BIGNUM* value) const noexcept { BN_free(value); } };
+
 struct PkeyContextDeleter final { void operator()(EVP_PKEY_CTX* value) const noexcept { EVP_PKEY_CTX_free(value); } };
+
 struct ParamBuildDeleter final { void operator()(OSSL_PARAM_BLD* value) const noexcept { OSSL_PARAM_BLD_free(value); } };
+
 struct ParamsDeleter final { void operator()(OSSL_PARAM* value) const noexcept { OSSL_PARAM_free(value); } };
+
 using BioPointer = std::unique_ptr<BIO, BioDeleter>;
+
 using PkeyPointer = std::unique_ptr<EVP_PKEY, PkeyDeleter>;
+
 using ContextPointer = std::unique_ptr<EVP_MD_CTX, ContextDeleter>;
+
 using BigNumPointer = std::unique_ptr<BIGNUM, BigNumDeleter>;
+
 using PkeyContextPointer = std::unique_ptr<EVP_PKEY_CTX, PkeyContextDeleter>;
+
 using ParamBuildPointer = std::unique_ptr<OSSL_PARAM_BLD, ParamBuildDeleter>;
+
 using ParamsPointer = std::unique_ptr<OSSL_PARAM, ParamsDeleter>;
 
 [[nodiscard]] std::span<const std::byte> bytes(std::string_view value) noexcept
@@ -220,7 +234,9 @@ RsaSha256Signer::RsaSha256Signer(std::unique_ptr<Implementation> implementation)
 }
 
 RsaSha256Signer::RsaSha256Signer(RsaSha256Signer&&) noexcept = default;
+
 RsaSha256Signer& RsaSha256Signer::operator=(RsaSha256Signer&&) noexcept = default;
+
 RsaSha256Signer::~RsaSha256Signer() = default;
 
 foundation::Result<RsaSha256Signer> RsaSha256Signer::create(
@@ -291,7 +307,6 @@ foundation::Result<std::string> RsaSha256Signer::publicJwkJson() const
 std::string_view RsaSha256Signer::keyId() const noexcept
 { return m_implementation->m_keyId; }
 
-
 class MlDsa65Signer::Implementation final {
 public:
     Implementation(PkeyPointer key, std::string keyId)
@@ -302,8 +317,11 @@ public:
 
 MlDsa65Signer::MlDsa65Signer(std::unique_ptr<Implementation> implementation)
     : m_implementation(std::move(implementation)) {}
+
 MlDsa65Signer::MlDsa65Signer(MlDsa65Signer&&) noexcept = default;
+
 MlDsa65Signer& MlDsa65Signer::operator=(MlDsa65Signer&&) noexcept = default;
+
 MlDsa65Signer::~MlDsa65Signer() = default;
 
 foundation::Result<MlDsa65Signer> MlDsa65Signer::create(
@@ -381,8 +399,11 @@ public:
 
 Es256Signer::Es256Signer(std::unique_ptr<Implementation> implementation)
     : m_implementation(std::move(implementation)) {}
+
 Es256Signer::Es256Signer(Es256Signer&&) noexcept = default;
+
 Es256Signer& Es256Signer::operator=(Es256Signer&&) noexcept = default;
+
 Es256Signer::~Es256Signer() = default;
 
 foundation::Result<Es256Signer> Es256Signer::create(
@@ -465,9 +486,10 @@ std::string_view Es256Signer::keyId() const noexcept
 
 VerifiedCompactJws::VerifiedCompactJws(std::string headerJson, std::string payloadJson)
     : m_headerJson(std::move(headerJson)), m_payloadJson(std::move(payloadJson)) {}
-std::string_view VerifiedCompactJws::headerJson() const noexcept { return m_headerJson; }
-std::string_view VerifiedCompactJws::payloadJson() const noexcept { return m_payloadJson; }
 
+std::string_view VerifiedCompactJws::headerJson() const noexcept { return m_headerJson; }
+
+std::string_view VerifiedCompactJws::payloadJson() const noexcept { return m_payloadJson; }
 
 foundation::Status validateRs256PublicKey(std::string_view publicKeyPem)
 {

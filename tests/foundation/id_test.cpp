@@ -13,14 +13,17 @@ namespace fnd = openproof::foundation;
 namespace {
 
 struct SessionIdTag {};
+
 using SessionId = fnd::StrongId<SessionIdTag>;
 
 struct OrganizationIdTag {};
+
 using OrganizationId = fnd::StrongId<OrganizationIdTag>;
 
 // Primitive obsession is the defect this type exists to prevent: two identifiers
 // that are both "a string" must not be interchangeable, or a handler will
 // eventually pass an organization key where a session key belongs.
+
 static_assert(!std::is_same_v<SessionId, OrganizationId>);
 static_assert(!std::is_convertible_v<SessionId, OrganizationId>);
 static_assert(!std::is_convertible_v<std::string, SessionId>,

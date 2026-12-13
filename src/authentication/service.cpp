@@ -41,34 +41,53 @@ namespace openproof::authentication {
 namespace {
 
 constexpr std::size_t kIdentifierEntropyBytes = 32U;
+
 constexpr std::size_t kContinuationEntropyBytes = 32U;
+
 constexpr std::string_view kChallengeIdMetadata = "challenge_id";
+
 constexpr std::string_view kRequestedAssuranceMetadata = "requested_assurance";
+
 constexpr std::string_view kConnectionIdentityMetadata = "connection_identity";
+
 constexpr std::string_view kHandoffProvider = "openproof-browser-handoff";
+
 constexpr std::string_view kHandoffIdentityMetadata = "handoff_identity";
+
 constexpr std::string_view kHandoffProviderMetadata = "handoff_provider";
+
 constexpr std::string_view kHandoffReturnMetadata = "handoff_return";
+
 constexpr std::string_view kAuthenticationHandoffProvider =
     "openproof-browser-auth-handoff";
+
 constexpr std::string_view kAuthenticationHandoffResultProvider =
     "openproof-browser-auth-result";
+
 constexpr std::string_view kAuthenticationHandoffResultIdMetadata =
     "auth_handoff_result_id";
+
 constexpr std::string_view kAuthenticationHandoffRedeemDigestMetadata =
     "auth_handoff_redeem_digest";
+
 constexpr std::string_view kAuthenticationHandoffIdentityMetadata =
     "auth_handoff_identity";
+
 constexpr std::string_view kAuthenticationHandoffSubjectMetadata =
     "auth_handoff_subject";
+
 constexpr std::string_view kAuthenticationHandoffAssuranceMetadata =
     "auth_handoff_assurance";
+
 constexpr std::string_view kAuthenticationHandoffFactorsMetadata =
     "auth_handoff_factors";
+
 constexpr std::string_view kAuthenticationHandoffPhishingMetadata =
     "auth_handoff_phishing";
+
 constexpr std::string_view kAuthenticationHandoffVerifiedAtMetadata =
     "auth_handoff_verified_at";
+
 constexpr foundation::Duration kBrowserHandoffLifetime = std::chrono::minutes{2};
 
 // A native redirect challenge must be safe for an HTTP Location header
@@ -76,6 +95,7 @@ constexpr foundation::Duration kBrowserHandoffLifetime = std::chrono::minutes{2}
 // trusted-provider response otherwise leaves unusable transaction rows behind.
 // This is a syntax boundary, not authorization to contact the URL or bypass
 // provider-specific endpoint/SSRF verification.
+
 [[nodiscard]] bool safeNativeAuthorizationUrl(std::string_view url) noexcept
 {
     constexpr std::string_view scheme{"https://"};
@@ -97,7 +117,6 @@ constexpr foundation::Duration kBrowserHandoffLifetime = std::chrono::minutes{2}
             && c != '\\' && c != '#';
     });
 }
-
 
 [[nodiscard]] std::string digestHex(const security::Sha256Digest& digest)
 {
@@ -177,6 +196,7 @@ parseAssurance(std::string_view value) noexcept
 }
 
 // Shared strict parser for independent operator-controlled deny lists.
+
 [[nodiscard]] foundation::Status disableProviderFlags(
     std::map<provider::ProviderId, bool>& flags, std::string_view providerIds)
 {
@@ -222,7 +242,6 @@ parseAssurance(std::string_view value) noexcept
 }
 
 }
-
 
 foundation::Status ProviderTrustPolicy::trust(provider::ProviderId providerId,
                                               provider::AssuranceLevel maximum,

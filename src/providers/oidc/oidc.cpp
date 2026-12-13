@@ -52,16 +52,23 @@ module openproof.provider.oidc;
 import openproof.security;
 
 namespace openproof::provider::oidc {
+
 namespace {
 
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace http = beast::http;
+
 namespace json = boost::json;
+
 namespace idp = identity::provider;
+
 using Tcp = asio::ip::tcp;
 
 constexpr std::size_t kMaximumResponseBytes = 2U * 1024U * 1024U;
+
 constexpr auto kClockSkew = std::chrono::seconds{60};
 
 [[nodiscard]] foundation::Error authFailure(std::string detail)
@@ -207,6 +214,7 @@ struct HttpResult final {
 // Native coroutine transport, retaining the existing endpoint URL parser
 // and HTTP response semantics. No blocking resolver, TLS or Beast call on this
 // path; all stages share the transport's per-exchange absolute deadline.
+
 [[nodiscard]] asio::awaitable<foundation::Result<HttpResult>> httpsRequestAsync(
     openproof::provider::http::async_detail::AsyncHttpsClient& client,
     const HttpsUrl& endpoint, http::verb method, std::string body,
@@ -594,12 +602,16 @@ OidcProviderConfig::OidcProviderConfig(
       m_authorizationResponseMode(authorizationResponseMode),
       m_pkceMode(pkceMode), m_nonceMode(nonceMode) {}
 
-
 const idp::ProviderId& OidcProviderConfig::providerId() const noexcept { return m_providerId; }
+
 std::string_view OidcProviderConfig::issuer() const noexcept { return m_issuer; }
+
 std::string_view OidcProviderConfig::idTokenIssuer() const noexcept { return m_idTokenIssuer; }
+
 std::string_view OidcProviderConfig::clientId() const noexcept { return m_clientId; }
+
 const foundation::SecretString& OidcProviderConfig::clientSecret() const noexcept { return m_clientSecret; }
+
 foundation::Result<foundation::SecretString>
 OidcProviderConfig::clientSecretAt(foundation::Instant now) const
 {
@@ -607,16 +619,24 @@ OidcProviderConfig::clientSecretAt(foundation::Instant now) const
     return makeAppleClientSecret(
         m_appleTeamId, m_clientId, m_appleKeyId, m_applePrivateKey.clone(), now);
 }
+
 std::string_view OidcProviderConfig::callbackUri() const noexcept { return m_callbackUri; }
+
 const std::vector<std::string>& OidcProviderConfig::scopes() const noexcept { return m_scopes; }
+
 const foundation::SecretString& OidcProviderConfig::derivationKey() const noexcept { return m_derivationKey; }
+
 foundation::Duration OidcProviderConfig::challengeLifetime() const noexcept { return m_challengeLifetime; }
+
 OidcClientAuthenticationMethod OidcProviderConfig::clientAuthentication() const noexcept
 { return m_clientAuthentication; }
+
 OidcAuthorizationResponseMode OidcProviderConfig::authorizationResponseMode() const noexcept
 { return m_authorizationResponseMode; }
+
 OidcPkceMode OidcProviderConfig::pkceMode() const noexcept
 { return m_pkceMode; }
+
 OidcNonceMode OidcProviderConfig::nonceMode() const noexcept
 { return m_nonceMode; }
 
@@ -715,6 +735,7 @@ OidcAuthenticationProvider::completeAuthentication(const idp::AuthenticationResp
 }
 
 // Native coroutine entry points own OIDC proof and claims validation.
+
 asio::awaitable<foundation::Result<idp::AuthenticationChallenge>>
 OidcAuthenticationProvider::beginAuthenticationAsync(idp::AuthenticationRequest request)
 {

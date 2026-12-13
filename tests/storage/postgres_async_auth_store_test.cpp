@@ -16,9 +16,13 @@ import openproof.foundation;
 import openproof.identity.provider;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace fnd = openproof::foundation;
+
 namespace idp = openproof::identity::provider;
+
 namespace pg = openproof::storage::postgres;
 
 TEST(NativePostgresAuthenticationTransactionStoreTest,

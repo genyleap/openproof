@@ -19,8 +19,11 @@ import openproof.session;
 import openproof.security;
 
 namespace {
+
 namespace pg = openproof::storage::postgres;
+
 namespace sess = openproof::session;
+
 using Fields = std::vector<std::optional<std::string>>;
 
 [[nodiscard]] Fields activeRow()

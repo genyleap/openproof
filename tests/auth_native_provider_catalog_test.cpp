@@ -26,12 +26,19 @@ import openproof.gateway;
 import openproof.gateway.http;
 
 namespace {
+
 namespace asio = boost::asio;
+
 namespace beast = boost::beast;
+
 namespace wire = beast::http;
+
 namespace gw = openproof::gateway;
+
 namespace native = openproof::gateway::http;
+
 namespace catalog = openproof::authentication::http;
+
 namespace fnd = openproof::foundation;
 
 constexpr std::string_view kCatalog =
