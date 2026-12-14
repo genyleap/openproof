@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { classifyStartupFailure, replaceFixturePort } from "./ci/e2e-startup-diagnostics.mjs";
+import { classifyStartupFailure, replaceFixturePort, checkProcessStartMetric } from "./ci/e2e-startup-diagnostics.mjs";
 
 test("startup diagnosis exposes only fixed categories", () => {
   assert.equal(classifyStartupFailure("opp: bind listener failed: Address already in use\n"),
@@ -26,4 +26,16 @@ test("collision recovery rewrites only the fixture listener port", () => {
   assert.throws(() => replaceFixturePort(config, 2345, 4321));
   assert.throws(() => replaceFixturePort(config, 1234, 0));
   assert.throws(() => replaceFixturePort(config, 1234, 65536));
+});
+
+test("start metric matches the checkout and independently built comparison binaries", () => {
+  const sample = 'openproof_process_starts_total{version="1.2.0"} 1';
+  checkProcessStartMetric(sample + "\n", "opp 1.2.0\n", "1.2.0\n");
+  const baseline = sample.replace("1.2.0", "1.1.0-rc6");
+  checkProcessStartMetric(baseline, "opp 1.1.0-rc6");
+  assert.throws(() => checkProcessStartMetric(baseline, "opp 1.1.0-rc6", "1.2.0"));
+  assert.throws(() => checkProcessStartMetric(sample, "opp 1.1.0-rc6"));
+  assert.throws(() => checkProcessStartMetric(sample, "opp 1.2.0-rc0"));
+  for (const bad of ["", sample + "0", sample + "\n" + sample, sample.replace("1.2.0", "1x2x0")])
+    assert.throws(() => checkProcessStartMetric(bad, "opp 1.2.0"));
 });

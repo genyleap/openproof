@@ -36,3 +36,13 @@ export function replaceFixturePort(configuration, oldPort, newPort) {
   return `[server]\nbind_address = "127.0.0.1"\nport = ${newPort}\n` +
     configuration.slice(prefix.length);
 }
+
+// Check one complete sample without echoing the metrics payload on failure.
+export function checkProcessStartMetric(body, cliOutput, checkoutVersion) {
+  const match = /^opp (\d+\.\d+\.\d+(?:-rc[1-9]\d*)?)$/.exec(cliOutput.trim());
+  if (!match || (checkoutVersion !== undefined && match[1] !== checkoutVersion.trim()))
+    throw new Error("Unexpected OpenProof executable version");
+  const samples = body.split(/\r?\n/).filter(line => /^openproof_process_starts_total(?:\s|\{|$)/.test(line));
+  if (samples.length !== 1 || samples[0] !== `openproof_process_starts_total{version="${match[1]}"} 1`)
+    throw new Error("Expected one process start for the executable version");
+}

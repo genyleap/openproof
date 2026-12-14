@@ -13,7 +13,7 @@ import { spawn, spawnSync } from "node:child_process";
 
 import { startLocalDemoPortal } from "./local-demo-portal.mjs";
 import { startNativeLdapFixture } from "./ci/native-ldap-fixture.mjs";
-import { classifyStartupFailure, replaceFixturePort } from "./ci/e2e-startup-diagnostics.mjs";
+import { classifyStartupFailure, replaceFixturePort, checkProcessStartMetric } from "./ci/e2e-startup-diagnostics.mjs";
 import { readOppUsage, oppUsageDelta } from "./ci/process-usage.mjs";
 import { pgCpuConfig, readPgCpu, pgCpuDelta } from "./ci/postgres-cpu-accounting.mjs";
 import { createEdgePhaseMetrics } from "./ci/edge-phase-metrics.mjs";
@@ -1036,11 +1036,11 @@ async function main() {
     });
     expectStatus(metrics, 200);
     assert.match(metrics.headers["content-type"], /^text\/plain; version=0\.0\.4/);
-    // The production protocol version and a release-candidate suffix both
-    // represent a valid 1.1.0 build. Keep the Prometheus metric and counter
-    // assertion strict without hard-coding release-only version labels.
-    assert.match(metrics.body,
-      /^openproof_process_starts_total\{version="1\.1\.0(?:-rc[1-9][0-9]*)?"\} 1$/m);
+    // Paired benchmarks can use an older binary alongside this checkout.
+    const version = spawnSync(binary, ["--version"], {encoding: "utf8", timeout: 10000});
+    assert.equal(version.status, 0, "opp --version failed");
+    checkProcessStartMetric(metrics.body, version.stdout,
+      process.env.OPENPROOF_E2E_OPP ? undefined : fs.readFileSync(path.join(root, "VERSION"), "utf8"));
     assert.match(metrics.body, /openproof_http_requests_total\{method="GET",status_class="2xx"\}/);
     assert.ok(!metrics.body.includes("/health/ready"));
     assert.ok(!metrics.body.includes("e2e-owner"));
