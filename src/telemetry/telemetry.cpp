@@ -75,32 +75,36 @@ namespace {
     return foundation::ok();
 }
 
-[[nodiscard]] std::string escapeLabel(std::string_view value)
+void appendLabels(std::string& output, const Labels& labels)
 {
-    std::string output;
-    for (char symbol : value) {
-        if (symbol == '\\' || symbol == '"') output.push_back('\\');
-        output.push_back(symbol);
+    if (labels.empty()) {
+        return;
     }
-    return output;
-}
-
-[[nodiscard]] std::string labelText(const Labels& labels)
-{
-    if (labels.empty()) return {};
-    std::string output{"{"};
+    output.push_back('{');
     bool first = true;
     for (const auto& [name, value] : labels) {
-        if (!first) output.push_back(',');
+        if (!first) {
+            output.push_back(',');
+        }
         first = false;
-        output.append(name).append("=\"").append(escapeLabel(value)).push_back('"');
+        output.append(name).append("=\"");
+        for (char symbol : value) {
+            if (symbol == '\\' || symbol == '"') {
+                output.push_back('\\');
+            }
+            output.push_back(symbol);
+        }
+        output.push_back('"');
     }
     output.push_back('}');
-    return output;
 }
 
 [[nodiscard]] std::string seriesKey(std::string_view name, const Labels& labels)
-{ return std::string{name} + labelText(labels); }
+{
+    std::string key{name};
+    appendLabels(key, labels);
+    return key;
+}
 
 [[nodiscard]] bool lowercaseHex(std::string_view value) noexcept
 {
@@ -223,25 +227,37 @@ std::string MetricRegistry::prometheus() const
     std::string output;
     for (const auto& [key, counter] : m_counters) {
         static_cast<void>(key);
-        output.append(counter.name).append(labelText(counter.labels)).push_back(' ');
+        output.append(counter.name);
+        appendLabels(output, counter.labels);
+        output.push_back(' ');
         output.append(std::format("{}\n", counter.value));
     }
     for (const auto& [key, histogram] : m_histograms) {
         static_cast<void>(key);
+        // observe() reserves "le". Reuse a single sorted copy across buckets
+        // without modifying the stored series or its sum and count labels.
+        Labels labels = histogram.labels;
+        auto& limit = labels.try_emplace("le").first->second;
         for (std::size_t index = 0U; index < histogram.boundaries.size(); ++index) {
-            Labels labels = histogram.labels;
-            labels.emplace("le", std::format("{}", histogram.boundaries[index]));
-            output.append(histogram.name).append("_bucket").append(labelText(labels))
-                .append(" ").append(std::to_string(histogram.counts[index])).push_back('\n');
+            limit = std::format("{}", histogram.boundaries[index]);
+            output.append(histogram.name).append("_bucket");
+            appendLabels(output, labels);
+            output.push_back(' ');
+            output.append(std::to_string(histogram.counts[index])).push_back('\n');
         }
-        Labels infinite = histogram.labels;
-        infinite.emplace("le", "+Inf");
-        output.append(histogram.name).append("_bucket").append(labelText(infinite))
-            .append(" ").append(std::to_string(histogram.totalCount)).push_back('\n');
-        output.append(histogram.name).append("_sum").append(labelText(histogram.labels))
-            .append(" ").append(std::format("{}", histogram.sum)).push_back('\n');
-        output.append(histogram.name).append("_count").append(labelText(histogram.labels))
-            .append(" ").append(std::to_string(histogram.totalCount)).push_back('\n');
+        limit = "+Inf";
+        output.append(histogram.name).append("_bucket");
+        appendLabels(output, labels);
+        output.push_back(' ');
+        output.append(std::to_string(histogram.totalCount)).push_back('\n');
+        output.append(histogram.name).append("_sum");
+        appendLabels(output, histogram.labels);
+        output.push_back(' ');
+        output.append(std::format("{}", histogram.sum)).push_back('\n');
+        output.append(histogram.name).append("_count");
+        appendLabels(output, histogram.labels);
+        output.push_back(' ');
+        output.append(std::to_string(histogram.totalCount)).push_back('\n');
     }
     return output;
 }

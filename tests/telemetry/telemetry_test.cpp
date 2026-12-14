@@ -96,6 +96,23 @@ TEST(MetricRegistryTest, ExportsCumulativePrometheusHistogramBuckets)
               std::string::npos);
 }
 
+TEST(MetricRegistryTest, PreservesEscapingAndLabelOrderAcrossRepeatedScrapes)
+{
+    telemetry::MetricRegistry registry{6U};
+    const telemetry::Labels labels{{"zone", "a\\b"}, {"app", "x\"y"}};
+    ASSERT_TRUE(registry.increment("calls", labels).has_value());
+    ASSERT_TRUE(registry.observe("wait", {1, 2}, 2, labels).has_value());
+    const std::string expected = R"(calls{app="x\"y",zone="a\\b"} 1
+wait_bucket{app="x\"y",le="1",zone="a\\b"} 0
+wait_bucket{app="x\"y",le="2",zone="a\\b"} 1
+wait_bucket{app="x\"y",le="+Inf",zone="a\\b"} 1
+wait_sum{app="x\"y",zone="a\\b"} 2
+wait_count{app="x\"y",zone="a\\b"} 1
+)";
+    EXPECT_EQ(registry.prometheus(), expected);
+    EXPECT_EQ(registry.prometheus(), expected);
+}
+
 TEST(MetricRegistryTest, RejectsInvalidPrometheusLabelsAndValues)
 {
     telemetry::MetricRegistry metrics{4U};
