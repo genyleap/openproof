@@ -36,17 +36,31 @@ namespace openproof::storage::postgres {
 /** @brief Move-only first-party session grant with an owned bearer secret. */
 class CoroutineSessionGrant final {
 public:
+    /**
+     * Construct the coroutine session grant from the supplied values.
+     * @param id Identifier of the coroutine session grant.
+     * @param bearer Bearer.
+     */
     CoroutineSessionGrant(session::SessionId id,
                           foundation::SecretString bearer);
     CoroutineSessionGrant(const CoroutineSessionGrant&) = delete;
     CoroutineSessionGrant& operator=(const CoroutineSessionGrant&) = delete;
+    /** Transfer state from the source object. */
     CoroutineSessionGrant(CoroutineSessionGrant&&) noexcept = default;
+    /**
+     * Replace the current state by move assignment.
+     * @return Reference to the updated object.
+     */
     CoroutineSessionGrant& operator=(CoroutineSessionGrant&&) noexcept = default;
 
+    /** @return A reference to the ID. Keep its owner alive while using it. */
     [[nodiscard]] const session::SessionId& id() const noexcept;
+    /** @return A reference to the token. Keep its owner alive while using it. */
     [[nodiscard]] const foundation::SecretString& token() const noexcept;
     /** Transfers the persisted bearer exactly once into the native HTTP
-     * grant without cloning secret bytes into another allocation. */
+     * grant without cloning secret bytes into another allocation.
+     * @return Take token associated with this coroutine session grant.
+     */
     [[nodiscard]] foundation::SecretString takeToken() && noexcept;
 
 private:
@@ -63,6 +77,13 @@ private:
  */
 class CoroutinePostgresSessionService final : public session::CoroutineReplacingSessionIssuer {
 public:
+    /**
+     * Initialize the coroutine postgres session service with the supplied dependencies.
+     * @param repository Persistence interface used by the service. Keep the referenced object alive while in use.
+     * @param clock Time source for timestamps and expiry checks. Keep the referenced object alive while in use.
+     * @param key Key selected by the caller for this operation.
+     * @param policy Rules governing this operation.
+     */
     CoroutinePostgresSessionService(
         CoroutinePostgresSessionRepository& repository,
         const foundation::ClockSource& clock,
@@ -73,7 +94,11 @@ public:
     CoroutinePostgresSessionService(CoroutinePostgresSessionService&&) = delete;
     CoroutinePostgresSessionService& operator=(CoroutinePostgresSessionService&&) = delete;
 
-    /** @brief Persists a verified session before transferring its bearer to HTTP. */
+    /** @brief Persists a verified session before transferring its bearer to HTTP.
+     * @param verification Verification. Keep this reference valid through completion.
+     * @param client Client context associated with the request.
+     * @return An awaitable yielding @c CoroutineIssuedSession or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<
         foundation::Result<session::CoroutineIssuedSession>>
     issueAsync(const authentication::VerifiedAuthentication& verification,
@@ -85,34 +110,70 @@ public:
                         identity::provider::ClientContext client,
                         std::optional<foundation::SecretString> previousToken) override;
 
+    /**
+     * Issue coroutine postgres session data. Keep the receiver alive through completion.
+     * @param verification Verification. Keep this reference valid through completion.
+     * @param client Client context associated with the request. Keep this reference valid through completion.
+     * @return An awaitable yielding @c CoroutineSessionGrant or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<CoroutineSessionGrant>>
     issue(const authentication::VerifiedAuthentication& verification,
           const identity::provider::ClientContext& client);
 
+    /**
+     * Issue replacing asynchronously. Keep the receiver alive through completion.
+     * @param verification Verification. Keep this reference valid through completion.
+     * @param client Client context associated with the request. Keep this reference valid through completion.
+     * @param previousToken Previous token.
+     * @return An awaitable yielding @c CoroutineSessionGrant or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<CoroutineSessionGrant>>
     issueReplacing(const authentication::VerifiedAuthentication& verification,
                    const identity::provider::ClientContext& client,
                    const foundation::SecretString* previousToken);
 
-    /** @brief Validates an owned first-party bearer against the live repository. */
+    /** @brief Validates an owned first-party bearer against the live repository.
+     * @param bearer Bearer.
+     * @return An awaitable yielding @c Session or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<session::Session>>
     authenticate(foundation::SecretString bearer);
 
-    /** @brief Rotates a live bearer using its keyed digest, not its raw bytes in SQL. */
+    /** @brief Rotates a live bearer using its keyed digest, not its raw bytes in SQL.
+     * @param bearer Bearer.
+     * @return An awaitable yielding @c CoroutineSessionGrant or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<CoroutineSessionGrant>>
     rotate(foundation::SecretString bearer);
 
-    /** @brief Revokes a session by ID; callers enforce the appropriate authorization. */
+    /** @brief Revokes a session by ID; callers enforce the appropriate authorization.
+     * @param id Identifier of the coroutine postgres session.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     revoke(session::SessionId id);
 
+    /**
+     * Revoke all asynchronously. Keep the receiver alive through completion.
+     * @param identity Canonical identity to which the operation applies.
+     * @return An awaitable. The value on success, or an error describing the failure.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<std::size_t>>
     revokeAll(identity::core::IdentityId identity);
 
+    /**
+     * List coroutine postgres session data. Keep the receiver alive through completion.
+     * @param identity Canonical identity to which the operation applies.
+     * @return An awaitable. A list of @c Session values on success, or an error describing the failure.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<std::vector<session::Session>>>
     list(identity::core::IdentityId identity);
 
-    /** @brief Atomically revokes only a session owned by the supplied identity. */
+    /** @brief Atomically revokes only a session owned by the supplied identity.
+     * @param identity Canonical identity to which the operation applies.
+     * @param id Identifier of the coroutine postgres session.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     revokeOwned(identity::core::IdentityId identity, session::SessionId id);
 

@@ -37,15 +37,33 @@ namespace openproof::storage::postgres {
 class CoroutineSessionListenerAdapter final
     : public gateway::http::CoroutineHttpHandler {
 public:
+    /**
+     * Initialize the coroutine session listener adapter with the supplied dependencies.
+     * @param handler Handler. Keep the referenced object alive while in use.
+     */
     explicit CoroutineSessionListenerAdapter(
         CoroutineSessionHttpHandler& handler);
+    /**
+     * Check whether native dispatch is available for this adapter.
+     * @return True when the native handler is available.
+     */
     [[nodiscard]] bool nativeEnabled() const noexcept override { return true; }
     [[nodiscard]] bool nativeEnabledFor(
         const gateway::HttpRequest& request) const noexcept override;
 
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse
     handle(gateway::HttpRequest request) override;
 
+    /**
+     * Process the HTTP request asynchronously. Keep the handler alive through completion.
+     * @param request Request data supplied by the caller.
+     * @return An awaitable yielding the HTTP response.
+     */
     [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse>
     handleAsync(gateway::HttpRequest request) override;
 
@@ -62,6 +80,13 @@ private:
  */
 class CoroutineSessionListenerStack final {
 public:
+    /**
+     * Initialize the coroutine session listener stack with the supplied dependencies.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param limiter Admission controller used to bound request traffic. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     * @param allowPartialNativeFallback Allow partial native fallback.
+     */
     CoroutineSessionListenerStack(
         CoroutinePostgresSessionService& sessions,
         gateway::TokenBucketRateLimiter& limiter,
@@ -72,6 +97,7 @@ public:
     CoroutineSessionListenerStack(CoroutineSessionListenerStack&&) = delete;
     CoroutineSessionListenerStack& operator=(CoroutineSessionListenerStack&&) = delete;
 
+    /** @return A reference to the handler. Keep its owner alive while using it. */
     [[nodiscard]] gateway::http::CoroutineHttpHandler& handler() noexcept;
 
 private:

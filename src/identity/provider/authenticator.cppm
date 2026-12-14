@@ -40,7 +40,7 @@ export namespace openproof::identity::provider {
  * earlier revision enumerated `Oidc`, `Wallet`, `Farcaster`, `Ens`, `Telecom`
  * and so on, which meant adding a provider required editing this file -- the
  * exact coupling the SPI exists to prevent. Protocol identity belongs to
- * @ref ProviderId, which is an opaque string and needs no change here.
+ * @c ProviderId, which is an opaque string and needs no change here.
  *
  * The set is closed because it describes the orchestration the caller must
  * perform, and a caller can only implement the shapes it knows about. Each
@@ -66,7 +66,10 @@ enum class InteractionModel {
     Delegated,
 };
 
-/** @brief Returns the stable wire name of @p model, for example "redirect". */
+/** @brief Returns the stable wire name of @p model, for example "redirect".
+ * @param model Model.
+ * @return A non-owning view of the interaction model name. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view interactionModelName(InteractionModel model) noexcept;
 
 /** @brief Tag for the identifier of an in-flight authentication challenge. */
@@ -83,12 +86,23 @@ using ChallengeId = foundation::StrongId<ChallengeIdTag>;
  */
 class ClientContext final {
 public:
+    /** Construct the client context in its initial state. */
     ClientContext() = default;
 
+    /**
+     * Set remote address.
+     * @param value Input for set remote address.
+     */
     void setRemoteAddress(std::string value);
+    /**
+     * Set user agent.
+     * @param value Input for set user agent.
+     */
     void setUserAgent(std::string value);
 
+    /** @return A non-owning view of the remote address. Keep the backing storage valid. */
     [[nodiscard]] std::string_view remoteAddress() const noexcept;
+    /** @return A non-owning view of the user agent. Keep the backing storage valid. */
     [[nodiscard]] std::string_view userAgent() const noexcept;
 
 private:
@@ -101,13 +115,26 @@ private:
  */
 class AuthenticationRequest final {
 public:
+    /**
+     * Construct the authentication request from the supplied values.
+     * @param provider Identity provider involved in this exchange.
+     * @param client Client context associated with the request.
+     */
     AuthenticationRequest(ProviderId provider, ClientContext client);
 
+    /** @return A reference to the provider. Keep its owner alive while using it. */
     [[nodiscard]] const ProviderId& provider() const noexcept;
+    /** @return A reference to the client. Keep its owner alive while using it. */
     [[nodiscard]] const ClientContext& client() const noexcept;
 
-    /** @brief The minimum assurance the caller needs, when it has a requirement. */
+    /** @brief The minimum assurance the caller needs, when it has a requirement.
+     * @return A reference to the requested assurance. Keep its owner alive while using it.
+     */
     [[nodiscard]] const std::optional<AssuranceLevel>& requestedAssurance() const noexcept;
+    /**
+     * Set requested assurance.
+     * @param level Level to evaluate or represent.
+     */
     void setRequestedAssurance(AssuranceLevel level);
 
     /**
@@ -116,8 +143,13 @@ public:
      * Untrusted. A provider must validate every parameter it consumes; in
      * particular a redirect target must be checked against a registered
      * allow-list, never merely reflected.
+     * @return A reference to the parameters. Keep its owner alive while using it.
      */
     [[nodiscard]] const AttributeMap& parameters() const noexcept;
+    /**
+     * @param key Key selected by the caller for this operation.
+     * @param value Input for set parameter.
+     */
     void setParameter(std::string key, std::string value);
 
 private:
@@ -141,16 +173,32 @@ private:
  */
 class AuthenticationChallenge final {
 public:
+    /**
+     * Construct the authentication challenge from the supplied values.
+     * @param id Identifier of the authentication challenge.
+     * @param expiresAt Time at which the record ceases to be valid.
+     */
     AuthenticationChallenge(ChallengeId id, foundation::Instant expiresAt);
 
+    /** @return A reference to the ID. Keep its owner alive while using it. */
     [[nodiscard]] const ChallengeId& id() const noexcept;
+    /** @return Instant at which validity ends. */
     [[nodiscard]] foundation::Instant expiresAt() const noexcept;
 
-    /** @brief Returns whether the challenge is expired at @p now. */
+    /** @brief Returns whether the challenge is expired at @p now.
+     * @param now Reference time used for this decision.
+     * @return True when the supplied time has reached the expiry boundary.
+     */
     [[nodiscard]] bool isExpiredAt(foundation::Instant now) const noexcept;
 
-    /** @brief Provider-specific data the client needs, such as a URL or a nonce. */
+    /** @brief Provider-specific data the client needs, such as a URL or a nonce.
+     * @return A reference to the parameters. Keep its owner alive while using it.
+     */
     [[nodiscard]] const AttributeMap& parameters() const noexcept;
+    /**
+     * @param key Key selected by the caller for this operation.
+     * @param value Input for set parameter.
+     */
     void setParameter(std::string key, std::string value);
 
 private:
@@ -164,15 +212,28 @@ private:
  */
 class AuthenticationResponse final {
 public:
+    /**
+     * Construct the authentication response from the supplied values.
+     * @param challengeId Challenge ID.
+     * @param client Client context associated with the request.
+     */
     AuthenticationResponse(ChallengeId challengeId, ClientContext client);
 
     AuthenticationResponse(const AuthenticationResponse&) = delete;
     AuthenticationResponse& operator=(const AuthenticationResponse&) = delete;
+    /** Transfer state from the source object. */
     AuthenticationResponse(AuthenticationResponse&&) noexcept;
+    /**
+     * Replace the current state by move assignment.
+     * @return Reference to the updated object.
+     */
     AuthenticationResponse& operator=(AuthenticationResponse&&) noexcept;
+    /** Release the resources held by this authentication response. */
     ~AuthenticationResponse();
 
+    /** @return A reference to the challenge ID. Keep its owner alive while using it. */
     [[nodiscard]] const ChallengeId& challengeId() const noexcept;
+    /** @return A reference to the client. Keep its owner alive while using it. */
     [[nodiscard]] const ClientContext& client() const noexcept;
 
     /**
@@ -180,8 +241,13 @@ public:
      *        an assertion, a one-time code.
      *
      * Entirely untrusted until the provider has verified it.
+     * @return A reference to the parameters. Keep its owner alive while using it.
      */
     [[nodiscard]] const SecretAttributeMap& parameters() const noexcept;
+    /**
+     * @param key Key selected by the caller for this operation.
+     * @param value Input @c CredentialValue.
+     */
     void setParameter(std::string key, CredentialValue value);
 
 private:
@@ -225,9 +291,12 @@ public:
     AuthenticationProvider(AuthenticationProvider&&) = delete;
     AuthenticationProvider& operator=(AuthenticationProvider&&) = delete;
 
+    /** Release the resources held by this authentication provider. */
     virtual ~AuthenticationProvider() = default;
 
-    /** @brief The provider's stable identifier, unique within the registry. */
+    /** @brief The provider's stable identifier, unique within the registry.
+     * @return ID associated with this authentication provider.
+     */
     [[nodiscard]] virtual ProviderId id() const = 0;
 
     /**
@@ -236,6 +305,7 @@ public:
      * Tells the caller what orchestration to perform. It deliberately does not
      * identify the protocol; @ref id() does that, and the identity core never
      * branches on either.
+     * @return Interaction pattern expected by this provider.
      */
     [[nodiscard]] virtual InteractionModel interactionModel() const noexcept = 0;
 
@@ -245,10 +315,14 @@ public:
      * Declared by the provider and constrained by policy. It exists so that a
      * misconfigured or compromised provider cannot assert an arbitrarily high
      * level for an exchange that did not justify it.
+     * @return Highest assurance level this provider may assert.
      */
     [[nodiscard]] virtual AssuranceLevel maximumClaimableAssurance() const noexcept = 0;
 
-    /** @brief Issues a challenge for @p request. */
+    /** @brief Issues a challenge for @p request.
+     * @param request Request data supplied by the caller.
+     * @return @c AuthenticationChallenge on success, or an error describing the failure.
+     */
     [[nodiscard]] virtual foundation::Result<AuthenticationChallenge>
     beginAuthentication(const AuthenticationRequest& request) = 0;
 
@@ -257,14 +331,18 @@ public:
      *
      * Must fail rather than return a partially verified outcome. A failure here
      * is a denied authentication, never a downgraded one.
+     * @param response Response received for the current exchange.
+     * @return @c AuthenticationOutcome on success, or an error describing the failure.
      */
     [[nodiscard]] virtual foundation::Result<AuthenticationOutcome>
     completeAuthentication(const AuthenticationResponse& response) = 0;
 
 protected:
+    /** Construct the authentication provider in its initial state. */
     AuthenticationProvider() = default;
 };
 
+/** Selects the redirect proof kind used by provider. */
 enum class RedirectProofKind { AuthorizationCode, OAuth1, SamlAssertion };
 
 /**
@@ -284,20 +362,34 @@ class CoroutineAuthenticationProvider {
 public:
     CoroutineAuthenticationProvider(const CoroutineAuthenticationProvider&) = delete;
     CoroutineAuthenticationProvider& operator=(const CoroutineAuthenticationProvider&) = delete;
+    /** Release the resources held by this coroutine authentication provider. */
     virtual ~CoroutineAuthenticationProvider() = default;
 
     /** Native redirect providers declare the proof family they verify.
-     * Non-redirect providers do not use this capability. */
+     * Non-redirect providers do not use this capability.
+     * @return Redirect proof kind associated with this coroutine authentication provider.
+     */
     [[nodiscard]] virtual RedirectProofKind redirectProofKind() const noexcept
     { return RedirectProofKind::AuthorizationCode; }
 
+    /**
+     * Begin authentication asynchronously. Keep the receiver alive through completion.
+     * @param request Request data supplied by the caller.
+     * @return An awaitable yielding @c AuthenticationChallenge or the operation error.
+     */
     [[nodiscard]] virtual boost::asio::awaitable<foundation::Result<AuthenticationChallenge>>
     beginAuthenticationAsync(AuthenticationRequest request) = 0;
 
+    /**
+     * Complete authentication asynchronously. Keep the receiver alive through completion.
+     * @param response Response received for the current exchange.
+     * @return An awaitable yielding @c AuthenticationOutcome or the operation error.
+     */
     [[nodiscard]] virtual boost::asio::awaitable<foundation::Result<AuthenticationOutcome>>
     completeAuthenticationAsync(AuthenticationResponse response) = 0;
 
 protected:
+    /** Construct the coroutine authentication provider in its initial state. */
     CoroutineAuthenticationProvider() = default;
 };
 

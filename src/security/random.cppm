@@ -35,6 +35,7 @@ export namespace openproof::security {
  * @return The requested bytes, or ErrorCode::Internal when the underlying
  *         generator reports failure. A failure is never silently downgraded to
  *         weaker randomness.
+ * @param count Count.
  */
 [[nodiscard]] foundation::Result<std::vector<std::byte>> randomBytes(std::size_t count);
 
@@ -44,6 +45,8 @@ export namespace openproof::security {
  * The parameter counts bytes of entropy, not output characters, so that a
  * caller reasons about entropy rather than string length. 32 bytes (256 bits)
  * is the platform default for session identifiers and challenge nonces.
+ * @param byteCount Byte count.
+ * @return The resulting string on success, or an error.
  */
 [[nodiscard]] foundation::Result<std::string> randomTokenBase64Url(std::size_t byteCount);
 

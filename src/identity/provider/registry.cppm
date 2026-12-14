@@ -45,6 +45,7 @@ export namespace openproof::identity::provider {
  */
 class ProviderRegistry final {
 public:
+    /** Construct the provider registry in its initial state. */
     ProviderRegistry() = default;
 
     ProviderRegistry(const ProviderRegistry&) = delete;
@@ -52,6 +53,7 @@ public:
     ProviderRegistry(ProviderRegistry&&) = delete;
     ProviderRegistry& operator=(ProviderRegistry&&) = delete;
 
+    /** Release the resources held by this provider registry. */
     ~ProviderRegistry() = default;
 
     /**
@@ -59,6 +61,7 @@ public:
      * @return ErrorCode::InvalidArgument when @p provider is null or its
      *         identifier is empty; ErrorCode::AlreadyExists when the identifier
      *         is already registered.
+     * @param provider Identity provider involved in this exchange. Transfers ownership.
      */
     [[nodiscard]] foundation::Status
     registerProvider(std::unique_ptr<AuthenticationProvider> provider);
@@ -68,15 +71,22 @@ public:
      * @return A non-owning observer pointer, or nullptr when @p id is unknown.
      *         The registry retains ownership; the pointer stays valid as long as
      *         the registry does.
+     * @param id Identifier of the provider registry.
      */
     [[nodiscard]] AuthenticationProvider* find(const ProviderId& id) const;
 
-    /** @brief Returns whether @p id is registered. */
+    /** @brief Returns whether @p id is registered.
+     * @param id Identifier of the provider registry.
+     * @return True when the requested entry is present.
+     */
     [[nodiscard]] bool contains(const ProviderId& id) const;
 
-    /** @brief Returns every registered identifier, in identifier order. */
+    /** @brief Returns every registered identifier, in identifier order.
+     * @return IDs associated with this provider registry.
+     */
     [[nodiscard]] std::vector<ProviderId> ids() const;
 
+    /** @return Number of elements currently stored. */
     [[nodiscard]] std::size_t size() const;
 
 private:

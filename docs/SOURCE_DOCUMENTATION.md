@@ -60,14 +60,31 @@ The manually triggered Source documentation workflow uploads HTML, XML and warni
 Actions artifact. Generated output stays out of the Git repository.
 No public website or production service is changed.
 
+## Reading the contracts
+
+For a borrowed view, keep its backing storage alive and stable for the
+whole use of the view. For an asynchronous method, keep the receiver and
+borrowed inputs alive until the awaitable finishes. A value parameter can
+itself be a view. A successful outer result containing an empty optional
+represents absence, distinct from a failed lookup.
+
+- MetricRegistry counts samples emitted by a scrape. A new histogram reserves
+  its family and derived sample names before another family may use them.
+- GatewayForwardPlan owns a snapshot of the service destinations. It shares
+  one deadline across upstream attempts. An open circuit can skip several
+  destinations before a request is sent.
+- AsyncConnectionPool leases represent exclusive slots. Return a lease by
+  destroying it and keep borrowed connection references within its lifetime.
+  A queued notification carries no ownership of the next permit.
+
 ## Coverage status
 
-Existing Doxygen comments are retained. Initial review focuses on native
-PostgreSQL connections, pool leases, canonical finalization, session issuance
-and authentication. The remaining exported members must be reviewed against
-their implementations; generating HTML does not certify full documentation
-coverage. Warnings remain visible in the build artifact until the existing
-backlog is cleared; do not treat a successful generation as zero warnings.
+Review the warning log separately from generation success. Distinguish
+public interface declarations from implementation-local types and parser
+diagnostics for explicit template instantiations. Validate the XML index and
+spot-check ownership, failures and parameter descriptions against the code.
+A warning count alone cannot establish the accuracy of a contract.
 
-See [Architecture](ARCHITECTURE.md), [Security invariants](SECURITY_INVARIANTS.md)
-and [OpenAPI](openapi.yaml) for protocol-facing contracts.
+- [Architecture](https://github.com/genyleap/openproof/blob/main/docs/ARCHITECTURE.md)
+- [Security invariants](https://github.com/genyleap/openproof/blob/main/docs/SECURITY_INVARIANTS.md)
+- [OpenAPI](https://github.com/genyleap/openproof/blob/main/docs/openapi.yaml)

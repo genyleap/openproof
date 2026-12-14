@@ -27,6 +27,8 @@ export namespace openproof::foundation {
  * means OpenProof's own state or control flow is inconsistent, so execution
  * terminates rather than continuing an authorization decision from corrupted
  * assumptions.
+ * @param condition Condition.
+ * @param detail Detail. Borrows the underlying storage.
  */
 void requireInvariant(bool condition, std::string_view detail) noexcept;
 

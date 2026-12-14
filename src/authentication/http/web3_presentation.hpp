@@ -23,6 +23,12 @@
 
 namespace openproof::authentication::http::detail {
 
+/**
+ * Safe presentation text.
+ * @param value Input for safe presentation text. Borrows the underlying storage.
+ * @param maximum Maximum.
+ * @return True when the text satisfies the presentation constraints.
+ */
 [[nodiscard]] inline bool safePresentationText(
     std::string_view value, std::size_t maximum) noexcept
 {
@@ -33,6 +39,11 @@ namespace openproof::authentication::http::detail {
            });
 }
 
+/**
+ * @param value Input for presentation text.
+ * @param maximum Maximum.
+ * @return The presentation text when available, otherwise an empty optional.
+ */
 [[nodiscard]] inline std::optional<std::string> presentationText(
     std::optional<std::string> value, std::size_t maximum)
 {
@@ -40,6 +51,11 @@ namespace openproof::authentication::http::detail {
     return value;
 }
 
+/**
+ * Valid HTTPS presentation URL.
+ * @param value Input for valid HTTPS presentation URL. Borrows the underlying storage.
+ * @return True when the supplied HTTPS presentation URL satisfies the format constraints.
+ */
 [[nodiscard]] inline bool validHttpsPresentationUrl(std::string_view value) noexcept
 {
     constexpr std::string_view scheme{"https://"};
@@ -82,6 +98,11 @@ namespace openproof::authentication::http::detail {
         || value[authorityEnd] == '/' || value[authorityEnd] == '?';
 }
 
+/**
+ * Presentation picture URL.
+ * @param value Input for presentation picture URL.
+ * @return The presentation picture URL when available, otherwise an empty optional.
+ */
 [[nodiscard]] inline std::optional<std::string> presentationPictureUrl(
     std::optional<std::string> value)
 {

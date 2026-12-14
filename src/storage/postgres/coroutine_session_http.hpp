@@ -30,18 +30,34 @@ namespace openproof::storage::postgres {
  */
 class CoroutineSessionHttpHandler final {
 public:
+    /**
+     * Callback for asynchronous fallback operations. Keep captured dependencies alive through completion.
+     */
     using AsyncFallback = std::function<
         boost::asio::awaitable<gateway::HttpResponse>(gateway::HttpRequest)>;
 
+    /**
+     * Initialize the coroutine session HTTP handler with the supplied dependencies.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param limiter Admission controller used to bound request traffic. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope.
+     */
     CoroutineSessionHttpHandler(CoroutinePostgresSessionService& sessions,
                                 gateway::TokenBucketRateLimiter& limiter,
                                 AsyncFallback fallback);
 
+    /**
+     * Process the HTTP request asynchronously. Keep the handler alive through completion.
+     * @param request Request data supplied by the caller.
+     * @return An awaitable yielding the HTTP response.
+     */
     [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse>
     handleAsync(gateway::HttpRequest request);
 
     /** Shared route predicate for both native dispatch and compatibility.
      * Never let a synchronous handler receive one of these session mutations.
+     * @param path Path. Borrows the underlying storage.
+     * @return True when the request targets a session handler.
      */
     [[nodiscard]] static bool isSessionRoute(std::string_view path) noexcept;
 

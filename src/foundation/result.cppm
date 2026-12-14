@@ -42,7 +42,9 @@ using Result = std::expected<T, Error>;
  */
 using Status = Result<void>;
 
-/** @brief Returns a successful Status. */
+/** @brief Returns a successful Status.
+ * @return Success or the error that prevented completion.
+ */
 [[nodiscard]] inline Status ok() noexcept
 {
     return Status{};
@@ -53,19 +55,28 @@ using Status = Result<void>;
  *
  * std::unexpected converts implicitly to Result<T> for every T, so a function
  * can return `fail(...)` regardless of its success type.
+ * @param error Error.
+ * @return An error ready to propagate to the caller.
  */
 [[nodiscard]] inline std::unexpected<Error> fail(Error error)
 {
     return std::unexpected<Error>{std::move(error)};
 }
 
-/** @brief Builds a failure using the client-safe default message for @p code. */
+/** @brief Builds a failure using the client-safe default message for @p code.
+ * @param code Code.
+ * @return An error ready to propagate to the caller.
+ */
 [[nodiscard]] inline std::unexpected<Error> fail(ErrorCode code)
 {
     return std::unexpected<Error>{Error{code}};
 }
 
-/** @brief Builds a failure with an explicit client-safe message. */
+/** @brief Builds a failure with an explicit client-safe message.
+ * @param code Code.
+ * @param message Message text supplied by the caller.
+ * @return An error ready to propagate to the caller.
+ */
 [[nodiscard]] inline std::unexpected<Error> fail(ErrorCode code, std::string message)
 {
     return std::unexpected<Error>{Error{code, std::move(message)}};
@@ -75,6 +86,9 @@ using Status = Result<void>;
  * @brief Builds a failure with a client-safe message and an operator-only detail.
  *
  * @param internalDetail Never serialized to a client. Must not contain credentials.
+ * @param code Code.
+ * @param message Message text supplied by the caller.
+ * @return An error ready to propagate to the caller.
  */
 [[nodiscard]] inline std::unexpected<Error>
 fail(ErrorCode code, std::string message, std::string internalDetail)

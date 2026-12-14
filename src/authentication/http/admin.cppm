@@ -32,6 +32,18 @@ export namespace openproof::administration::http {
  */
 class AdministrationHttpApi final : public gateway::HttpHandler {
 public:
+    /**
+     * Initialize the administration HTTP API with the supplied dependencies.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param members Members. Keep the referenced object alive while in use.
+     * @param identities Identities. Keep the referenced object alive while in use.
+     * @param memberships Memberships. Keep the referenced object alive while in use.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param organization Organization defining the tenant scope.
+     * @param provider Identity provider involved in this exchange.
+     * @param clock Time source for timestamps and expiry checks. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     */
     AdministrationHttpApi(
         session::SessionService& sessions,
         LocalMemberAdministrator& members,
@@ -42,6 +54,11 @@ public:
         identity::provider::ProviderId provider,
         const foundation::ClockSource& clock,
         gateway::HttpHandler& fallback);
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
 private:
     gateway::TokenBucketRateLimiter* m_rateLimiter;

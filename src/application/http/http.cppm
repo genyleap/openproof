@@ -35,6 +35,11 @@ export namespace openproof::application::http {
 // Pure rendering shared by native and compatibility authorization paths.
 // Call only after an authenticated owner session has been authorized.
 
+/**
+ * Render administration console.
+ * @param scriptNonce Script nonce.
+ * @return An owned HTTP response.
+ */
 [[nodiscard]] gateway::HttpResponse renderAdministrationConsole(std::string scriptNonce);
 
 /**
@@ -45,6 +50,21 @@ export namespace openproof::application::http {
  */
 class ApplicationManagementHttpApi final : public gateway::HttpHandler {
 public:
+    /**
+     * Initialize the application management HTTP API with the supplied dependencies.
+     * @param applications Applications. Keep the referenced object alive while in use.
+     * @param applicationRepository Application repository. Keep the referenced object alive while in use.
+     * @param clients Clients. Keep the referenced object alive while in use.
+     * @param clientRepository Client repository. Keep the referenced object alive while in use.
+     * @param resources Resources. Keep the referenced object alive while in use.
+     * @param serviceIdentities Service identities. Keep the referenced object alive while in use.
+     * @param jar Jar. Keep the referenced object alive while in use.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param memberships Memberships. Keep the referenced object alive while in use.
+     * @param limiter Admission controller used to bound request traffic. Keep the referenced object alive while in use.
+     * @param organization Organization defining the tenant scope.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     */
     ApplicationManagementHttpApi(
         ApplicationRegistry& applications,
         ApplicationRepository& applicationRepository,
@@ -59,6 +79,11 @@ public:
         identity::core::OrganizationId organization,
         gateway::HttpHandler& fallback);
 
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
 
 private:

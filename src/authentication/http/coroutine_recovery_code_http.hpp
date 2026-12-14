@@ -31,27 +31,50 @@ import openproof.session;
 
 namespace openproof::authentication::http {
 
+/** Routes recovery code HTTP operations through the asynchronous handler path. */
 class CoroutineRecoveryCodeHttpAdapter final
     : public gateway::http::CoroutineHttpHandler {
 public:
+    /** Callback for authenticate operations. Keep captured dependencies alive through completion. */
     using Authenticate = std::function<boost::asio::awaitable<
         foundation::Result<session::Session>>(foundation::SecretString)>;
 
+    /**
+     * Initialize the coroutine recovery code HTTP adapter with the supplied dependencies.
+     * @param nativeFallback Native fallback. Keep the referenced object alive while in use.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param recoveryCodes Recovery codes. Keep the referenced object alive while in use.
+     * @param authenticate Callback for resolving the requesting principal.
+     */
     CoroutineRecoveryCodeHttpAdapter(
         gateway::http::CoroutineHttpHandler& nativeFallback,
         gateway::TokenBucketRateLimiter& rateLimiter,
         credentials::CoroutineRecoveryCodeService& recoveryCodes,
         Authenticate authenticate);
 
+    /**
+     * Check whether native dispatch is available for this adapter.
+     * @return True when the native handler is available.
+     */
     [[nodiscard]] bool nativeEnabled() const noexcept override { return false; }
 
     [[nodiscard]] bool nativeEnabledFor(
         const gateway::HttpRequest& request) const noexcept override;
 
     // There is no synchronous recovery-code compatibility path.
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse
     handle(gateway::HttpRequest request) override;
 
+    /**
+     * Process the HTTP request asynchronously. Keep the handler alive through completion.
+     * @param request Request data supplied by the caller.
+     * @return An awaitable yielding the HTTP response.
+     */
     [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse>
     handleAsync(gateway::HttpRequest request) override;
 

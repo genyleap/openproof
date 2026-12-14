@@ -33,10 +33,14 @@ using Sha256Digest = std::array<std::byte, 32>;
  * @return The digest, or ErrorCode::Internal if the cryptographic provider
  *         fails. The failure is reported rather than reduced to a zero digest,
  *         which would compare equal to another failed computation.
+ * @param data Data. Borrows the underlying storage.
  */
 [[nodiscard]] foundation::Result<Sha256Digest> sha256(std::span<const std::byte> data);
 
-/** @brief Computes the SHA-256 digest of the octets of @p data. */
+/** @brief Computes the SHA-256 digest of the octets of @p data.
+ * @param data Data. Borrows the underlying storage.
+ * @return @c Sha256Digest on success, or an error describing the failure.
+ */
 [[nodiscard]] foundation::Result<Sha256Digest> sha256(std::string_view data);
 
 /**
@@ -45,6 +49,9 @@ using Sha256Digest = std::array<std::byte, 32>;
  * The key remains a SecretString throughout the API, so it cannot be formatted
  * or logged accidentally. Empty keys are rejected rather than interpreted as a
  * valid but unkeyed construction.
+ * @param key Key selected by the caller for this operation.
+ * @param data Data. Borrows the underlying storage.
+ * @return @c Sha256Digest on success, or an error describing the failure.
  */
 [[nodiscard]] foundation::Result<Sha256Digest>
 hmacSha256(const foundation::SecretString& key, std::string_view data);
@@ -60,11 +67,18 @@ hmacSha256(const foundation::SecretString& key, std::string_view data);
  * Length is treated as non-secret: differing lengths return false immediately.
  * That is correct for this platform's uses, where the expected length is a
  * fixed public parameter of the credential format.
+ * @param left First operand. Borrows the underlying storage.
+ * @param right Second operand. Borrows the underlying storage.
+ * @return True when the inputs are equal.
  */
 [[nodiscard]] bool constantTimeEquals(std::span<const std::byte> left,
                                       std::span<const std::byte> right) noexcept;
 
-/** @brief Constant-time comparison over the octets of two strings. */
+/** @brief Constant-time comparison over the octets of two strings.
+ * @param left First operand. Borrows the underlying storage.
+ * @param right Second operand. Borrows the underlying storage.
+ * @return True when the inputs are equal.
+ */
 [[nodiscard]] bool constantTimeEquals(std::string_view left, std::string_view right) noexcept;
 
 }

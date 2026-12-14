@@ -31,8 +31,11 @@ namespace openproof::storage::postgres::async_detail {
 // Asio's channel cancellation/close messages may need an empty permit token.
 // A nonempty token must always carry an explicit recovery callback.
 
+/** Returns the slot to its pool when its last exclusive owner releases it. */
 struct PoolPermitDeleter final {
+    /** Callback that restores a nonempty permit to its pool. */
     void (*recover)(void*) noexcept = nullptr;
+    /** @param raw Opaque slot pointer. A null pointer requires no action. */
     void operator()(void* raw) const noexcept
     {
         if (!raw) return;
@@ -56,13 +59,16 @@ public:
     public:
         Lease(const Lease&) = delete;
         Lease& operator=(const Lease&) = delete;
+        /** Transfer state from the source object. */
         Lease(Lease&&) noexcept = default;
         Lease& operator=(Lease&&) = delete;
+        /** Release the checked-out connection and return its permit to the pool. */
         ~Lease() noexcept;
 
         /** @brief Borrows the connection; never retain it beyond the lease.
          * @pre The lease owns a connection and has not been moved from.
          * @note Do not overlap operations on the same connection.
+         * @return A connection reference valid only while this lease owns the slot.
          */
         [[nodiscard]] AsyncConnection& connection() const noexcept;
     private:
@@ -92,26 +98,37 @@ public:
                         std::chrono::milliseconds connectTimeout);
     AsyncConnectionPool(const AsyncConnectionPool&) = delete;
     AsyncConnectionPool& operator=(const AsyncConnectionPool&) = delete;
+    /** Release the resources held by this asynchronous connection pool. */
     ~AsyncConnectionPool() = default;
 
-    /** @brief Awaits an exclusive slot using configured admission/connect limits. */
+    /** @brief Awaits an exclusive slot using configured admission/connect limits.
+     * @return An awaitable yielding an exclusive lease. Admission and connection failures propagate to the awaiting caller.
+     */
     [[nodiscard]] boost::asio::awaitable<Lease> acquire();
 
     /** @brief Acquires a slot within the caller monotonic deadline.
      * @param deadline Shared budget for queue admission, connect and session reset.
      * @note The budget is never restarted between these phases.
+     * @return An awaitable yielding an exclusive lease. Admission and connection failures propagate to the awaiting caller.
      */
     [[nodiscard]] boost::asio::awaitable<Lease> acquire(
         std::chrono::steady_clock::time_point deadline);
 
     /** @brief Acquires a fixed-operation connection within the shared deadline.
      * @details Replaces the physical connection on mode transitions to isolate SQL state.
+     * @param deadline Absolute deadline for this operation.
+     * @return An awaitable yielding an exclusive lease for fixed operations.
      */
     [[nodiscard]] boost::asio::awaitable<Lease> acquireFixed(
         std::chrono::steady_clock::time_point deadline);
-    /** @brief Returns the configured slot limit, not the current idle count. */
+    /** @brief Returns the configured slot limit, not the current idle count.
+     * @return Configured maximum number of simultaneous leases.
+     */
     [[nodiscard]] std::size_t capacity() const noexcept;
-    /** @brief Compares conninfo and admission/connect timeouts, not capacity. */
+    /** @brief Compares conninfo and admission/connect timeouts, not capacity.
+     * @param other Pool whose connection and timeout settings are compared.
+     * @return True for matching connection parameters and timeouts, irrespective of slot count.
+     */
     [[nodiscard]] bool sameConnectionPolicy(const AsyncConnectionPool& other) const noexcept;
 
 private:

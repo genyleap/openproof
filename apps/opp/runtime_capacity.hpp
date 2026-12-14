@@ -33,6 +33,10 @@
 
 namespace openproof::app::runtime_capacity {
 
+/**
+ * @param value Input for positive count. Borrows the underlying storage.
+ * @return The positive count when available, otherwise an empty optional.
+ */
 [[nodiscard]] inline std::optional<std::size_t> positiveCount(
     std::string_view value) noexcept
 {
@@ -48,6 +52,11 @@ namespace openproof::app::runtime_capacity {
 // cpu.max: quota and period in microseconds. "max" is unlimited.
 // Round a fractional core up (at least one worker), never overflow.
 
+/**
+ * @param quota Quota. Borrows the underlying storage.
+ * @param period Period. Borrows the underlying storage.
+ * @return The quota workers when available, otherwise an empty optional.
+ */
 [[nodiscard]] inline std::optional<std::size_t> quotaWorkers(
     std::string_view quota, std::string_view period) noexcept
 {
@@ -57,6 +66,12 @@ namespace openproof::app::runtime_capacity {
     return *limit / *interval + static_cast<std::size_t>(*limit % *interval != 0U);
 }
 
+/**
+ * @param hardware Hardware.
+ * @param affinity Optional affinity.
+ * @param quota Optional quota.
+ * @return Worker count constrained by the available CPU budgets.
+ */
 [[nodiscard]] inline std::size_t effectiveWorkers(
     std::size_t hardware, std::optional<std::size_t> affinity,
     std::optional<std::size_t> quota) noexcept
@@ -71,6 +86,11 @@ namespace openproof::app::runtime_capacity {
 // finite limit. Refuse traversal and cap the number of filesystem reads.
 // A cgroup namespace whose mount root is not visible falls back to affinity.
 
+/**
+ * @param root Root.
+ * @param relative Relative.
+ * @return The hierarchy quota when available, otherwise an empty optional.
+ */
 [[nodiscard]] inline std::optional<std::size_t> hierarchyQuota(
     const std::filesystem::path& root, const std::filesystem::path& relative)
 {
@@ -101,12 +121,20 @@ namespace openproof::app::runtime_capacity {
     return tightest;
 }
 
+/** CPU budgets detected for the process and its worker pools. */
 struct Capacity final {
+    /** Affinity for this capacity. */
     std::optional<std::size_t> affinity;
+    /** Quota for this capacity. */
     std::optional<std::size_t> quota;
+    /** Workers for this capacity. */
     std::size_t workers;
 };
 
+/**
+ * @param hardware Hardware.
+ * @return The resulting @c Capacity.
+ */
 [[nodiscard]] inline Capacity detect(std::size_t hardware)
 {
     std::optional<std::size_t> affinity, quota;

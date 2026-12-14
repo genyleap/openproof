@@ -22,6 +22,11 @@
 
 namespace openproof::gateway::http::detail {
 
+/**
+ * Saturating steady deadline.
+ * @param timeout Time budget for this operation.
+ * @return The resulting @c time_point.
+ */
 [[nodiscard]] inline std::chrono::steady_clock::time_point
 saturatingSteadyDeadline(std::chrono::milliseconds timeout)
 {

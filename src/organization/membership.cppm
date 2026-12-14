@@ -56,7 +56,10 @@ enum class MembershipState {
     Removed,   ///< Terminal. Roles are dropped.
 };
 
-/** @brief Returns the stable wire name of @p state, for example "suspended". */
+/** @brief Returns the stable wire name of @p state, for example "suspended".
+ * @param state State associated with the current exchange.
+ * @return A non-owning view of the membership state name. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view membershipStateName(MembershipState state) noexcept;
 
 /**
@@ -64,6 +67,8 @@ enum class MembershipState {
  *
  * Only @c Active does. Written as an allow-list so a state added later grants
  * nothing until someone deliberately permits it.
+ * @param state State associated with the current exchange.
+ * @return True when the current state allows access.
  */
 [[nodiscard]] bool permitsAccess(MembershipState state) noexcept;
 
@@ -83,16 +88,25 @@ public:
     /**
      * @brief Creates a membership in state @c Invited, holding no roles.
      * @return ErrorCode::InvalidArgument when either key is empty.
+     * @param organization Organization defining the tenant scope.
+     * @param identity Canonical identity to which the operation applies.
+     * @param invitedAt Invited at.
      */
     [[nodiscard]] static foundation::Result<Membership>
     invite(OrganizationId organization, IdentityId identity, foundation::Instant invitedAt);
 
+    /** @return A reference to the organization. Keep its owner alive while using it. */
     [[nodiscard]] const OrganizationId& organization() const noexcept;
+    /** @return A reference to the identity. Keep its owner alive while using it. */
     [[nodiscard]] const IdentityId& identity() const noexcept;
+    /** @return State associated with this membership. */
     [[nodiscard]] MembershipState state() const noexcept;
+    /** @return Invited at associated with this membership. */
     [[nodiscard]] foundation::Instant invitedAt() const noexcept;
 
-    /** @brief Roles granted in this organization, in stable order. */
+    /** @brief Roles granted in this organization, in stable order.
+     * @return A reference to the roles. Keep its owner alive while using it.
+     */
     [[nodiscard]] const std::vector<Role>& roles() const noexcept;
 
     /**
@@ -102,16 +116,24 @@ public:
      * is stored. A suspended member keeps their roles so that reinstating them
      * does not require re-granting, but those roles grant nothing meanwhile --
      * and a caller that inspected @ref roles() directly could miss that.
+     * @param role Role.
+     * @return True when the principal holds the requested role.
      */
     [[nodiscard]] bool hasRole(const Role& role) const noexcept;
 
-    /** @brief @c Invited -> @c Active. */
+    /** @brief @c Invited -> @c Active.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status accept();
 
-    /** @brief @c Active -> @c Suspended. Roles are retained but inert. */
+    /** @brief @c Active -> @c Suspended. Roles are retained but inert.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status suspend();
 
-    /** @brief @c Suspended -> @c Active. */
+    /** @brief @c Suspended -> @c Active.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status reinstate();
 
     /**
@@ -121,6 +143,7 @@ public:
      * later re-invited starts with none. Silently restoring an owner role on
      * re-invitation is exactly the kind of privilege resurrection §52 warns
      * about.
+     * @return Success or the error that prevented completion.
      */
     [[nodiscard]] foundation::Status remove();
 
@@ -129,6 +152,7 @@ public:
      * @return ErrorCode::FailedPrecondition when the membership is terminal.
      *         Granting a role to a removed member would leave authority
      *         attached to a relationship that no longer exists.
+     * @param role Role.
      */
     [[nodiscard]] foundation::Status grantRole(Role role);
 
@@ -137,6 +161,7 @@ public:
      * @return ErrorCode::NotFound when the role was not held. Revocation is
      *         reported honestly rather than treated as idempotent success, so a
      *         caller cannot believe it removed authority it never found.
+     * @param role Role.
      */
     [[nodiscard]] foundation::Status revokeRole(const Role& role);
 

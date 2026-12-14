@@ -26,12 +26,21 @@
 
 namespace openproof::provider::oidc::detail {
 
+/** K display name maximum for this detail. */
 inline constexpr std::size_t kDisplayNameMaximum = 256U;
 
+/** K preferred username maximum for this detail. */
 inline constexpr std::size_t kPreferredUsernameMaximum = 128U;
 
+/** K picture URL maximum for this detail. */
 inline constexpr std::size_t kPictureUrlMaximum = 2048U;
 
+/**
+ * Safe profile text.
+ * @param value Input for safe profile text. Borrows the underlying storage.
+ * @param maximum Maximum.
+ * @return True when the text satisfies the profile field constraints.
+ */
 [[nodiscard]] inline bool safeProfileText(
     std::string_view value, std::size_t maximum) noexcept
 {
@@ -42,6 +51,12 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
            });
 }
 
+/**
+ * @param name Name identifying this entry. Borrows the underlying storage.
+ * @param givenName Optional given name. Borrows the underlying storage.
+ * @param familyName Optional family name. Borrows the underlying storage.
+ * @return The display name when available, otherwise an empty optional.
+ */
 [[nodiscard]] inline std::optional<std::string> displayName(
     std::optional<std::string_view> name,
     std::optional<std::string_view> givenName,
@@ -65,6 +80,11 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return combined;
 }
 
+/**
+ * Valid HTTPS profile URL.
+ * @param value Input for valid HTTPS profile URL. Borrows the underlying storage.
+ * @return True when the supplied HTTPS profile URL satisfies the format constraints.
+ */
 [[nodiscard]] inline bool validHttpsProfileUrl(std::string_view value) noexcept
 {
     constexpr std::string_view scheme{"https://"};
@@ -108,6 +128,11 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
         || value[authorityEnd] == '/' || value[authorityEnd] == '?';
 }
 
+/**
+ * Known credentialed profile picture URL.
+ * @param value Input for known credentialed profile picture URL. Borrows the underlying storage.
+ * @return True when the URL belongs to a recognized credentialed picture route.
+ */
 [[nodiscard]] inline bool knownCredentialedProfilePictureUrl(
     std::string_view value) noexcept
 {
@@ -133,6 +158,11 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return true;
 }
 
+/**
+ * Valid presentation picture URL.
+ * @param value Input for valid presentation picture URL. Borrows the underlying storage.
+ * @return True when the supplied presentation picture URL satisfies the format constraints.
+ */
 [[nodiscard]] inline bool validPresentationPictureUrl(
     std::string_view value) noexcept
 {
@@ -140,6 +170,11 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
         && !knownCredentialedProfilePictureUrl(value);
 }
 
+/**
+ * Valid bearer access token.
+ * @param value Input for valid bearer access token. Borrows the underlying storage.
+ * @return True when the supplied bearer access token satisfies the format constraints.
+ */
 [[nodiscard]] inline bool validBearerAccessToken(std::string_view value) noexcept
 {
     if (value.empty() || value.size() > 4096U) return false;
@@ -160,6 +195,11 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return true;
 }
 
+/**
+ * Bearer token type.
+ * @param value Input for bearer token type. Borrows the underlying storage.
+ * @return True when the type denotes a bearer token.
+ */
 [[nodiscard]] inline bool bearerTokenType(std::string_view value) noexcept
 {
     constexpr std::string_view expected{"bearer"};
@@ -174,6 +214,12 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return true;
 }
 
+/**
+ * User info subject matches.
+ * @param userInfo User info.
+ * @param expectedSubject Expected subject. Borrows the underlying storage.
+ * @return True when the user info subject matches the expected subject.
+ */
 [[nodiscard]] inline bool userInfoSubjectMatches(
     const boost::json::object& userInfo, std::string_view expectedSubject) noexcept
 {

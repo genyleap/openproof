@@ -33,9 +33,21 @@ export namespace openproof::authentication::http {
 /** @brief Same-origin SIWE challenge/response surface for Ethereum and Farcaster login. */
 class Web3AuthenticationHttpApi final : public gateway::http::CoroutineHttpHandler {
 public:
+    /** Callback for authenticate operations. Keep captured dependencies alive through completion. */
     using Authenticate=std::function<boost::asio::awaitable<
         foundation::Result<session::Session>>(foundation::SecretString)>;
 
+    /**
+     * Initialize the Web3 authentication HTTP API with the supplied dependencies.
+     * @param authentication Authentication. Keep the referenced object alive while in use.
+     * @param providers Providers. Keep the referenced object alive while in use.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     * @param delegated Delegated. Keep the referenced object alive while in use.
+     * @param asyncSessions Asynchronous sessions. Keep the referenced object alive while in use.
+     * @param authenticate Callback for resolving the requesting principal.
+     */
     Web3AuthenticationHttpApi(AuthenticationService& authentication,
                               identity::provider::ProviderRegistry& providers,
                               session::SessionService& sessions,
@@ -44,6 +56,15 @@ public:
                               session::DelegatedAccessAuthenticator* delegated = nullptr,
                               session::CoroutineSessionIssuer* asyncSessions = nullptr,
                               Authenticate authenticate = {});
+    /**
+     * Initialize the Web3 authentication HTTP API with the supplied dependencies.
+     * @param authentication Authentication. Keep the referenced object alive while in use.
+     * @param providers Providers. Keep the referenced object alive while in use.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     * @param asyncSessions Asynchronous sessions. Keep the referenced object alive while in use.
+     * @param authenticate Callback for resolving the requesting principal.
+     */
     Web3AuthenticationHttpApi(AuthenticationService& authentication,
                               identity::provider::ProviderRegistry& providers,
                               gateway::TokenBucketRateLimiter& rateLimiter,
@@ -51,7 +72,16 @@ public:
                               session::CoroutineSessionIssuer& asyncSessions,
                               Authenticate authenticate);
 
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
+    /**
+     * Check whether native dispatch is available for this adapter.
+     * @return True when the native handler is available.
+     */
     [[nodiscard]] bool nativeEnabled() const noexcept override {
         // The legacy browser-handoff and connection routes are not yet native.
         // Whole-handler capability therefore remains false; request-specific
@@ -60,6 +90,11 @@ public:
     }
     [[nodiscard]] bool nativeEnabledFor(
         const gateway::HttpRequest& request) const noexcept override;
+    /**
+     * Process the HTTP request asynchronously. Keep the handler alive through completion.
+     * @param request Request data supplied by the caller.
+     * @return An awaitable yielding the HTTP response.
+     */
     [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse>
     handleAsync(gateway::HttpRequest request) override;
 

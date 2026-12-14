@@ -25,6 +25,11 @@ namespace openproof::storage::postgres {
  * The Account HTTP package never imports libpq or names PostgreSQL.
  * The session service, legacy handler, downstream handler and limiter must
  * outlive all in-flight coroutine requests. This is NOT production wiring.
+ * @param sessions Session service or store for the current runtime.
+ * @param legacyAccount Legacy account.
+ * @param asyncFallback Asynchronous fallback.
+ * @param limiter Admission controller used to bound request traffic.
+ * @return An adapter wired to the PostgreSQL session store.
  */
 [[nodiscard]] std::unique_ptr<account::http::CoroutineAccountSessionAdapter>
 makeCoroutinePostgresAccountSessionAdapter(

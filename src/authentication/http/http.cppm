@@ -34,18 +34,40 @@ class AuthenticationHttpApi final : public gateway::http::CoroutineHttpHandler {
 public:
     // Runtime constructor: no synchronous credential, recovery or session
     // service is accepted. Other auth routes are mounted by native adapters.
+    /**
+     * Initialize the authentication HTTP API with the supplied dependencies.
+     * @param authentication Authentication. Keep the referenced object alive while in use.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param provider Identity provider involved in this exchange.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     */
     AuthenticationHttpApi(AuthenticationService& authentication,
                           session::CoroutineReplacingSessionIssuer& sessions,
                           gateway::TokenBucketRateLimiter& rateLimiter,
                           identity::provider::ProviderId provider,
                           gateway::HttpHandler& fallback);
 
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
     // This leaf owns only login/verify. Session mutations and recovery
     // are separately composed native handlers, not implicit capabilities.
+    /**
+     * Check whether native dispatch is available for this adapter.
+     * @return True when the native handler is available.
+     */
     [[nodiscard]] bool nativeEnabled() const noexcept override { return false; }
     [[nodiscard]] bool nativeEnabledFor(
         const gateway::HttpRequest& request) const noexcept override;
+    /**
+     * Process the HTTP request asynchronously. Keep the handler alive through completion.
+     * @param request Request data supplied by the caller.
+     * @return An awaitable yielding the HTTP response.
+     */
     [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse>
     handleAsync(gateway::HttpRequest request) override;
 

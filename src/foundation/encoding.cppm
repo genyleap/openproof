@@ -27,6 +27,8 @@ export namespace openproof::foundation {
 
 /**
  * @brief Encodes @p bytes as lowercase hexadecimal.
+ * @param bytes Input bytes borrowed for encoding.
+ * @return Lowercase hexadecimal text, two characters per byte.
  */
 [[nodiscard]] std::string toHex(std::span<const std::byte> bytes);
 
@@ -35,6 +37,7 @@ export namespace openproof::foundation {
  *
  * @return The decoded bytes, or ErrorCode::InvalidArgument when @p text has an
  *         odd length or contains a non-hexadecimal character.
+ * @param text Input text borrowed for this call.
  */
 [[nodiscard]] Result<std::vector<std::byte>> fromHex(std::string_view text);
 
@@ -43,6 +46,8 @@ export namespace openproof::foundation {
  *
  * The unpadded URL-safe alphabet is what the platform's tokens, challenges and
  * JOSE structures require, so it is the default rather than standard base64.
+ * @param bytes Input bytes borrowed for encoding.
+ * @return Base64url text without trailing padding.
  */
 [[nodiscard]] std::string toBase64Url(std::span<const std::byte> bytes);
 
@@ -55,6 +60,7 @@ export namespace openproof::foundation {
  * defeats replay caches and single-use nonce checks that key on the string.
  *
  * @return The decoded bytes, or ErrorCode::InvalidArgument.
+ * @param text Input text borrowed for this call.
  */
 [[nodiscard]] Result<std::vector<std::byte>> fromBase64Url(std::string_view text);
 

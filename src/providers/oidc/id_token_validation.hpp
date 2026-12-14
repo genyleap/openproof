@@ -23,6 +23,12 @@
 
 namespace openproof::provider::oidc::detail {
 
+/**
+ * Authorized party matches.
+ * @param authorizedParty Optional authorized party. Borrows the underlying storage.
+ * @param clientId Identifier assigned to the registered client. Borrows the underlying storage.
+ * @return True when the authorized party matches the expected client.
+ */
 [[nodiscard]] inline bool authorizedPartyMatches(
     std::optional<std::string_view> authorizedParty,
     std::string_view clientId) noexcept
@@ -30,6 +36,11 @@ namespace openproof::provider::oidc::detail {
     return !authorizedParty || *authorizedParty == clientId;
 }
 
+/**
+ * Valid subject identifier.
+ * @param subject Subject for which the operation is requested. Borrows the underlying storage.
+ * @return True when the supplied subject identifier satisfies the format constraints.
+ */
 [[nodiscard]] inline bool validSubjectIdentifier(std::string_view subject) noexcept
 {
     return !subject.empty() && subject.size() <= 255U
@@ -39,6 +50,12 @@ namespace openproof::provider::oidc::detail {
            });
 }
 
+/**
+ * Audience matches client exclusively.
+ * @param payload Payload.
+ * @param clientId Identifier assigned to the registered client. Borrows the underlying storage.
+ * @return True when the audience lists only the expected client.
+ */
 [[nodiscard]] inline bool audienceMatchesClientExclusively(
     const boost::json::object& payload, std::string_view clientId)
 {
@@ -57,6 +74,12 @@ namespace openproof::provider::oidc::detail {
     return std::string_view{text.data(), text.size()} == clientId;
 }
 
+/**
+ * JWK permits rs256 verification.
+ * @param key Key selected by the caller for this operation.
+ * @param expectedKeyId Expected key ID. Borrows the underlying storage.
+ * @return True when the JWK allows RS256 verification.
+ */
 [[nodiscard]] inline bool jwkPermitsRs256Verification(
     const boost::json::object& key, std::string_view expectedKeyId)
 {
@@ -103,6 +126,11 @@ namespace openproof::provider::oidc::detail {
     return permitsVerification;
 }
 
+/**
+ * Discovery advertises rs256 ID tokens.
+ * @param metadata Metadata.
+ * @return True when the provider advertises RS256 ID tokens.
+ */
 [[nodiscard]] inline bool discoveryAdvertisesRs256IdTokens(
     const boost::json::object& metadata)
 {
@@ -126,6 +154,11 @@ namespace openproof::provider::oidc::detail {
     return hasRs256;
 }
 
+/**
+ * Discovery supports authorization code flow.
+ * @param metadata Metadata.
+ * @return True when the provider supports the authorization code flow.
+ */
 [[nodiscard]] inline bool discoverySupportsAuthorizationCodeFlow(
     const boost::json::object& metadata)
 {
@@ -153,6 +186,13 @@ namespace openproof::provider::oidc::detail {
                     "authorization_code", true);
 }
 
+/**
+ * Discovery optional array supports.
+ * @param metadata Metadata.
+ * @param fieldName Field name. Borrows the underlying storage.
+ * @param required Minimum assurance level for the operation. Borrows the underlying storage.
+ * @return True when the requested value is supported under the discovery rules.
+ */
 [[nodiscard]] inline bool discoveryOptionalArraySupports(
     const boost::json::object& metadata, std::string_view fieldName,
     std::string_view required)
@@ -174,6 +214,12 @@ namespace openproof::provider::oidc::detail {
     return found;
 }
 
+/**
+ * Discovery supports response mode.
+ * @param metadata Metadata.
+ * @param required Minimum assurance level for the operation. Borrows the underlying storage.
+ * @return True when the response mode is supported.
+ */
 [[nodiscard]] inline bool discoverySupportsResponseMode(
     const boost::json::object& metadata, std::string_view required)
 {
@@ -196,6 +242,11 @@ namespace openproof::provider::oidc::detail {
     return found;
 }
 
+/**
+ * Discovery has supported subject type.
+ * @param metadata Metadata.
+ * @return True when the provider offers a supported subject type.
+ */
 [[nodiscard]] inline bool discoveryHasSupportedSubjectType(
     const boost::json::object& metadata)
 {
@@ -217,6 +268,12 @@ namespace openproof::provider::oidc::detail {
     return supported;
 }
 
+/**
+ * Access token hash claim matches.
+ * @param payload Payload.
+ * @param expected Reference value for the comparison. Borrows the underlying storage.
+ * @return True when the hash claim matches the access token.
+ */
 [[nodiscard]] inline bool accessTokenHashClaimMatches(
     const boost::json::object& payload, std::string_view expected) noexcept
 {
@@ -231,17 +288,31 @@ namespace openproof::provider::oidc::detail {
     return claimed == expected;
 }
 
+/**
+ * Jose header uses supported extensions.
+ * @param header Header.
+ * @return True when all extensions in the JOSE header are supported.
+ */
 [[nodiscard]] inline bool joseHeaderUsesSupportedExtensions(
     const boost::json::object& header) noexcept
 {
     return !header.contains("crit") && !header.contains("b64");
 }
 
+/** Public key used to verify RS256 signatures. */
 struct Rs256VerificationKey final {
+    /** Modulus for this rs256 verification key. */
     std::string modulus;
+    /** Exponent for this rs256 verification key. */
     std::string exponent;
 };
 
+/**
+ * Unique rs256 verification key.
+ * @param keys Keys.
+ * @param expectedKeyId Expected key ID. Borrows the underlying storage.
+ * @return The unique rs256 verification key when available, otherwise an empty optional.
+ */
 [[nodiscard]] inline std::optional<Rs256VerificationKey>
 uniqueRs256VerificationKey(const boost::json::array& keys,
                            std::string_view expectedKeyId)

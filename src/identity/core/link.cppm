@@ -40,19 +40,44 @@ export namespace openproof::identity::core {
  */
 class ExternalIdentityRef final {
 public:
+    /**
+     * Construct the external identity ref from the supplied values.
+     * @param providerId Identifier selecting the identity provider.
+     * @param subject Subject for which the operation is requested.
+     * @param displayName Human-readable name for presentation.
+     * @param preferredUsername Optional preferred username.
+     * @param pictureUrl Optional picture URL.
+     */
     ExternalIdentityRef(provider::ProviderId providerId, provider::ExternalSubject subject,
                         std::optional<std::string> displayName = std::nullopt,
                         std::optional<std::string> preferredUsername = std::nullopt,
                         std::optional<std::string> pictureUrl = std::nullopt);
 
+    /** @return A reference to the provider ID. Keep its owner alive while using it. */
     [[nodiscard]] const provider::ProviderId& providerId() const noexcept;
+    /** @return A reference to the subject. Keep its owner alive while using it. */
     [[nodiscard]] const provider::ExternalSubject& subject() const noexcept;
+    /** @return A reference to the display name. Keep its owner alive while using it. */
     [[nodiscard]] const std::optional<std::string>& displayName() const noexcept;
+    /** @return A reference to the preferred username. Keep its owner alive while using it. */
     [[nodiscard]] const std::optional<std::string>& preferredUsername() const noexcept;
+    /** @return A reference to the picture URL. Keep its owner alive while using it. */
     [[nodiscard]] const std::optional<std::string>& pictureUrl() const noexcept;
 
+    /**
+     * Compare the two values for equality.
+     * @param left First operand.
+     * @param right Second operand.
+     * @return True when both operands compare equal.
+     */
     friend bool operator==(const ExternalIdentityRef& left,
                            const ExternalIdentityRef& right) noexcept;
+    /**
+     * Order the two values for sorted lookup.
+     * @param left First operand.
+     * @param right Second operand.
+     * @return Relative ordering of the operands.
+     */
     friend std::strong_ordering operator<=>(const ExternalIdentityRef& left,
                                              const ExternalIdentityRef& right) noexcept;
 
@@ -85,10 +110,16 @@ enum class LinkState {
     Revoked,              ///< Previously linked, now withdrawn. Terminal.
 };
 
-/** @brief Returns the stable wire name of @p state, for example "verification_required". */
+/** @brief Returns the stable wire name of @p state, for example "verification_required".
+ * @param state State associated with the current exchange.
+ * @return A non-owning view of the link state name. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view linkStateName(LinkState state) noexcept;
 
-/** @brief Returns whether @p state admits no further transitions. */
+/** @brief Returns whether @p state admits no further transitions.
+ * @param state State associated with the current exchange.
+ * @return True when the link admits no further state transitions.
+ */
 [[nodiscard]] bool isTerminalLinkState(LinkState state) noexcept;
 
 /**
@@ -118,19 +149,34 @@ public:
      * @param lifetime How long the request may remain open. Must be positive.
      * @return ErrorCode::InvalidArgument when the owner or external reference is
      *         empty, or the lifetime is not positive.
+     * @param external Provider and subject to associate with the owner.
+     * @param requestedAt Time at which the operation was requested.
      */
     [[nodiscard]] static foundation::Result<IdentityLink>
     request(IdentityId owner, ExternalIdentityRef external, foundation::Instant requestedAt,
             foundation::Duration lifetime);
 
+    /** @return A reference to the owner. Keep its owner alive while using it. */
     [[nodiscard]] const IdentityId& owner() const noexcept;
+    /** @return A reference to the external. Keep its owner alive while using it. */
     [[nodiscard]] const ExternalIdentityRef& external() const noexcept;
+    /** @return State associated with this identity link. */
     [[nodiscard]] LinkState state() const noexcept;
+    /** @return Requested at associated with this identity link. */
     [[nodiscard]] foundation::Instant requestedAt() const noexcept;
+    /** @return Instant at which validity ends. */
     [[nodiscard]] foundation::Instant expiresAt() const noexcept;
+    /**
+     * Is expired at.
+     * @param now Reference time used for this decision.
+     * @return True when the supplied time has reached the expiry boundary.
+     */
     [[nodiscard]] bool isExpiredAt(foundation::Instant now) const noexcept;
 
-    /** @brief Demands proof of control. Valid only from @c LinkRequested. */
+    /** @brief Demands proof of control. Valid only from @c LinkRequested.
+     * @param now Reference time used for this decision.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status requireVerification(foundation::Instant now);
 
     /**
@@ -138,19 +184,33 @@ public:
      *
      * The caller must have verified control through a provider, not inferred it
      * from an attribute. This function records a conclusion; it does not reach it.
+     * @param now Reference time used for this decision.
+     * @return Success or the error that prevented completion.
      */
     [[nodiscard]] foundation::Status markVerified(foundation::Instant now);
 
-    /** @brief Activates the association. Valid only from @c Verified. */
+    /** @brief Activates the association. Valid only from @c Verified.
+     * @param now Reference time used for this decision.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status complete(foundation::Instant now);
 
-    /** @brief Refuses the request. Valid from any non-terminal state. */
+    /** @brief Refuses the request. Valid from any non-terminal state.
+     * @param now Reference time used for this decision.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status reject(foundation::Instant now);
 
-    /** @brief Withdraws an active association. Valid only from @c Linked. */
+    /** @brief Withdraws an active association. Valid only from @c Linked.
+     * @param now Reference time used for this decision.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status revoke(foundation::Instant now);
 
-    /** @brief Marks an unfinished request expired. */
+    /** @brief Marks an unfinished request expired.
+     * @param now Reference time used for this decision.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status expire(foundation::Instant now);
 
 private:
@@ -182,6 +242,7 @@ public:
     ExternalIdentityDirectory(ExternalIdentityDirectory&&) = delete;
     ExternalIdentityDirectory& operator=(ExternalIdentityDirectory&&) = delete;
 
+    /** Release the resources held by this external identity directory. */
     virtual ~ExternalIdentityDirectory() = default;
 
     /**
@@ -189,10 +250,14 @@ public:
      * @return ErrorCode::FailedPrecondition when @p link is not @c Linked;
      *         ErrorCode::Conflict when the external identity already belongs to a
      *         different canonical identity.
+     * @param link Link.
      */
     [[nodiscard]] virtual foundation::Status attach(const IdentityLink& link) = 0;
 
-    /** @brief Returns the owner of @p external, or an empty optional. */
+    /** @brief Returns the owner of @p external, or an empty optional.
+     * @param external External identity reference scoped to its provider.
+     * @return An optional match on success, or an error if the operation failed.
+     */
     [[nodiscard]] virtual foundation::Result<std::optional<IdentityId>>
     ownerOf(const ExternalIdentityRef& external) const = 0;
 
@@ -201,6 +266,8 @@ public:
      * @return ErrorCode::NotFound when absent; ErrorCode::PermissionDenied when
      *         @p expectedOwner does not currently own it, so that a caller cannot
      *         detach an association belonging to someone else.
+     * @param external External identity reference scoped to its provider.
+     * @param expectedOwner Expected owner.
      */
     [[nodiscard]] virtual foundation::Status detach(const ExternalIdentityRef& external, const IdentityId& expectedOwner) = 0;
 
@@ -211,6 +278,10 @@ public:
      * count and deletion across processes. This closes the two-node race where
      * concurrent requests could otherwise each observe two methods and remove
      * both.
+     * @param external External identity reference scoped to its provider.
+     * @param expectedOwner Expected owner.
+     * @param authenticationProviders Authentication providers.
+     * @return Success or the error that prevented completion.
      */
     [[nodiscard]] virtual foundation::Status detachIfAnotherAuthenticationMethod(
         const ExternalIdentityRef& external, const IdentityId& expectedOwner,
@@ -231,22 +302,33 @@ public:
      * @return ErrorCode::NotFound when the association is absent;
      *         ErrorCode::PermissionDenied when @p expectedCurrentOwner does not
      *         currently own it.
+     * @param external External identity reference scoped to its provider.
+     * @param expectedCurrentOwner Expected current owner.
+     * @param newOwner New owner.
      */
     [[nodiscard]] virtual foundation::Status reassign(const ExternalIdentityRef& external,
                                                       const IdentityId& expectedCurrentOwner,
                                                       const IdentityId& newOwner) = 0;
 
-    /** @brief Refreshes non-security presentation metadata for a verified external identity. */
+    /** @brief Refreshes non-security presentation metadata for a verified external identity.
+     * @param external External identity reference scoped to its provider.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] virtual foundation::Status
     updatePresentation(const ExternalIdentityRef& external) = 0;
 
-    /** @brief Returns every external identity owned by @p owner, in stable order. */
+    /** @brief Returns every external identity owned by @p owner, in stable order.
+     * @param owner Principal that owns the target record.
+     * @return A list of @c ExternalIdentityRef values on success, or an error describing the failure.
+     */
     [[nodiscard]] virtual foundation::Result<std::vector<ExternalIdentityRef>>
     externalIdentitiesOf(const IdentityId& owner) const = 0;
 
+    /** @return Number of elements currently stored. */
     [[nodiscard]] virtual std::size_t size() const = 0;
 
 protected:
+    /** Construct the external identity directory in its initial state. */
     ExternalIdentityDirectory() = default;
 };
 
@@ -256,6 +338,7 @@ protected:
  */
 class InMemoryExternalIdentityDirectory final : public ExternalIdentityDirectory {
 public:
+    /** Construct the in memory external identity directory in its initial state. */
     InMemoryExternalIdentityDirectory() = default;
 
     [[nodiscard]] foundation::Status attach(const IdentityLink& link) override;
@@ -279,6 +362,7 @@ public:
     [[nodiscard]] foundation::Result<std::vector<ExternalIdentityRef>>
     externalIdentitiesOf(const IdentityId& owner) const override;
 
+    /** @return Number of elements currently stored. */
     [[nodiscard]] std::size_t size() const override;
 
 private:

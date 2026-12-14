@@ -19,7 +19,15 @@ import openproof.gateway;
 
 namespace openproof::account::http {
 
+/** @return Render recovery page associated with this HTTP. */
 [[nodiscard]] gateway::HttpResponse renderRecoveryPage();
 
+/**
+ * Render security page.
+ * @param enabled Optional enabled.
+ * @param ial2 Ial2.
+ * @param assuranceName Assurance name. Borrows the underlying storage.
+ * @return An owned HTTP response.
+ */
 [[nodiscard]] gateway::HttpResponse renderSecurityPage(std::optional<bool> enabled,bool ial2,std::string_view assuranceName);
 }

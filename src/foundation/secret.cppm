@@ -42,6 +42,8 @@ export namespace openproof::foundation {
  *      this declaration: GCC 16.1.0 silently drops a precondition attached to a
  *      declaration whose definition is out-of-line in a module implementation
  *      unit (verified by reduced test case).
+ * @param data Data.
+ * @param size Size.
  */
 void secureWipe(void* data, std::size_t size) noexcept;
 
@@ -57,6 +59,8 @@ void secureWipe(void* data, std::size_t size) noexcept;
  *
  * Best effort across standard-library implementations; a source with lost
  * capacity cannot be safely resized. Never reads or writes past size().
+ * @param source Source.
+ * @param originalSize Original size.
  */
 void wipeMovedFromString(std::string& source, std::size_t originalSize) noexcept;
 
@@ -88,7 +92,7 @@ concept ContiguouslyWipeable = requires(T& value) {
  * timing-observable. Use the constant-time comparison in openproof::security.
  *
  * The type is move-only (RES-004) so that a credential is not duplicated by an
- * accidental copy; @ref clone() makes duplication explicit where it is needed.
+ * accidental copy; @c clone() makes duplication explicit where it is needed.
  *
  * @tparam T The wrapped value type, typically std::string.
  * @note Not thread-safe. A Secret has one owner at a time.
@@ -99,7 +103,9 @@ public:
     /** @brief Constructs an empty secret. */
     Secret() = default;
 
-    /** @brief Takes ownership of an rvalue and scrubs its inline source. */
+    /** @brief Takes ownership of an rvalue and scrubs its inline source.
+     * @param value Input @c T. May be moved from.
+     */
     explicit Secret(T&& value) noexcept(std::is_nothrow_move_constructible_v<T>)
         : m_value(std::move(value))
     {
@@ -108,15 +114,23 @@ public:
         }
     }
 
-    /** @brief Explicitly wraps a copy of a caller-owned lvalue. */
+    /** @brief Explicitly wraps a copy of a caller-owned lvalue.
+     * @param value Input @c T. Keep the referenced object alive while in use.
+     */
     explicit Secret(const T& value) : m_value(value) {}
 
     // C++26 delete-with-reason: the diagnostic explains the rule instead of
     // just reporting that the function is deleted, so the fix is obvious at the
     // point of misuse.
+    /** Copy construction is disabled. Use an explicit clone for a second owner. */
     Secret(const Secret&) = delete("a secret must not be duplicated implicitly; call clone() when duplication is genuinely intended");
+    /** Copy assignment is disabled. Use an explicit clone for a second owner. */
     Secret& operator=(const Secret&) = delete("a secret must not be duplicated implicitly; call clone() when duplication is genuinely intended");
 
+    /**
+     * Transfer state from the source object.
+     * @param other Object whose state is transferred.
+     */
     Secret(Secret&& other) noexcept(std::is_nothrow_move_constructible_v<T>)
         : m_value(std::move(other.m_value))
     {
@@ -127,6 +141,11 @@ public:
         }
     }
 
+    /**
+     * Replace the current state by move assignment.
+     * @param other Object whose state is transferred.
+     * @return Reference to the updated object.
+     */
     Secret& operator=(Secret&& other) noexcept(std::is_nothrow_move_assignable_v<T>)
     {
         if (this != &other) {
@@ -141,6 +160,7 @@ public:
         return *this;
     }
 
+    /** Release the resources held by this secret. */
     ~Secret()
     {
         wipe();
@@ -152,27 +172,34 @@ public:
      * Named to be conspicuous at the call site and in review. Every use is a
      * place where a credential leaves its protective wrapper, so keep the
      * resulting reference's lifetime as short as possible and never store it.
+     * @return A reference to the underlying value. Keep its owner alive while using it.
      */
     [[nodiscard]] const T& expose() const noexcept
     {
         return m_value;
     }
 
-    /** @brief Returns the length of the wrapped value without exposing it. */
+    /** @brief Returns the length of the wrapped value without exposing it.
+     * @return Number of elements currently stored.
+     */
     [[nodiscard]] std::size_t size() const noexcept
         requires ContiguouslyWipeable<T>
     {
         return m_value.size();
     }
 
-    /** @brief Returns true when no value is held. */
+    /** @brief Returns true when no value is held.
+     * @return True if the value is empty.
+     */
     [[nodiscard]] bool empty() const noexcept
         requires ContiguouslyWipeable<T>
     {
         return m_value.empty();
     }
 
-    /** @brief Explicitly duplicates the secret, since copying is disabled. */
+    /** @brief Explicitly duplicates the secret, since copying is disabled.
+     * @return An independent copy owned by the caller.
+     */
     [[nodiscard]] Secret clone() const
     {
         return Secret{T{m_value}};

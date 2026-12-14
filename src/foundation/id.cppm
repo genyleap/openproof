@@ -46,30 +46,48 @@ public:
     /** @brief Constructs an empty identifier. */
     StrongId() = default;
 
-    /** @brief Wraps @p value. No format is imposed at this layer. */
+    /** @brief Wraps @p value. No format is imposed at this layer.
+     * @param value Opaque identifier text, copied or moved into the new value.
+     */
     explicit StrongId(std::string value)
         : m_value(std::move(value))
     {
     }
 
+    /** @return A non-owning view of the value. Keep the backing storage valid. */
     [[nodiscard]] std::string_view value() const noexcept
     {
         return m_value;
     }
 
-    /** @brief Returns the owning string, for storage layers that need one. */
+    /** @brief Returns the owning string, for storage layers that need one.
+     * @return A reference to the str. Keep its owner alive while using it.
+     */
     [[nodiscard]] const std::string& str() const noexcept
     {
         return m_value;
     }
 
+    /** @return True if the value is empty. */
     [[nodiscard]] bool empty() const noexcept
     {
         return m_value.empty();
     }
 
+    /**
+     * Compare the two values for equality.
+     * @param left First operand.
+     * @param right Second operand.
+     * @return True when both operands compare equal.
+     */
     [[nodiscard]] friend bool operator==(const StrongId& left, const StrongId& right) = default;
 
+    /**
+     * Order the two values for sorted lookup.
+     * @param left First operand.
+     * @param right Second operand.
+     * @return Relative ordering of the operands.
+     */
     [[nodiscard]] friend std::strong_ordering operator<=>(const StrongId& left,
                                                           const StrongId& right) = default;
 
@@ -97,8 +115,13 @@ using CorrelationId = StrongId<CorrelationIdTag>;
 // unordered container without each domain repeating the hash.
 namespace std {
 
+/** Hashes the text of a strong identifier for unordered containers. */
 template <typename Tag>
 struct hash<openproof::foundation::StrongId<Tag>> {
+    /**
+     * @param id Strong identifier whose underlying text is hashed.
+     * @return The computed value for the supplied input.
+     */
     [[nodiscard]] std::size_t
     operator()(const openproof::foundation::StrongId<Tag>& id) const noexcept
     {

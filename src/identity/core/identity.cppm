@@ -62,7 +62,10 @@ enum class SubjectKind {
     Organization, ///< An organization acting as a subject in its own right.
 };
 
-/** @brief Returns the stable wire name of @p kind, for example "workload". */
+/** @brief Returns the stable wire name of @p kind, for example "workload".
+ * @param kind Variant selecting the operation's interpretation.
+ * @return A non-owning view of the subject kind name. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view subjectKindName(SubjectKind kind) noexcept;
 
 /**
@@ -91,7 +94,10 @@ enum class IdentityStatus {
     Merged,
 };
 
-/** @brief Returns the stable wire name of @p status. */
+/** @brief Returns the stable wire name of @p status.
+ * @param status Lifecycle or response status to apply.
+ * @return A non-owning view of the identity status name. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view identityStatusName(IdentityStatus status) noexcept;
 
 /**
@@ -99,6 +105,8 @@ enum class IdentityStatus {
  *
  * Centralised so that no call site writes its own list of acceptable statuses;
  * a forgotten case in one handler is a bypass.
+ * @param status Lifecycle or response status to apply.
+ * @return True when the current state allows authentication.
  */
 [[nodiscard]] bool permitsAuthentication(IdentityStatus status) noexcept;
 
@@ -119,14 +127,23 @@ public:
     /**
      * @brief Validates and creates an active identity.
      * @return ErrorCode::InvalidArgument when @p id is empty.
+     * @param id Identifier of the identity.
+     * @param kind Variant selecting the operation's interpretation.
+     * @param createdAt Original creation time.
      */
     [[nodiscard]] static foundation::Result<Identity> create(IdentityId id, SubjectKind kind, foundation::Instant createdAt);
+    /** @return A reference to the ID. Keep its owner alive while using it. */
     [[nodiscard]] const IdentityId& id() const noexcept;
+    /** @return Kind associated with this identity. */
     [[nodiscard]] SubjectKind kind() const noexcept;
+    /** @return Status associated with this identity. */
     [[nodiscard]] IdentityStatus status() const noexcept;
+    /** @return Creation timestamp. */
     [[nodiscard]] foundation::Instant createdAt() const noexcept;
 
-    /** @brief Returns whether this identity may currently authenticate. */
+    /** @brief Returns whether this identity may currently authenticate.
+     * @return True when the subject may authenticate under the supplied conditions.
+     */
     [[nodiscard]] bool canAuthenticate() const noexcept;
 
     /**
@@ -134,6 +151,7 @@ public:
      * @return ErrorCode::FailedPrecondition when the identity is Deleted, which
      *         is terminal: resurrecting a deleted identity would reattach any
      *         associations that still reference its key.
+     * @param status Lifecycle or response status to apply.
      */
     [[nodiscard]] foundation::Status changeStatus(IdentityStatus status);
 

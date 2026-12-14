@@ -56,6 +56,7 @@ public:
     IdentityRepository(IdentityRepository&&) = delete;
     IdentityRepository& operator=(IdentityRepository&&) = delete;
 
+    /** Release the resources held by this identity repository. */
     virtual ~IdentityRepository() = default;
 
     /**
@@ -64,6 +65,8 @@ public:
      *         organization. Identity keys are globally unique: allowing the same
      *         key in two tenants would make a key ambiguous the moment anything
      *         references it without its tenant.
+     * @param organization Organization defining the tenant scope.
+     * @param identity Canonical identity to which the operation applies.
      */
     [[nodiscard]] virtual foundation::Status add(const OrganizationId& organization, Identity identity) = 0;
 
@@ -73,6 +76,8 @@ public:
      *         organization. The two cases are deliberately indistinguishable to
      *         the caller, so a tenant cannot probe for the existence of keys it
      *         does not own.
+     * @param organization Organization defining the tenant scope.
+     * @param id Identifier of the identity.
      */
     [[nodiscard]] virtual foundation::Result<std::optional<Identity>>
     findById(const OrganizationId& organization, const IdentityId& id) const = 0;
@@ -81,18 +86,29 @@ public:
      * @brief Moves an identity to @p status.
      * @return ErrorCode::NotFound when the identity is absent from @p organization;
      *         ErrorCode::FailedPrecondition when the transition is not permitted.
+     * @param organization Organization defining the tenant scope.
+     * @param id Identifier of the identity.
+     * @param status Lifecycle or response status to apply.
      */
     [[nodiscard]] virtual foundation::Status changeStatus(const OrganizationId& organization, const IdentityId& id, IdentityStatus status) = 0;
 
-    /** @brief Returns the identities of @p kind in @p organization, in key order. */
+    /** @brief Returns the identities of @p kind in @p organization, in key order.
+     * @param organization Organization defining the tenant scope.
+     * @param kind Variant selecting the operation's interpretation.
+     * @return A list of @c IdentityId values on success, or an error describing the failure.
+     */
     [[nodiscard]] virtual foundation::Result<std::vector<IdentityId>>
     idsOfKind(const OrganizationId& organization, SubjectKind kind) const = 0;
 
-    /** @brief Returns how many identities @p organization holds. */
+    /** @brief Returns how many identities @p organization holds.
+     * @param organization Organization defining the tenant scope.
+     * @return The value on success, or an error describing the failure.
+     */
     [[nodiscard]] virtual foundation::Result<std::size_t>
     countIn(const OrganizationId& organization) const = 0;
 
 protected:
+    /** Construct the identity repository in its initial state. */
     IdentityRepository() = default;
 };
 
@@ -108,6 +124,7 @@ protected:
  */
 class InMemoryIdentityRepository final : public IdentityRepository {
 public:
+    /** Construct the in memory identity repository in its initial state. */
     InMemoryIdentityRepository() = default;
 
     [[nodiscard]] foundation::Status add(const OrganizationId& organization,Identity identity) override;
@@ -116,13 +133,17 @@ public:
     [[nodiscard]] foundation::Result<std::vector<IdentityId>> idsOfKind(const OrganizationId& organization, SubjectKind kind) const override;
     [[nodiscard]] foundation::Result<std::size_t> countIn(const OrganizationId& organization) const override;
 
-    /** @brief Total across all organizations. Intended for tests. */
+    /** @brief Total across all organizations. Intended for tests.
+     * @return Number of elements currently stored.
+     */
     [[nodiscard]] std::size_t size() const;
 
 private:
     /** An identity together with the tenant that owns it. */
     struct Owned {
+        /** Organization for this owned. */
         OrganizationId organization;
+        /** Canonical identity associated with the record. */
         Identity identity;
     };
 

@@ -29,11 +29,26 @@ export namespace openproof::account::http {
  */
 class AccountHttpApi final : public gateway::HttpHandler {
 public:
+    /**
+     * Initialize the account HTTP API with the supplied dependencies.
+     * @param limiter Admission controller used to bound request traffic. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     */
     AccountHttpApi(gateway::TokenBucketRateLimiter& limiter,gateway::HttpHandler& fallback);
+    /**
+     * Initialize the account HTTP API with the supplied dependencies.
+     * @param limiter Admission controller used to bound request traffic. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     */
     AccountHttpApi(AccountService&,authentication::AuthenticationService&,
                    session::SessionService&,gateway::TokenBucketRateLimiter& limiter,
                    gateway::HttpHandler& fallback,
                    session::DelegatedAccessAuthenticator* = nullptr);
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
 private:
     gateway::TokenBucketRateLimiter* m_limiter;

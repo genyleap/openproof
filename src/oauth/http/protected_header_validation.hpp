@@ -17,6 +17,11 @@
 
 namespace openproof::oauth::http::detail {
 
+/**
+ * Jose protected header uses supported extensions.
+ * @param header Header.
+ * @return True when all protected JOSE header extensions are supported.
+ */
 [[nodiscard]] inline bool joseProtectedHeaderUsesSupportedExtensions(
     const boost::json::object& header) noexcept
 {

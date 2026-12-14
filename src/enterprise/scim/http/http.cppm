@@ -26,25 +26,68 @@ export namespace openproof::enterprise::scim::http {
 
 // Shared wire helpers for the native read path. No repository calls.
 
+/**
+ * Parse read request.
+ * @param request Request data supplied by the caller.
+ * @return @c ReadRequest on success, or an error describing the failure.
+ */
 [[nodiscard]] foundation::Result<ReadRequest> parseReadRequest(const gateway::HttpRequest& request);
 
+/**
+ * Render read result.
+ * @param request Request data supplied by the caller.
+ * @param result Result.
+ * @return An owned HTTP response.
+ */
 [[nodiscard]] gateway::HttpResponse renderReadResult(const ReadRequest& request,ReadResult result);
 
+/**
+ * Parse mutation request.
+ * @param request Request data supplied by the caller.
+ * @return @c MutationRequest on success, or an error describing the failure.
+ */
 [[nodiscard]] foundation::Result<MutationRequest> parseMutationRequest(const gateway::HttpRequest& request);
 
+/**
+ * Render mutation result.
+ * @param request Request data supplied by the caller.
+ * @param result Result.
+ * @return An owned HTTP response.
+ */
 [[nodiscard]] gateway::HttpResponse renderMutationResult(const MutationRequest& request,ReadResult result);
 
+/**
+ * Render SCIM error.
+ * @param failure Failure.
+ * @return An owned HTTP response.
+ */
 [[nodiscard]] gateway::HttpResponse renderScimError(const foundation::Error& failure);
 
+/**
+ * @param request Request data supplied by the caller.
+ * @return The render discovery when available, otherwise an empty optional.
+ */
 [[nodiscard]] std::optional<gateway::HttpResponse> renderDiscovery(const gateway::HttpRequest& request);
 
 /** @brief RFC 7644 SCIM 2.0 Users/Groups HTTP provisioning surface. */
 class Api final : public gateway::HttpHandler {
 public:
+    /**
+     * Initialize the API with the supplied dependencies.
+     * @param service Service whose destinations are being addressed. Keep the referenced object alive while in use.
+     * @param bearerToken Bearer token.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     */
     Api(Service& service, foundation::SecretString bearerToken,
         gateway::TokenBucketRateLimiter& rateLimiter,
         gateway::HttpHandler& fallback);
 
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
 
 private:

@@ -30,14 +30,24 @@ class AccountRepository {
 public:
     AccountRepository(const AccountRepository&) = delete;
     AccountRepository& operator=(const AccountRepository&) = delete;
+    /** Release the resources held by this account repository. */
     virtual ~AccountRepository() = default;
 
-    /** Replaces any active challenge for the same identity/purpose. */
+    /** Replaces any active challenge for the same identity/purpose.
+     * @param challenge Challenge.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] virtual foundation::Status replace(VerificationChallenge challenge) = 0;
 
     /**
      * Atomically consumes a matching challenge. Mismatches increment the attempt
      * counter; expiry or max-attempt exhaustion makes the challenge unusable.
+     * @param id Identifier of the account.
+     * @param presented Caller-supplied value to check.
+     * @param now Reference time used for this decision.
+     * @param maximumAttempts Maximum attempts.
+     * @param expectedIdentity Expected identity.
+     * @return @c VerificationChallenge on success, or an error describing the failure.
      */
     [[nodiscard]] virtual foundation::Result<VerificationChallenge> consume(
         const VerificationId& id, const VerificationDigest& presented,
@@ -47,6 +57,7 @@ public:
     /** Atomic purpose-bound consumption. Unsupported external adapters
      * fail closed; the compatibility consume API never substitutes for
      * a purpose check performed under the repository lock.
+     * @return @c VerificationChallenge on success, or an error describing the failure.
      */
     [[nodiscard]] virtual foundation::Result<VerificationChallenge> consumeForPurpose(
         const VerificationId&, const VerificationDigest&,
@@ -56,22 +67,41 @@ public:
         return foundation::fail(foundation::ErrorCode::NotImplemented);
     }
 
-    /** Reserves an unverified provider subject so two pending accounts cannot claim it. */
+    /** Reserves an unverified provider subject so two pending accounts cannot claim it.
+     * @param external External identity reference scoped to its provider.
+     * @param identity Canonical identity to which the operation applies.
+     * @param now Reference time used for this decision.
+     * @param expiresAt Time at which the record ceases to be valid.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] virtual foundation::Status reserveSubject(
         const identity::core::ExternalIdentityRef& external,
         const identity::core::IdentityId& identity,
         foundation::Instant now, foundation::Instant expiresAt) = 0;
 
+    /**
+     * @param external External identity reference scoped to its provider.
+     * @param now Reference time used for this decision.
+     * @return An optional match on success, or an error if the operation failed.
+     */
     [[nodiscard]] virtual foundation::Result<std::optional<identity::core::IdentityId>>
     reservedOwner(const identity::core::ExternalIdentityRef& external,
                   foundation::Instant now) const = 0;
 
+    /**
+     * @param external External identity reference scoped to its provider.
+     * @param expectedOwner Expected owner.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] virtual foundation::Status releaseSubject(
         const identity::core::ExternalIdentityRef& external,
         const identity::core::IdentityId& expectedOwner) = 0;
 
     /** Generation-aware reservation access for a consumed verification proof.
      * Untagged adapters retain their legacy behavior.
+     * @param external External identity reference scoped to its provider.
+     * @param now Reference time used for this decision.
+     * @return An optional match on success, or an error if the operation failed.
      */
     [[nodiscard]] virtual foundation::Result<std::optional<identity::core::IdentityId>>
     reservedOwnerForChallenge(const identity::core::ExternalIdentityRef& external,
@@ -79,6 +109,12 @@ public:
     {
         return reservedOwner(external, now);
     }
+    /**
+     * Release subject for challenge.
+     * @param external External identity reference scoped to its provider.
+     * @param expectedOwner Expected owner.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] virtual foundation::Status releaseSubjectForChallenge(
         const identity::core::ExternalIdentityRef& external,
         const identity::core::IdentityId& expectedOwner, const VerificationId&)
@@ -87,12 +123,16 @@ public:
     }
 
 protected:
+    /** Construct the account repository in its initial state. */
     AccountRepository() = default;
 };
 
+/** Keeps account records in memory for the lifetime of this instance. */
 class InMemoryAccountRepository final : public AccountRepository {
 public:
+    /** Construct the in memory account repository in its initial state. */
     InMemoryAccountRepository();
+    /** Release the resources held by this in memory account repository. */
     ~InMemoryAccountRepository() override;
 
     [[nodiscard]] foundation::Status replace(VerificationChallenge challenge) override;
@@ -109,9 +149,19 @@ public:
         const identity::core::ExternalIdentityRef& external,
         const identity::core::IdentityId& identity,
         foundation::Instant now, foundation::Instant expiresAt) override;
+    /**
+     * @param external External identity reference scoped to its provider.
+     * @param now Reference time used for this decision.
+     * @return An optional match on success, or an error if the operation failed.
+     */
     [[nodiscard]] foundation::Result<std::optional<identity::core::IdentityId>>
     reservedOwner(const identity::core::ExternalIdentityRef& external,
                   foundation::Instant now) const override;
+    /**
+     * @param external External identity reference scoped to its provider.
+     * @param expectedOwner Expected owner.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status releaseSubject(
         const identity::core::ExternalIdentityRef& external,
         const identity::core::IdentityId& expectedOwner) override;

@@ -33,11 +33,21 @@ export namespace openproof::trust {
  */
 class RiskSignal final {
 public:
+    /**
+     * Validate the inputs and construct the risk signal.
+     * @param kind Variant selecting the operation's interpretation.
+     * @param severity Severity.
+     * @param reason Reason.
+     * @return @c RiskSignal on success, or an error describing the failure.
+     */
     [[nodiscard]] static foundation::Result<RiskSignal>
     create(std::string kind, unsigned int severity, std::string reason);
 
+    /** @return A non-owning view of the kind. Keep the backing storage valid. */
     [[nodiscard]] std::string_view kind() const noexcept;
+    /** @return Severity associated with this risk signal. */
     [[nodiscard]] unsigned int severity() const noexcept;
+    /** @return A non-owning view of the reason. Keep the backing storage valid. */
     [[nodiscard]] std::string_view reason() const noexcept;
 
 private:
@@ -57,17 +67,33 @@ private:
  */
 class TrustAssessment final {
 public:
+    /**
+     * Validate the inputs and construct the trust assessment.
+     * @param identity Canonical identity to which the operation applies.
+     * @param trustScore Trust score.
+     * @param riskScore Risk score.
+     * @param confidence Confidence.
+     * @param evidenceIds Evidence IDs.
+     * @param risks Risks.
+     * @return @c TrustAssessment on success, or an error describing the failure.
+     */
     [[nodiscard]] static foundation::Result<TrustAssessment>
     create(identity::core::IdentityId identity, unsigned int trustScore,
            unsigned int riskScore, unsigned int confidence,
            std::vector<std::string> evidenceIds,
            std::vector<RiskSignal> risks);
 
+    /** @return A reference to the identity. Keep its owner alive while using it. */
     [[nodiscard]] const identity::core::IdentityId& identity() const noexcept;
+    /** @return Trust score associated with this trust assessment. */
     [[nodiscard]] unsigned int trustScore() const noexcept;
+    /** @return Risk score associated with this trust assessment. */
     [[nodiscard]] unsigned int riskScore() const noexcept;
+    /** @return Confidence associated with this trust assessment. */
     [[nodiscard]] unsigned int confidence() const noexcept;
+    /** @return A reference to the evidence IDs. Keep its owner alive while using it. */
     [[nodiscard]] const std::vector<std::string>& evidenceIds() const noexcept;
+    /** @return A reference to the risks. Keep its owner alive while using it. */
     [[nodiscard]] const std::vector<RiskSignal>& risks() const noexcept;
 
 private:

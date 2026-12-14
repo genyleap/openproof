@@ -39,7 +39,9 @@ enum class FixedOperation { None, Access, UserInfo, Client, Membership, SessionU
 /** @brief Owned SQL result projection; SQL NULL differs from an empty string. */
 struct QueryRows final {
     // SQL NULL is semantically distinct from an empty string.
+    /** Rows for this query rows. */
     std::vector<std::vector<std::optional<std::string>>> rows;
+    /** Command tag for this query rows. */
     std::string commandTag;
 };
 
@@ -53,6 +55,7 @@ public:
     AsyncConnection& operator=(const AsyncConnection&) = delete;
     AsyncConnection(AsyncConnection&&) = delete;
     AsyncConnection& operator=(AsyncConnection&&) = delete;
+    /** Release the resources held by this asynchronous connection. */
     ~AsyncConnection();
 
     /** @brief Establishes a libpq session using nonblocking socket polling.
@@ -79,26 +82,38 @@ public:
     /** @brief Executes a closed-catalog operation on a fixed-mode connection.
      * @details Statement identity and parameter arity are selected internally;
      * repository callers supply values only.
+     * @param operation Operation.
+     * @param params Params.
+     * @param timeout Time budget for this operation.
+     * @return An awaitable. The resulting @c QueryRows.
      */
     boost::asio::awaitable<QueryRows> queryFixed(
         FixedOperation operation, std::vector<std::optional<std::string>> params,
         std::chrono::milliseconds timeout);
+    /** @return True when fixed mode is enabled. */
     [[nodiscard]] bool fixedMode() const noexcept;
     // Internal diagnostics, valid only while owning the exclusive lease.
+    /** @return Prepared operation count associated with this asynchronous connection. */
     [[nodiscard]] std::size_t preparedOperationCount() const noexcept;
 
     /** @brief Executes trusted startup migration SQL, never request-derived SQL.
      * @pre Caller owns an open transaction and checks the final COMMIT command tag.
      * @warning Use query() for single-statement parameterized request work.
+     * @param sql SQL.
+     * @param timeout Time budget for this operation.
+     * @return An awaitable for completion.
      */
     boost::asio::awaitable<void> executeMigrationScript(
         std::string sql,std::chrono::milliseconds timeout);
 
+    /** @return True when the component reports a healthy state. */
     [[nodiscard]] bool healthy() const noexcept;
+    /** @return True when a transaction is in progress. */
     [[nodiscard]] bool inTransaction() const noexcept;
 
     /** @brief Tests whether the session is healthy and transaction-idle for reuse.
      * @pre The caller has exclusive ownership; no concurrent lease sharing.
+     * @return True when the connection may be returned to the reuse path.
      */
     [[nodiscard]] bool reusable() const noexcept;
 

@@ -33,6 +33,8 @@ using Instant = std::chrono::sys_time<Duration>;
  *        for example "2026-08-04T09:30:00.000Z".
  *
  * Used for log records and audit events, which must be comparable across hosts.
+ * @param instant Instant.
+ * @return The timestamp formatted in ISO 8601 notation.
  */
 [[nodiscard]] std::string toIso8601(Instant instant);
 
@@ -52,12 +54,16 @@ public:
     ClockSource(ClockSource&&) = delete;
     ClockSource& operator=(ClockSource&&) = delete;
 
+    /** Release the resources held by this clock source. */
     virtual ~ClockSource() = default;
 
-    /** @brief Returns the current instant. */
+    /** @brief Returns the current instant.
+     * @return Current instant measured by this clock.
+     */
     [[nodiscard]] virtual Instant now() const noexcept = 0;
 
 protected:
+    /** Construct the clock source in its initial state. */
     ClockSource() = default;
 };
 
@@ -76,14 +82,22 @@ public:
  */
 class ManualClockSource final : public ClockSource {
 public:
+    /**
+     * Construct the manual clock source from the supplied values.
+     * @param start Start.
+     */
     explicit ManualClockSource(Instant start) noexcept;
 
     [[nodiscard]] Instant now() const noexcept override;
 
-    /** @brief Moves the clock forward by @p delta. */
+    /** @brief Moves the clock forward by @p delta.
+     * @param delta Delta.
+     */
     void advance(Duration delta) noexcept;
 
-    /** @brief Sets the clock to @p instant. */
+    /** @brief Sets the clock to @p instant.
+     * @param instant Instant.
+     */
     void set(Instant instant) noexcept;
 
 private:

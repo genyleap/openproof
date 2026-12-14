@@ -26,13 +26,30 @@ namespace openproof::operations::http {
 // A readiness probe must exercise the native database pool; liveness
 // remains independent of storage. No synchronous readiness fallback.
 
+/** Routes health operations through the asynchronous handler path. */
 class CoroutineHealthAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
+    /** Callback for check operations. Keep captured dependencies alive through completion. */
     using Check=std::function<boost::asio::awaitable<foundation::Status>()>;
+    /**
+     * Initialize the coroutine health adapter with the supplied dependencies.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     * @param check Check.
+     */
     CoroutineHealthAdapter(gateway::http::CoroutineHttpHandler& fallback,Check check);
     [[nodiscard]] bool nativeEnabledFor(const gateway::HttpRequest&) const noexcept override;
-    [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest) override;
-    [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse> handleAsync(gateway::HttpRequest) override;
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Incoming HTTP request, passed by value.
+     * @return An owned HTTP response.
+     */
+    [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
+    /**
+     * Process the HTTP request asynchronously. Keep the handler alive through completion.
+     * @param request Incoming HTTP request, passed by value.
+     * @return An awaitable yielding the HTTP response.
+     */
+    [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse> handleAsync(gateway::HttpRequest request) override;
 private:
     gateway::http::CoroutineHttpHandler* m_fallback;
     Check m_check;

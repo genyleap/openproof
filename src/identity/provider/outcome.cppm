@@ -62,16 +62,36 @@ using AttributeMap = std::map<std::string, std::string, std::less<>>;
  */
 class CredentialValue final {
 public:
+    /**
+     * Construct the credential value from the supplied values.
+     * @param value Input for credential value. May be moved from.
+     */
     explicit CredentialValue(std::string&& value) noexcept;
+    /**
+     * Initialize the credential value with the supplied dependencies.
+     * @param value Input for credential value.
+     */
     explicit CredentialValue(const std::string& value);
 
     CredentialValue(const CredentialValue&) = delete;
     CredentialValue& operator=(const CredentialValue&) = delete;
+    /**
+     * Transfer state from the source object.
+     * @param other Object whose state is transferred.
+     */
     CredentialValue(CredentialValue&& other) noexcept;
+    /**
+     * Replace the current state by move assignment.
+     * @param other Object whose state is transferred.
+     * @return Reference to the updated object.
+     */
     CredentialValue& operator=(CredentialValue&& other) noexcept;
+    /** Release the resources held by this credential value. */
     ~CredentialValue();
 
+    /** @return A reference to the underlying value. Keep its owner alive while using it. */
     [[nodiscard]] const std::string& expose() const noexcept;
+    /** @return True if the value is empty. */
     [[nodiscard]] bool empty() const noexcept;
 
 private:
@@ -94,7 +114,7 @@ using SecretAttributeMap = std::map<std::string, CredentialValue, std::less<>>;
  * removed: they are Web3 vocabulary, meaningless to an OIDC or telecom provider,
  * and their presence here made the "provider-neutral" claim set a place where
  * one ecosystem's concepts accumulate. A wallet provider records them with
- * @ref VerifiedClaims::setExtension, which is exactly what extensions are for.
+ * @c VerifiedClaims::setExtension, which is exactly what extensions are for.
  */
 enum class ClaimName {
     Email,
@@ -107,7 +127,10 @@ enum class ClaimName {
     PictureUrl,
 };
 
-/** @brief Returns the stable wire key of @p name, for example "email_verified". */
+/** @brief Returns the stable wire key of @p name, for example "email_verified".
+ * @param name Name identifying this entry.
+ * @return A non-owning view of the claim name key. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view claimNameKey(ClaimName name) noexcept;
 
 /**
@@ -120,22 +143,43 @@ enum class ClaimName {
  */
 class VerifiedClaims final {
 public:
+    /** Construct the verified claims in its initial state. */
     VerifiedClaims() = default;
 
-    /** @brief Sets a normalized claim. */
+    /** @brief Sets a normalized claim.
+     * @param name Name identifying this entry.
+     * @param value Input for set.
+     */
     void set(ClaimName name, std::string value);
 
-    /** @brief Sets a provider-specific claim that has no normalized equivalent. */
+    /** @brief Sets a provider-specific claim that has no normalized equivalent.
+     * @param key Key selected by the caller for this operation.
+     * @param value Input for set extension.
+     */
     void setExtension(std::string key, std::string value);
 
+    /**
+     * @param name Name identifying this entry.
+     * @return A borrowed view of the stored value. Keep the backing storage valid.
+     */
     [[nodiscard]] std::optional<std::string_view> get(ClaimName name) const;
+    /**
+     * @param key Key selected by the caller for this operation. Borrows the underlying storage.
+     * @return A view of the requested extension. Keep the backing storage valid.
+     */
     [[nodiscard]] std::optional<std::string_view> getExtension(std::string_view key) const;
 
-    /** @brief Convenience accessor for a boolean-valued claim such as EmailVerified. */
+    /** @brief Convenience accessor for a boolean-valued claim such as EmailVerified.
+     * @param name Name identifying this entry.
+     * @return True when the represented value is true.
+     */
     [[nodiscard]] bool isTrue(ClaimName name) const;
 
+    /** @return True if the value is empty. */
     [[nodiscard]] bool empty() const noexcept;
+    /** @return Number of elements currently stored. */
     [[nodiscard]] std::size_t size() const noexcept;
+    /** @return A reference to the all. Keep its owner alive while using it. */
     [[nodiscard]] const AttributeMap& all() const noexcept;
 
 private:
@@ -156,13 +200,23 @@ private:
  */
 class ProviderEvidence final {
 public:
+    /** Construct the provider evidence in its initial state. */
     ProviderEvidence() = default;
 
-    /** @brief Records one audit attribute. Must not carry credential material. */
+    /** @brief Records one audit attribute. Must not carry credential material.
+     * @param key Key selected by the caller for this operation.
+     * @param value Input for add.
+     */
     void add(std::string key, std::string value);
 
+    /**
+     * @param key Key selected by the caller for this operation. Borrows the underlying storage.
+     * @return A borrowed view of the stored value. Keep the backing storage valid.
+     */
     [[nodiscard]] std::optional<std::string_view> get(std::string_view key) const;
+    /** @return True if the value is empty. */
     [[nodiscard]] bool empty() const noexcept;
+    /** @return A reference to the all. Keep its owner alive while using it. */
     [[nodiscard]] const AttributeMap& all() const noexcept;
 
 private:
@@ -191,6 +245,15 @@ public:
      *         An outcome without a subject would authenticate nobody, and
      *         accepting one would let a misbehaving provider produce a session
      *         bound to an empty identifier.
+     * @param provider Identity provider involved in this exchange.
+     * @param subject Subject for which the operation is requested.
+     * @param claims Claims.
+     * @param claimedAssurance Claimed assurance.
+     * @param strength Strength.
+     * @param evidence Evidence.
+     * @param verifiedAt Verified at.
+     * @param requiredCanonicalOwner Optional required canonical owner.
+     * @param passwordGeneration Optional password generation.
      */
     [[nodiscard]] static foundation::Result<AuthenticationOutcome>
     create(ProviderId provider, ExternalSubject subject, VerifiedClaims claims,
@@ -199,20 +262,30 @@ public:
            std::optional<std::string> requiredCanonicalOwner = std::nullopt,
            std::optional<foundation::Instant> passwordGeneration = std::nullopt);
 
+    /** @return A reference to the provider. Keep its owner alive while using it. */
     [[nodiscard]] const ProviderId& provider() const noexcept;
+    /** @return A reference to the subject. Keep its owner alive while using it. */
     [[nodiscard]] const ExternalSubject& subject() const noexcept;
+    /** @return A reference to the claims. Keep its owner alive while using it. */
     [[nodiscard]] const VerifiedClaims& claims() const noexcept;
 
-    /** @brief The assurance level the provider asserts. Adjudicated by policy. */
+    /** @brief The assurance level the provider asserts. Adjudicated by policy.
+     * @return Claimed assurance associated with this authentication outcome.
+     */
     [[nodiscard]] AssuranceLevel claimedAssurance() const noexcept;
 
+    /** @return A reference to the strength. Keep its owner alive while using it. */
     [[nodiscard]] const AuthenticationStrength& strength() const noexcept;
+    /** @return A reference to the evidence. Keep its owner alive while using it. */
     [[nodiscard]] const ProviderEvidence& evidence() const noexcept;
+    /** @return Verified at associated with this authentication outcome. */
     [[nodiscard]] foundation::Instant verifiedAt() const noexcept;
     // Optional internal constraint, not a claim or authority to provision.
     // Trusted finalization must resolve the subject to this existing owner.
+    /** @return A reference to the required canonical owner. Keep its owner alive while using it. */
     [[nodiscard]] const std::optional<std::string>& requiredCanonicalOwner() const noexcept;
     // Internal proof constraint. Not a claim, not serialized to clients.
+    /** @return The password generation when available, otherwise an empty optional. */
     [[nodiscard]] std::optional<foundation::Instant> passwordGeneration() const noexcept;
 
 private:

@@ -32,20 +32,49 @@ export namespace openproof::authentication::http {
 /** @brief Browser/API login surface for enterprise challenge-response providers such as LDAP. */
 class EnterpriseAuthenticationHttpApi final : public gateway::http::CoroutineHttpHandler {
 public:
+    /**
+     * Initialize the enterprise authentication HTTP API with the supplied dependencies.
+     * @param authentication Authentication. Keep the referenced object alive while in use.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     * @param asyncSessions Asynchronous sessions. Keep the referenced object alive while in use.
+     */
     EnterpriseAuthenticationHttpApi(AuthenticationService& authentication,
                                     session::SessionService& sessions,
                                     gateway::TokenBucketRateLimiter& rateLimiter,
                                     gateway::HttpHandler& fallback,
                                     session::CoroutineReplacingSessionIssuer* asyncSessions = nullptr);
+    /**
+     * Initialize the enterprise authentication HTTP API with the supplied dependencies.
+     * @param authentication Authentication. Keep the referenced object alive while in use.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     * @param asyncSessions Asynchronous sessions. Keep the referenced object alive while in use.
+     */
     EnterpriseAuthenticationHttpApi(AuthenticationService& authentication,
                                     gateway::TokenBucketRateLimiter& rateLimiter,
                                     gateway::HttpHandler& fallback,
                                     session::CoroutineReplacingSessionIssuer& asyncSessions);
 
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
+    /**
+     * Check whether native dispatch is available for this adapter.
+     * @return True when the native handler is available.
+     */
     [[nodiscard]] bool nativeEnabled() const noexcept override { return false; }
     [[nodiscard]] bool nativeEnabledFor(
         const gateway::HttpRequest& request) const noexcept override;
+    /**
+     * Process the HTTP request asynchronously. Keep the handler alive through completion.
+     * @param request Request data supplied by the caller.
+     * @return An awaitable yielding the HTTP response.
+     */
     [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse>
     handleAsync(gateway::HttpRequest request) override;
 

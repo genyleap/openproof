@@ -36,6 +36,26 @@ export namespace openproof::oauth::http {
 /** @brief Browser SSO and OAuth/OIDC protocol HTTP surface. */
 class OAuthHttpApi final : public gateway::HttpHandler {
 public:
+    /**
+     * Initialize the OAuth HTTP API with the supplied dependencies.
+     * @param authorization Authorization. Keep the referenced object alive while in use.
+     * @param tokens Tokens. Keep the referenced object alive while in use.
+     * @param oidc OIDC. Keep the referenced object alive while in use.
+     * @param clients Clients. Keep the referenced object alive while in use.
+     * @param authentication Authentication. Keep the referenced object alive while in use.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param localProvider Local provider.
+     * @param consents Consents. Keep the referenced object alive while in use.
+     * @param resources Resources. Keep the referenced object alive while in use.
+     * @param serviceIdentities Service identities. Keep the referenced object alive while in use.
+     * @param devices Devices. Keep the referenced object alive while in use.
+     * @param pushedAuthorization Pushed authorization. Keep the referenced object alive while in use.
+     * @param jar Jar. Keep the referenced object alive while in use.
+     * @param senderProof Sender proof. Keep the referenced object alive while in use.
+     * @param limiter Admission controller used to bound request traffic. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     * @param nativeTokenReadsRequired Native token reads required.
+     */
     OAuthHttpApi(AuthorizationService& authorization, token::TokenService& tokens,
                  oidc::OpenIdProvider& oidc, client::ClientManager& clients,
                  authentication::AuthenticationService& authentication,
@@ -51,6 +71,11 @@ public:
                  gateway::TokenBucketRateLimiter& limiter,
                  gateway::HttpHandler& fallback, bool nativeTokenReadsRequired=false);
 
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
 
 private:

@@ -23,8 +23,15 @@
 
 namespace openproof::provider::enterprise::detail {
 
+/** K display name maximum for this detail. */
 inline constexpr std::size_t kDisplayNameMaximum = 256U;
 
+/**
+ * Safe presentation text.
+ * @param value Input for safe presentation text. Borrows the underlying storage.
+ * @param maximum Maximum.
+ * @return True when the text satisfies the presentation constraints.
+ */
 [[nodiscard]] inline bool safePresentationText(
     std::string_view value, std::size_t maximum = kDisplayNameMaximum) noexcept
 {
@@ -35,6 +42,12 @@ inline constexpr std::size_t kDisplayNameMaximum = 256U;
            });
 }
 
+/**
+ * Saml audience restrictions permit.
+ * @param restrictions Restrictions.
+ * @param expectedAudience Expected audience. Borrows the underlying storage.
+ * @return True when the restrictions permit this audience.
+ */
 [[nodiscard]] inline bool samlAudienceRestrictionsPermit(
     const std::vector<std::vector<std::string>>& restrictions,
     std::string_view expectedAudience) noexcept
@@ -47,6 +60,13 @@ inline constexpr std::size_t kDisplayNameMaximum = 256U;
     });
 }
 
+/**
+ * Valid saml entity issuer.
+ * @param issuer Issuer. Borrows the underlying storage.
+ * @param format Format.
+ * @param expectedIssuer Expected issuer. Borrows the underlying storage.
+ * @return True when the supplied saml entity issuer satisfies the format constraints.
+ */
 [[nodiscard]] inline bool validSamlEntityIssuer(
     std::string_view issuer,
     const std::optional<std::string>& format,

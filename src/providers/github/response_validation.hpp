@@ -24,18 +24,30 @@
 
 namespace openproof::provider::github::detail {
 
+/** K preferred username maximum for this detail. */
 constexpr std::size_t kPreferredUsernameMaximum = 128U;
 
+/** K display name maximum for this detail. */
 constexpr std::size_t kDisplayNameMaximum = 256U;
 
+/** K email maximum for this detail. */
 constexpr std::size_t kEmailMaximum = 320U;
 
+/** K picture URL maximum for this detail. */
 constexpr std::size_t kPictureUrlMaximum = 2048U;
 
+/** K access token maximum for this detail. */
 constexpr std::size_t kAccessTokenMaximum = 4096U;
 
+/** K scope maximum for this detail. */
 constexpr std::size_t kScopeMaximum = 4096U;
 
+/**
+ * Safe profile text.
+ * @param value Input for safe profile text. Borrows the underlying storage.
+ * @param maximum Maximum.
+ * @return True when the text satisfies the profile field constraints.
+ */
 [[nodiscard]] inline bool safeProfileText(
     std::string_view value, std::size_t maximum) noexcept
 {
@@ -46,6 +58,11 @@ constexpr std::size_t kScopeMaximum = 4096U;
            });
 }
 
+/**
+ * Valid bearer credential.
+ * @param value Input for valid bearer credential. Borrows the underlying storage.
+ * @return True when the supplied bearer credential satisfies the format constraints.
+ */
 [[nodiscard]] inline bool validBearerCredential(std::string_view value) noexcept
 {
     if (value.empty() || value.size() > kAccessTokenMaximum) return false;
@@ -66,6 +83,11 @@ constexpr std::size_t kScopeMaximum = 4096U;
     return true;
 }
 
+/**
+ * Valid scope response.
+ * @param value Input for valid scope response. Borrows the underlying storage.
+ * @return True when the supplied scope response satisfies the format constraints.
+ */
 [[nodiscard]] inline bool validScopeResponse(std::string_view value) noexcept
 {
     return value.size() <= kScopeMaximum
@@ -75,6 +97,11 @@ constexpr std::size_t kScopeMaximum = 4096U;
            });
 }
 
+/**
+ * Has email scope.
+ * @param granted Granted. Borrows the underlying storage.
+ * @return True when the requested scopes include email.
+ */
 [[nodiscard]] inline bool hasEmailScope(std::string_view granted) noexcept
 {
     std::size_t begin = 0U;
@@ -89,6 +116,10 @@ constexpr std::size_t kScopeMaximum = 4096U;
     return false;
 }
 
+/**
+ * @param value Input for plausible email. Borrows the underlying storage.
+ * @return True when the text passes the email format checks.
+ */
 [[nodiscard]] inline bool plausibleEmail(std::string_view value) noexcept
 {
     if (!safeProfileText(value, kEmailMaximum)
@@ -105,6 +136,11 @@ constexpr std::size_t kScopeMaximum = 4096U;
         && firstAt == value.rfind('@');
 }
 
+/**
+ * Unique verified primary email.
+ * @param values Values.
+ * @return The unique verified primary email when available, otherwise an empty optional.
+ */
 [[nodiscard]] inline std::optional<std::string> uniqueVerifiedPrimaryEmail(
     const boost::json::array& values)
 {

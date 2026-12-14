@@ -40,8 +40,18 @@ namespace openproof::account::delivery {
 
 namespace detail {
 
+/** Destination and delivery settings shared by verification requests. */
 class WebhookConfig final {
 public:
+    /**
+     * Validate the inputs and construct the webhook config.
+     * @param host Host.
+     * @param port Destination or listener port number.
+     * @param tls TLS.
+     * @param path Path.
+     * @param authorization Authorization.
+     * @return @c WebhookConfig on success, or an error describing the failure.
+     */
     [[nodiscard]] static foundation::Result<WebhookConfig> create(
         std::string host,
         std::uint16_t port,
@@ -68,16 +78,19 @@ public:
             std::move(endpoint).value(), std::move(path), std::move(authorization)};
     }
 
+    /** @return A reference to the path. Keep its owner alive while using it. */
     [[nodiscard]] const std::string& path() const noexcept
     {
         return m_path;
     }
 
+    /** @return A reference to the authorization. Keep its owner alive while using it. */
     [[nodiscard]] const foundation::SecretString& authorization() const noexcept
     {
         return m_authorization;
     }
 
+    /** @return A reference to the endpoint. Keep its owner alive while using it. */
     [[nodiscard]] const gateway::Endpoint& endpoint() const noexcept
     {
         return m_endpoint;
@@ -99,6 +112,12 @@ private:
     foundation::SecretString m_authorization;
 };
 
+/**
+ * Prepare delivery request.
+ * @param config Configuration used to initialize this component.
+ * @param dispatch Dispatch.
+ * @return @c HttpRequest on success, or an error describing the failure.
+ */
 [[nodiscard]] foundation::Result<gateway::HttpRequest>
 prepareDeliveryRequest(const WebhookConfig& config, const VerificationDispatch& dispatch)
 {
@@ -133,6 +152,10 @@ prepareDeliveryRequest(const WebhookConfig& config, const VerificationDispatch& 
         foundation::CorrelationId{"delivery-" + correlation.value()});
 }
 
+/**
+ * @param response Response received for the current exchange.
+ * @return Success or the error that prevented completion.
+ */
 [[nodiscard]] foundation::Status deliveryStatus(
     const foundation::Result<gateway::HttpResponse>& response)
 {
@@ -149,8 +172,11 @@ prepareDeliveryRequest(const WebhookConfig& config, const VerificationDispatch& 
     return foundation::ok();
 }
 
+/** Scope guard for clearing a delivery request after use. */
 struct ScrubDeliveryRequest final {
+    /** Request for this scrub delivery request. */
     gateway::HttpRequest& request;
+    /** Release the resources held by this scrub delivery request. */
     ~ScrubDeliveryRequest()
     {
         request.wipeAuthorizationHeader();
@@ -160,8 +186,15 @@ struct ScrubDeliveryRequest final {
     }
 };
 
+/** Forwards verification messages to the configured HTTP delivery service. */
 class WebhookVerificationDelivery final : public VerificationDelivery {
 public:
+    /**
+     * Initialize the webhook verification delivery with the supplied dependencies.
+     * @param transport Transport. Keep the referenced object alive while in use.
+     * @param config Configuration used to initialize this component.
+     * @param timeout Time budget for this operation.
+     */
     WebhookVerificationDelivery(
         gateway::ProxyTransport& transport,
         WebhookConfig config,
@@ -172,6 +205,10 @@ public:
     {
     }
 
+    /**
+     * @param dispatch Dispatch.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status deliver(
         const VerificationDispatch& dispatch) override
     {
@@ -194,12 +231,24 @@ private:
     foundation::Duration m_timeout{};
 };
 
+/** Sends verification messages through the asynchronous delivery transport. */
 class CoroutineWebhookVerificationDelivery final : public CoroutineVerificationDelivery {
 public:
+    /**
+     * Initialize the coroutine webhook verification delivery with the supplied dependencies.
+     * @param transport Transport. Keep the referenced object alive while in use.
+     * @param config Configuration used to initialize this component.
+     * @param timeout Time budget for this operation.
+     */
     CoroutineWebhookVerificationDelivery(gateway::http::BeastProxyTransport& transport,
         WebhookConfig config, foundation::Duration timeout)
         : m_transport(&transport), m_config(std::move(config)), m_timeout(timeout) {}
 
+    /**
+     * Deliver asynchronously. Keep the receiver alive through completion.
+     * @param dispatch Dispatch. Keep this reference valid through completion.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     deliverAsync(const VerificationDispatch& dispatch) override
     {
@@ -258,6 +307,17 @@ createWebhookVerificationDelivery(
             transport, std::move(config).value(), timeout}};
 }
 
+/**
+ * Create coroutine webhook verification delivery.
+ * @param transport Transport.
+ * @param host Host.
+ * @param port Destination or listener port number.
+ * @param tls TLS.
+ * @param path Path.
+ * @param authorization Authorization.
+ * @param timeout Time budget for this operation.
+ * @return A handle to @c CoroutineVerificationDelivery on success, or an error describing the failure.
+ */
 foundation::Result<std::unique_ptr<CoroutineVerificationDelivery>>
 createCoroutineWebhookVerificationDelivery(
     gateway::http::BeastProxyTransport& transport,

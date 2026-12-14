@@ -35,6 +35,9 @@ class CoroutineSessionAuthenticator final : private session::SessionVerification
 public:
     /** @brief Binds repository and clock and takes ownership of the HMAC key.
      * @throws std::invalid_argument The key contains fewer than 32 bytes.
+     * @param repository Persistence interface used by the service. Keep the referenced object alive while in use.
+     * @param clock Time source for timestamps and expiry checks. Keep the referenced object alive while in use.
+     * @param sessionKey Session key.
      */
     CoroutineSessionAuthenticator(
         CoroutinePostgresSessionRepository& repository,
@@ -54,6 +57,8 @@ public:
 
     /** Preserve the authoritative first-party verification boundary for
      * native policy callers. No raw bearer is retained across suspension.
+     * @param bearer Bearer.
+     * @return An awaitable yielding @c AuthenticatedSession or the operation error.
      */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<session::AuthenticatedSession>>
     verifyAsync(foundation::SecretString bearer) const;

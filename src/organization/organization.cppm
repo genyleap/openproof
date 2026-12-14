@@ -40,7 +40,10 @@ enum class OrganizationStatus {
     Archived,  ///< Retired. Terminal, and retained for audit integrity.
 };
 
-/** @brief Returns the stable wire name of @p status, for example "archived". */
+/** @brief Returns the stable wire name of @p status, for example "archived".
+ * @param status Lifecycle or response status to apply.
+ * @return A non-owning view of the organization status name. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view organizationStatusName(OrganizationStatus status) noexcept;
 
 /**
@@ -48,6 +51,8 @@ enum class OrganizationStatus {
  *
  * Centralised so no call site writes its own list. Written as an allow-list, so
  * a status added later is refused until someone deliberately permits it.
+ * @param status Lifecycle or response status to apply.
+ * @return True when the current state allows use.
  */
 [[nodiscard]] bool permitsUse(OrganizationStatus status) noexcept;
 
@@ -63,16 +68,25 @@ public:
     /**
      * @brief Validates and creates an active organization.
      * @return ErrorCode::InvalidArgument when the key or display name is empty.
+     * @param id Identifier of the organization.
+     * @param displayName Human-readable name for presentation.
+     * @param createdAt Original creation time.
      */
     [[nodiscard]] static foundation::Result<Organization>
     create(OrganizationId id, std::string displayName, foundation::Instant createdAt);
 
+    /** @return A reference to the ID. Keep its owner alive while using it. */
     [[nodiscard]] const OrganizationId& id() const noexcept;
+    /** @return A non-owning view of the display name. Keep the backing storage valid. */
     [[nodiscard]] std::string_view displayName() const noexcept;
+    /** @return Status associated with this organization. */
     [[nodiscard]] OrganizationStatus status() const noexcept;
+    /** @return Creation timestamp. */
     [[nodiscard]] foundation::Instant createdAt() const noexcept;
 
-    /** @brief Returns whether this tenant may currently be used. */
+    /** @brief Returns whether this tenant may currently be used.
+     * @return True when the record is in a usable state.
+     */
     [[nodiscard]] bool isUsable() const noexcept;
 
     /**
@@ -80,10 +94,14 @@ public:
      * @return ErrorCode::FailedPrecondition when it is Archived, which is
      *         terminal: reviving an archived tenant would reactivate every
      *         membership that still references it.
+     * @param status Lifecycle or response status to apply.
      */
     [[nodiscard]] foundation::Status changeStatus(OrganizationStatus status);
 
-    /** @brief Renames the organization. The key never changes. */
+    /** @brief Renames the organization. The key never changes.
+     * @param displayName Human-readable name for presentation.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status rename(std::string displayName);
 
 private:

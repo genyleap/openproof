@@ -34,10 +34,20 @@ namespace openproof::storage::postgres {
 // The configured SQL deadline includes waiting for a lease, connection/reset
 // and the complete multi-statement transaction, without restarting clocks.
 
+/** Persists authentication transactions over asynchronous PostgreSQL connections. */
 class CoroutinePostgresAuthenticationTransactionStore final
     : public identity::provider::AuthenticationTransactionStore,
       public identity::provider::CoroutineAuthenticationTransactionStore {
 public:
+    /**
+     * Construct the coroutine postgres authentication transaction store from the supplied values.
+     * @param executor Execution context used to schedule work.
+     * @param connectionString Database connection settings. Keep sensitive fields out of logs.
+     * @param maxConnections Max connections.
+     * @param acquireTimeout Acquire timeout.
+     * @param connectTimeout Connect timeout.
+     * @param queryTimeout Query timeout.
+     */
     CoroutinePostgresAuthenticationTransactionStore(
         boost::asio::any_io_executor executor,
         foundation::SecretString connectionString,
@@ -49,11 +59,25 @@ public:
         const CoroutinePostgresAuthenticationTransactionStore&) = delete;
     CoroutinePostgresAuthenticationTransactionStore& operator=(
         const CoroutinePostgresAuthenticationTransactionStore&) = delete;
+    /** Release the resources held by this coroutine postgres authentication transaction store. */
     ~CoroutinePostgresAuthenticationTransactionStore() override;
 
+    /**
+     * Begin asynchronously. Keep the receiver alive through completion.
+     * @param transaction Transaction whose state is being processed.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     beginAsync(identity::provider::AuthenticationTransaction transaction) override;
 
+    /**
+     * Consume asynchronously. Keep the receiver alive through completion.
+     * @param id Identifier of the coroutine postgres authentication transaction.
+     * @param nonce Nonce.
+     * @param binding Context to which the proof or request is bound.
+     * @param now Reference time used for this decision.
+     * @return An awaitable yielding @c AuthenticationTransaction or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<
         foundation::Result<identity::provider::AuthenticationTransaction>>
     consumeAsync(identity::provider::TransactionId id,

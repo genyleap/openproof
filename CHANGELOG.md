@@ -2,6 +2,15 @@
 
 Notable user-facing changes to OpenProof are recorded here.
 
+## Unreleased
+
+- Count each exported Prometheus sample against the registry limit. A histogram
+  with B distinct finite boundaries costs B + 3 samples per label set. Conflicting
+  derived sample names are rejected.
+- Preserve weighted endpoint order across retries and avoid scanning the
+  PostgreSQL wait queue when a pending acquisition is cancelled.
+- Flush console logs immediately and expand C++ API reference documentation.
+
 ## 1.2.0 — Post-quantum cryptography
 
 - Introduce opt-in Pure ML-DSA-65 (FIPS 204) OIDC ID-token signing, with

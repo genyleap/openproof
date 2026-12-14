@@ -33,18 +33,42 @@ namespace openproof::storage::postgres {
  */
 class CoroutineConsentStore final {
 public:
+    /** Listing type used by the coroutine consent store interface. */
     using Listing = std::vector<consent::ConsentGrant>;
+    /**
+     * Construct the coroutine consent store from the supplied values.
+     * @param executor Execution context used to schedule work.
+     * @param connectionString Database connection settings. Keep sensitive fields out of logs.
+     * @param tenant Tenant.
+     * @param capacity Capacity.
+     * @param acquireTimeout Acquire timeout.
+     * @param connectTimeout Connect timeout.
+     * @param queryTimeout Query timeout.
+     */
     CoroutineConsentStore(boost::asio::any_io_executor executor,
         foundation::SecretString connectionString, identity::core::OrganizationId tenant,
         std::size_t capacity, foundation::Duration acquireTimeout,
         foundation::Duration connectTimeout, foundation::Duration queryTimeout);
+    /** Release the resources held by this coroutine consent store. */
     ~CoroutineConsentStore();
     CoroutineConsentStore(const CoroutineConsentStore&) = delete;
     CoroutineConsentStore& operator=(const CoroutineConsentStore&) = delete;
 
+    /**
+     * List asynchronously. Keep the receiver alive through completion.
+     * @param owner Principal that owns the target record.
+     * @return An awaitable yielding @c Listing or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Result<Listing>>
     listAsync(identity::core::IdentityId owner);
 
+    /**
+     * Revoke asynchronously. Keep the receiver alive through completion.
+     * @param id Identifier of the coroutine consent.
+     * @param owner Principal that owns the target record.
+     * @param now Reference time used for this decision.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     revokeAsync(consent::ConsentId id, identity::core::IdentityId owner,
                 foundation::Instant now);

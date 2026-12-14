@@ -42,10 +42,17 @@ class CoroutineVerificationDelivery {
 public:
     CoroutineVerificationDelivery(const CoroutineVerificationDelivery&) = delete;
     CoroutineVerificationDelivery& operator=(const CoroutineVerificationDelivery&) = delete;
+    /** Release the resources held by this coroutine verification delivery. */
     virtual ~CoroutineVerificationDelivery() = default;
+    /**
+     * Deliver asynchronously. Keep the receiver alive through completion.
+     * @param dispatch Dispatch. Keep this reference valid through completion.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] virtual boost::asio::awaitable<foundation::Status>
     deliverAsync(const VerificationDispatch& dispatch) = 0;
 protected:
+    /** Construct the coroutine verification delivery in its initial state. */
     CoroutineVerificationDelivery() = default;
 };
 
@@ -63,23 +70,55 @@ createCoroutineWebhookVerificationDelivery(
  */
 class CoroutineContactVerificationIssuer final {
 public:
+    /** Callback for reserve operations. Keep captured dependencies alive through completion. */
     using Reserve = std::function<boost::asio::awaitable<foundation::Status>(
         VerificationChallenge, identity::provider::ProviderId)>;
+    /** Callback for discard operations. Keep captured dependencies alive through completion. */
     using Discard = std::function<boost::asio::awaitable<foundation::Status>(
         VerificationId, identity::core::IdentityId, VerificationPurpose)>;
 
+    /**
+     * Initialize the coroutine contact verification issuer with the supplied dependencies.
+     * @param key Key selected by the caller for this operation.
+     * @param policy Rules governing this operation.
+     * @param localProvider Local provider.
+     * @param phoneProvider Phone provider.
+     * @param clock Time source for timestamps and expiry checks. Keep the referenced object alive while in use.
+     * @param delivery Delivery. Keep the referenced object alive while in use.
+     * @param reserve Reserve.
+     * @param discard Discard.
+     */
     CoroutineContactVerificationIssuer(VerificationKey key, AccountPolicy policy,
         identity::provider::ProviderId localProvider,
         identity::provider::ProviderId phoneProvider, const foundation::ClockSource& clock,
         CoroutineVerificationDelivery& delivery, Reserve reserve, Discard discard);
 
+    /**
+     * Issue asynchronously. Keep the receiver alive through completion.
+     * @param owner Principal that owns the target record.
+     * @param purpose Purpose.
+     * @param destination Destination.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     issueAsync(identity::core::IdentityId owner, VerificationPurpose purpose,
                std::string destination);
+    /** Callback for find public owner operations. Keep captured dependencies alive through completion. */
     using FindPublicOwner=std::function<boost::asio::awaitable<
         foundation::Result<std::optional<identity::core::IdentityId>>>(
         identity::provider::ProviderId,VerificationPurpose,std::string,foundation::Instant)>;
+    /**
+     * Configure public email.
+     * @param find Find.
+     * @param replace Replace.
+     */
     void configurePublicEmail(FindPublicOwner find,Reserve replace);
+    /**
+     * Issue public email asynchronously. Keep the receiver alive through completion.
+     * @param purpose Purpose.
+     * @param destination Destination.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     issuePublicEmailAsync(VerificationPurpose purpose,std::string destination);
 private:

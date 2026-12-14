@@ -28,13 +28,26 @@ export namespace openproof::security {
 /** Exact 256-bit key for authenticated encryption of credentials at rest. */
 class AeadKey final {
 public:
+    /**
+     * Validate the inputs and construct the aead key.
+     * @param key Key selected by the caller for this operation.
+     * @return @c AeadKey on success, or an error describing the failure.
+     */
     [[nodiscard]] static foundation::Result<AeadKey>
     create(foundation::SecretString key);
     AeadKey(const AeadKey&) = delete;
     AeadKey& operator=(const AeadKey&) = delete;
+    /** Transfer state from the source object. */
     AeadKey(AeadKey&&) noexcept = default;
+    /**
+     * Replace the current state by move assignment.
+     * @return Reference to the updated object.
+     */
     AeadKey& operator=(AeadKey&&) noexcept = default;
-    /** Constant-time comparison for rejecting accidental no-op rotations. */
+    /** Constant-time comparison for rejecting accidental no-op rotations.
+     * @param other Source object for this operation.
+     * @return True when the supplied value matches this instance.
+     */
     [[nodiscard]] bool matches(const AeadKey& other) const noexcept;
 private:
     friend foundation::Result<std::vector<std::byte>> sealAes256Gcm(
@@ -45,11 +58,23 @@ private:
     foundation::SecretString m_key;
 };
 
-/** Envelope is nonce(12) || ciphertext || authentication-tag(16). */
+/** Envelope is nonce(12) || ciphertext || authentication-tag(16).
+ * @param key Key selected by the caller for this operation.
+ * @param plaintext Plaintext.
+ * @param associatedData Associated data. Borrows the underlying storage.
+ * @return A list of @c byte values on success, or an error describing the failure.
+ */
 [[nodiscard]] foundation::Result<std::vector<std::byte>>
 sealAes256Gcm(const AeadKey& key, const foundation::SecretString& plaintext,
               std::string_view associatedData);
 
+/**
+ * Open aes256 gcm.
+ * @param key Key selected by the caller for this operation.
+ * @param envelope Envelope. Borrows the underlying storage.
+ * @param associatedData Associated data. Borrows the underlying storage.
+ * @return @c SecretString on success, or an error describing the failure.
+ */
 [[nodiscard]] foundation::Result<foundation::SecretString>
 openAes256Gcm(const AeadKey& key, std::span<const std::byte> envelope,
               std::string_view associatedData);

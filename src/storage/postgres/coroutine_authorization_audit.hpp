@@ -35,6 +35,17 @@ namespace openproof::storage::postgres {
  */
 class CoroutineAuthorizationDecisionSink final {
 public:
+    /**
+     * Initialize the coroutine authorization decision sink with the supplied dependencies.
+     * @param executor Execution context used to schedule work.
+     * @param connectionString Database connection settings. Keep sensitive fields out of logs.
+     * @param key Key selected by the caller for this operation.
+     * @param clock Time source for timestamps and expiry checks. Keep the referenced object alive while in use.
+     * @param maxConnections Max connections.
+     * @param acquireTimeout Acquire timeout.
+     * @param connectTimeout Connect timeout.
+     * @param queryTimeout Query timeout.
+     */
     CoroutineAuthorizationDecisionSink(boost::asio::any_io_executor executor,
         foundation::SecretString connectionString, audit::AuditKey key,
         const foundation::ClockSource& clock, std::size_t maxConnections,
@@ -42,8 +53,19 @@ public:
         foundation::Duration queryTimeout);
     CoroutineAuthorizationDecisionSink(const CoroutineAuthorizationDecisionSink&) = delete;
     CoroutineAuthorizationDecisionSink& operator=(const CoroutineAuthorizationDecisionSink&) = delete;
+    /** Release the resources held by this coroutine authorization decision sink. */
     ~CoroutineAuthorizationDecisionSink();
 
+    /**
+     * Record asynchronously. Keep the receiver alive through completion.
+     * @param authenticated Authenticated.
+     * @param tenant Tenant.
+     * @param action Action requested on the resource.
+     * @param resource Resource addressed by this operation.
+     * @param decision Decision.
+     * @param correlation Identifier linking events for the same request.
+     * @return An awaitable yielding success or the operation error.
+     */
     [[nodiscard]] boost::asio::awaitable<foundation::Status>
     recordAsync(session::AuthenticatedSession authenticated,
         identity::core::OrganizationId tenant, policy::Action action,

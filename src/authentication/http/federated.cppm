@@ -31,6 +31,16 @@ export namespace openproof::authentication::http {
 /** @brief Browser redirect authentication surface for registered redirect providers. */
 class FederatedAuthenticationHttpApi final : public gateway::HttpHandler {
 public:
+    /**
+     * Initialize the federated authentication HTTP API with the supplied dependencies.
+     * @param authentication Authentication. Keep the referenced object alive while in use.
+     * @param providers Providers. Keep the referenced object alive while in use.
+     * @param sessions Session service or store for the current runtime. Keep the referenced object alive while in use.
+     * @param rateLimiter Rate limiter. Keep the referenced object alive while in use.
+     * @param fallback Handler for requests outside this adapter's scope. Keep the referenced object alive while in use.
+     * @param delegated Delegated. Keep the referenced object alive while in use.
+     * @param nativeRedirectsRequired Native redirects required.
+     */
     FederatedAuthenticationHttpApi(AuthenticationService& authentication,
                                    identity::provider::ProviderRegistry& providers,
                                    session::SessionService& sessions,
@@ -39,6 +49,11 @@ public:
                                    session::DelegatedAccessAuthenticator* delegated = nullptr,
                                    bool nativeRedirectsRequired = false);
 
+    /**
+     * Process the incoming request and produce an HTTP response.
+     * @param request Request data supplied by the caller.
+     * @return An owned HTTP response.
+     */
     [[nodiscard]] gateway::HttpResponse handle(gateway::HttpRequest request) override;
 
 private:

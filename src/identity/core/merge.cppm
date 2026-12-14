@@ -48,10 +48,16 @@ enum class MergeState {
     Expired,              ///< Not completed in time. Terminal.
 };
 
-/** @brief Returns the stable wire name of @p state, for example "verified". */
+/** @brief Returns the stable wire name of @p state, for example "verified".
+ * @param state State associated with the current exchange.
+ * @return A non-owning view of the merge state name. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view mergeStateName(MergeState state) noexcept;
 
-/** @brief Returns whether @p state admits no further transition. */
+/** @brief Returns whether @p state admits no further transition.
+ * @param state State associated with the current exchange.
+ * @return True when the merge admits no further state transitions.
+ */
 [[nodiscard]] bool isTerminalMergeState(MergeState state) noexcept;
 
 /**
@@ -81,22 +87,35 @@ public:
      *         positive. Merging an identity into itself is always a caller
      *         defect, and accepting it would disable the identity it was meant
      *         to preserve.
+     * @param now Time at which the merge was requested.
      */
     [[nodiscard]] static foundation::Result<IdentityMerge>
     request(OrganizationId organization, IdentityId source, IdentityId target,
             foundation::Instant now, foundation::Duration validFor);
 
+    /** @return A reference to the organization. Keep its owner alive while using it. */
     [[nodiscard]] const OrganizationId& organization() const noexcept;
+    /** @return A reference to the source. Keep its owner alive while using it. */
     [[nodiscard]] const IdentityId& source() const noexcept;
+    /** @return A reference to the target. Keep its owner alive while using it. */
     [[nodiscard]] const IdentityId& target() const noexcept;
+    /** @return State associated with this identity merge. */
     [[nodiscard]] MergeState state() const noexcept;
+    /** @return Requested at associated with this identity merge. */
     [[nodiscard]] foundation::Instant requestedAt() const noexcept;
+    /** @return Instant at which validity ends. */
     [[nodiscard]] foundation::Instant expiresAt() const noexcept;
 
-    /** @brief Returns whether the request has expired at @p now. Inclusive. */
+    /** @brief Returns whether the request has expired at @p now. Inclusive.
+     * @param now Time at which the merge was requested.
+     * @return True when the supplied time has reached the expiry boundary.
+     */
     [[nodiscard]] bool isExpiredAt(foundation::Instant now) const noexcept;
 
-    /** @brief @c Requested -> @c VerificationRequired. */
+    /** @brief @c Requested -> @c VerificationRequired.
+     * @param now Time at which the merge was requested.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status requireVerification(foundation::Instant now);
 
     /**
@@ -106,6 +125,8 @@ public:
      * the assurance its policy requires. This type does not and cannot check
      * that; it records the claim and refuses every path that would reach
      * @c Applied without it.
+     * @param now Time at which the merge was requested.
+     * @return Success or the error that prevented completion.
      */
     [[nodiscard]] foundation::Status markVerified(foundation::Instant now);
 
@@ -114,13 +135,21 @@ public:
      *
      * Normally called by @ref applyMerge rather than directly, so that the
      * state transition and the data movement stay together.
+     * @param now Time at which the merge was requested.
+     * @return Success or the error that prevented completion.
      */
     [[nodiscard]] foundation::Status markApplied(foundation::Instant now);
 
-    /** @brief Refuses the merge from any non-terminal state. Terminal. */
+    /** @brief Refuses the merge from any non-terminal state. Terminal.
+     * @param now Time at which the merge was requested.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status reject(foundation::Instant now);
 
-    /** @brief Expires the merge from any non-terminal state. Terminal. */
+    /** @brief Expires the merge from any non-terminal state. Terminal.
+     * @param now Time at which the merge was requested.
+     * @return Success or the error that prevented completion.
+     */
     [[nodiscard]] foundation::Status expire(foundation::Instant now);
 
 private:
@@ -151,15 +180,29 @@ private:
  */
 class MergeRecord final {
 public:
+    /**
+     * Construct the merge record from the supplied values.
+     * @param organization Organization defining the tenant scope.
+     * @param source Source.
+     * @param target Target.
+     * @param appliedAt Applied at.
+     * @param movedAssociations Moved associations.
+     */
     MergeRecord(OrganizationId organization, IdentityId source, IdentityId target,
                 foundation::Instant appliedAt, std::vector<ExternalIdentityRef> movedAssociations);
 
+    /** @return A reference to the organization. Keep its owner alive while using it. */
     [[nodiscard]] const OrganizationId& organization() const noexcept;
+    /** @return A reference to the source. Keep its owner alive while using it. */
     [[nodiscard]] const IdentityId& source() const noexcept;
+    /** @return A reference to the target. Keep its owner alive while using it. */
     [[nodiscard]] const IdentityId& target() const noexcept;
+    /** @return Applied at associated with this merge record. */
     [[nodiscard]] foundation::Instant appliedAt() const noexcept;
 
-    /** @brief The associations transferred from source to target, in stable order. */
+    /** @brief The associations transferred from source to target, in stable order.
+     * @return A reference to the moved associations. Keep its owner alive while using it.
+     */
     [[nodiscard]] const std::vector<ExternalIdentityRef>& movedAssociations() const noexcept;
 
 private:
@@ -200,6 +243,11 @@ private:
  *       it began with, never the target with authority it was not granted.
  *       Deployments that require atomic merge persistence must use a
  *       transactional repository implementation.
+ * @param merge Merge.
+ * @param identities Identities.
+ * @param directory Directory.
+ * @param now Reference time used for this decision.
+ * @return @c MergeRecord on success, or an error describing the failure.
  */
 [[nodiscard]] foundation::Result<MergeRecord> applyMerge(IdentityMerge& merge,
                                                          IdentityRepository& identities,

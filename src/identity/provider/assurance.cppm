@@ -39,7 +39,10 @@ enum class AssuranceLevel : std::uint8_t {
     Ial4 = 4, ///< Externally or physically verified identity.
 };
 
-/** @brief Returns the stable wire name of @p level, for example "ial2". */
+/** @brief Returns the stable wire name of @p level, for example "ial2".
+ * @param level Level to evaluate or represent.
+ * @return A non-owning view of the assurance level name. Keep the backing storage valid.
+ */
 [[nodiscard]] std::string_view assuranceLevelName(AssuranceLevel level) noexcept;
 
 /**
@@ -47,6 +50,9 @@ enum class AssuranceLevel : std::uint8_t {
  *
  * Provided so that no call site writes its own comparison; an inverted operator
  * in an ad-hoc check silently downgrades every protected operation behind it.
+ * @param actual Assurance level established by the current exchange.
+ * @param required Minimum assurance level for the operation.
+ * @return True when the actual assurance level meets or exceeds the requirement.
  */
 // No contract here on purpose: this function is defined inline in a module
 // interface unit, and GCC 16.1.0 emits an undefined __tu_has_violation into
@@ -69,17 +75,31 @@ enum class AuthenticationFactor : std::uint8_t {
     Inherence = 1U << 2U,  ///< Something the subject is, such as a biometric.
 };
 
+/**
+ * @param left First operand.
+ * @param right Second operand.
+ * @return The resulting @c AuthenticationFactor.
+ */
 [[nodiscard]] constexpr AuthenticationFactor operator|(AuthenticationFactor left, AuthenticationFactor right) noexcept
 {
     return static_cast<AuthenticationFactor>(static_cast<std::uint8_t>(left) | static_cast<std::uint8_t>(right));
 }
 
+/**
+ * @param left First operand.
+ * @param right Second operand.
+ * @return The resulting @c AuthenticationFactor.
+ */
 [[nodiscard]] constexpr AuthenticationFactor operator&(AuthenticationFactor left, AuthenticationFactor right) noexcept
 {
     return static_cast<AuthenticationFactor>(static_cast<std::uint8_t>(left) & static_cast<std::uint8_t>(right));
 }
 
-/** @brief Returns whether @p set includes every factor in @p wanted. */
+/** @brief Returns whether @p set includes every factor in @p wanted.
+ * @param set Set.
+ * @param wanted Wanted.
+ * @return True when the specified factor is present.
+ */
 [[nodiscard]] constexpr bool containsFactor(AuthenticationFactor set, AuthenticationFactor wanted) noexcept
 {
     return (set & wanted) == wanted;
@@ -108,11 +128,15 @@ public:
      */
     AuthenticationStrength(AuthenticationFactor factors, bool phishingResistant) noexcept;
 
+    /** @return Factors associated with this authentication strength. */
     [[nodiscard]] AuthenticationFactor factors() const noexcept;
 
-    /** @brief Returns whether at least two distinct factor categories were used. */
+    /** @brief Returns whether at least two distinct factor categories were used.
+     * @return True when the authentication used multiple factors.
+     */
     [[nodiscard]] bool isMultiFactor() const noexcept;
 
+    /** @return True when the authentication satisfies the phishing resistance requirement. */
     [[nodiscard]] bool isPhishingResistant() const noexcept;
 
 private:

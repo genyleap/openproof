@@ -48,6 +48,7 @@ class CoroutineSessionIssuer {
 public:
     CoroutineSessionIssuer(const CoroutineSessionIssuer&) = delete;
     CoroutineSessionIssuer& operator=(const CoroutineSessionIssuer&) = delete;
+    /** Release the resources held by this coroutine session issuer. */
     virtual ~CoroutineSessionIssuer() = default;
 
     /** @brief Persists a session for trusted verified authentication.
@@ -61,6 +62,7 @@ public:
                identity::provider::ClientContext client) = 0;
 
 protected:
+    /** Construct the coroutine session issuer in its initial state. */
     CoroutineSessionIssuer() = default;
 };
 
@@ -75,10 +77,15 @@ class CoroutineReplacingSessionIssuer : public CoroutineSessionIssuer {
 public:
     CoroutineReplacingSessionIssuer(const CoroutineReplacingSessionIssuer&) = delete;
     CoroutineReplacingSessionIssuer& operator=(const CoroutineReplacingSessionIssuer&) = delete;
+    /** Release the resources held by this coroutine replacing session issuer. */
     ~CoroutineReplacingSessionIssuer() override = default;
 
     /** Commits the new grant and retirement of an authenticated old session
      * atomically, or creates a fresh grant if the previous bearer is invalid.
+     * @param verification Verification. Keep this reference valid through completion.
+     * @param client Client context associated with the request.
+     * @param previousToken Optional previous token.
+     * @return An awaitable yielding @c CoroutineIssuedSession or the operation error.
      */
     [[nodiscard]] virtual boost::asio::awaitable<
         foundation::Result<CoroutineIssuedSession>>
@@ -87,6 +94,7 @@ public:
                         std::optional<foundation::SecretString> previousToken) = 0;
 
 protected:
+    /** Construct the coroutine replacing session issuer in its initial state. */
     CoroutineReplacingSessionIssuer() = default;
 };
 

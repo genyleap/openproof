@@ -22,12 +22,18 @@ namespace openproof::storage::postgres::async_detail {
 // Only these fully parameterized operations may run on a persistent
 // fixed-mode connection. No arbitrary SQL or session-changing commands.
 
+/** Session fields for this asynchronous detail. */
 inline constexpr std::string_view sessionFields =
     "id, identity_id, provider, assurance, factors, phishing_resistant, state, "
     "encode(token_digest, 'hex'), authenticated_at_ms, issued_at_ms, "
     "last_seen_at_ms, absolute_expires_at_ms, idle_timeout_ms, revoked_at_ms, "
     "user_agent, remote_address";
 
+/**
+ * Session use SQL.
+ * @param table Table selected for this operation. Borrows the underlying storage.
+ * @return SQL statement for the requested session operation.
+ */
 inline std::string sessionUseSql(std::string_view table)
 {
     return
@@ -41,6 +47,10 @@ inline std::string sessionUseSql(std::string_view table)
         + std::string{sessionFields};
 }
 
+/**
+ * @param selectedProfile Selected profile.
+ * @return SQL statement selected for this access operation.
+ */
 inline std::string accessSql(bool selectedProfile)
 {
     constexpr std::string_view eligibleToken=
@@ -102,12 +112,20 @@ inline std::string accessSql(bool selectedProfile)
     return statement;
 }
 
+/** Descriptor of a fixed SQL operation used by the connection adapter. */
 struct FixedSpec final {
+    /** Name for this fixed spec. */
     const char* name;
+    /** SQL for this fixed spec. */
     std::string sql;
+    /** Params for this fixed spec. */
     std::size_t params;
 };
 
+/**
+ * @param operation Operation.
+ * @return A reference to the fixed spec. Keep its owner alive while using it.
+ */
 inline const FixedSpec& fixedSpec(FixedOperation operation)
 {
     static const FixedSpec access{"opp_access_v1",accessSql(false),3U};
