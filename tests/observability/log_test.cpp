@@ -49,9 +49,10 @@ protected:
 #if defined(__linux__) && GTEST_HAS_DEATH_TEST
 TEST(ConsoleLogSinkDeathTest, FlushesFullyBufferedOutputBeforeExit)
 {
-    // The death-test child uses a separate stream and never runs stdio cleanup.
-    // Its stderr is captured by GoogleTest. Redirect stdout to that same pipe
-    // and explicitly force full buffering, as in a service supervisor.
+    // Start with a fresh process so no parent stdio or runtime locks are
+    // inherited by the probe. GoogleTest captures the child's stderr.
+    // Force full buffering and skip stdio cleanup to test the sink's flush.
+    ::testing::GTEST_FLAG(death_test_style) = "threadsafe";
     EXPECT_EXIT({
         if (std::freopen("/dev/stderr", "w", stdout) == nullptr
             || std::setvbuf(stdout, nullptr, _IOFBF, BUFSIZ) != 0) {

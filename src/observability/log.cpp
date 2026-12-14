@@ -174,7 +174,9 @@ const std::optional<foundation::CorrelationId>& LogContext::correlationId() cons
 void ConsoleLogSink::write(std::string_view record)
 {
     const std::lock_guard<std::mutex> guard{m_mutex};
-    std::println("{}", record);
+    // Include the newline in the format string so the entire record goes
+    // through the same FILE-based print operation, including Debug builds.
+    std::print(stdout, "{}\n", record);
     // stdout is fully buffered under service supervisors and pipes.
     // Publish the complete record before releasing the sink lock.
     static_cast<void>(std::fflush(stdout));
