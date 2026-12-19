@@ -581,7 +581,15 @@ TEST(NativeOAuthTokenReadTest, LoginBindsReturnTargetAndReplacesPriorSessionNati
     const auto cookie="__Host-openproof-login-csrf="+csrf+"; __Host-openproof-session=previous-session";
     const auto form="&csrf="+csrf+"&subject=fixture-owner&password=fixture-credential&totp=123456";
     EXPECT_EQ(run(request(gw::HttpMethod::Post,"/login",cookie,"return_to=%2Fadmin%2Fconsole"+form)).status(),401);
-    EXPECT_EQ(run(request(gw::HttpMethod::Post,"/login",{},"return_to=%2Faccount%2Fsecurity"+form)).status(),401);
+    const auto stale=run(request(gw::HttpMethod::Post,"/login",{},
+        "return_to=%2Faccount%2Fsecurity"+form));
+    EXPECT_EQ(stale.status(),401);
+    EXPECT_EQ(stale.headers().at("cache-control"),"no-store");
+    EXPECT_FALSE(stale.headers().contains("set-cookie"));
+    EXPECT_FALSE(stale.headers().contains("location"));
+    EXPECT_NE(stale.body().find("/login?return_to=%2Faccount%2Fsecurity"),std::string::npos);
+    EXPECT_EQ(stale.body().find("fixture-credential"),std::string::npos);
+    EXPECT_EQ(stale.body().find(csrf),std::string::npos);
     EXPECT_EQ(calls,0);
     reject=true;
     const auto denied=run(request(gw::HttpMethod::Post,"/login",cookie,"return_to=%2Faccount%2Fsecurity"+form));
