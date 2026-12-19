@@ -598,16 +598,40 @@ button{width:100%;appearance:none;border:0;border-radius:14px;background:linear-
     if (authenticationFailed) {
         body += R"HTML(<div class="notice error"><strong>Sign-in failed.</strong> Use the same account email you used for password recovery, your new password, and the current 6-digit authenticator code. If you just enabled the authenticator, wait for the code to change before trying again.</div>)HTML";
     }
-    body += R"HTML(<form method="post" action="/login"><input type="hidden" name="return_to" value=")HTML"
+    body += R"HTML(<form id="browser-signin" method="post" action="/login"><input type="hidden" name="return_to" value=")HTML"
         + htmlEscape(target) + R"HTML("><input type="hidden" name="csrf" value=")HTML"
         + htmlEscape(csrf) + R"HTML(">
 <label class="field"><span>Account</span><input name="subject" autocomplete="username" required></label>
 <label class="field"><span>Password</span><input type="password" name="password" autocomplete="current-password" maxlength="1024" required></label>
 <label class="field"><span>Authenticator code <small>only if enabled</small></span><input class="code" name="totp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000"></label>
-<button type="submit">Sign in securely</button>
+<button id="browser-signin-submit" type="submit">Sign in securely</button>
 <p class="hint"><strong>No authenticator yet?</strong> Leave the code empty. For owner administration, OpenProof will take you to Account Security to set one up.</p>
 <p class="hint"><strong>Forgot your password?</strong> <a class="text-link" href="/account/recover">Reset it securely</a>.</p>
-</form></section><p class="footer">OpenProof keeps your application sessions separate from your identity-provider session.</p></main></body></html>)HTML";
+</form><p id="browser-signin-progress" role="status" class="hint" hidden>Signing in. Wait for this page to continue.</p>
+</section><p class="footer">OpenProof keeps your application sessions separate from your identity-provider session.</p></main>
+<script nonce=")HTML" + pageNonce + R"HTML(">
+(() => {
+  const form = document.getElementById("browser-signin");
+  const submit = document.getElementById("browser-signin-submit");
+  const progress = document.getElementById("browser-signin-progress");
+  let submitting = false;
+  form.addEventListener("submit", event => {
+    if (submitting) {
+      event.preventDefault();
+      return;
+    }
+    submitting = true;
+    submit.disabled = true;
+    progress.hidden = false;
+  });
+  window.addEventListener("pageshow", event => {
+    if (!event.persisted) return;
+    submitting = false;
+    submit.disabled = false;
+    progress.hidden = true;
+  });
+})();
+</script></body></html>)HTML";
 
     gateway::HttpResponse response{
         200,
@@ -617,6 +641,7 @@ button{width:100%;appearance:none;border:0;border-radius:14px;background:linear-
     response.setHeader(
         "content-security-policy",
         "default-src 'none'; style-src 'nonce-" + pageNonce
+            + "'; script-src 'nonce-" + pageNonce
             + "'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
     response.addHeader("set-cookie", loginCookie(kLoginCsrfCookie, csrf, 600));
     return response;
