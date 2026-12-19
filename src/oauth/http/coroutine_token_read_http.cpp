@@ -622,6 +622,23 @@ button{width:100%;appearance:none;border:0;border-radius:14px;background:linear-
     return response;
 }
 
+gateway::HttpResponse renderLoginRecovery(std::string_view verifiedTarget) {
+    const std::string retry="/login?return_to="+percentEncode(verifiedTarget);
+    gateway::HttpResponse response{401,
+        gateway::Headers{{"content-type","text/html; charset=utf-8"}},
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        "<title>Restart sign-in · OpenProof</title></head><body><main>"
+        "<h1>This sign-in form is no longer current</h1>"
+        "<p>Open a fresh form to try again. Your credentials were not submitted for verification.</p>"
+        "<p><a href=\""+htmlEscape(retry)+"\">Open a fresh sign-in form</a></p>"
+        "</main></body></html>"};
+    secure(response);
+    response.setHeader("content-security-policy",
+        "default-src 'none'; base-uri 'none'; frame-ancestors 'none'");
+    return response;
+}
+
 struct LoginForm final {
     std::string target,subject;
     foundation::SecretString csrf,password;
@@ -1370,11 +1387,15 @@ asio::awaitable<gateway::HttpResponse> CoroutineTokenReadAdapter::loginBrowser(g
     auto cookie=browserCookie(r,kLoginCsrfCookie);
     const auto& token=input->csrf.expose();
     const auto dot=token.find('.');
-    if (!cookie || dot!=43U || !security::constantTimeEquals(cookie->expose(),token))
+    if (dot!=43U || token.size()!=108U)
         co_return fail(E::AuthenticationFailed,r);
     auto expected=loginCsrf(m_clientKey,input->target,token.substr(0,dot));
     if (!expected || !security::constantTimeEquals(expected.value(),token))
         co_return fail(E::AuthenticationFailed,r);
+    // Only a server-authenticated return target can appear in a recovery link.
+    // A stale tab must not rotate a newer form's cookie or verify credentials.
+    if (!cookie || !security::constantTimeEquals(cookie->expose(),token))
+        co_return renderLoginRecovery(input->target);
     input->csrf=foundation::SecretString{};
     cookie.reset();
     if (!m_limiter->allow("oauth-login:"+input->subject)) co_return fail(E::RateLimited,r);
