@@ -571,6 +571,18 @@ TEST(NativeOAuthTokenReadTest, LoginBindsReturnTargetAndReplacesPriorSessionNati
         io.run(); done.get(); return std::move(response).value();
     };
     const auto page=run(request(gw::HttpMethod::Get,"/login?return_to=%2Faccount%2Fsecurity"));
+    ASSERT_TRUE(page.headers().contains("content-security-policy"));
+    const auto csp=page.headers().at("content-security-policy");
+    const std::string noncePrefix{"script-src 'nonce-"};
+    const auto nonceStart=csp.find(noncePrefix);
+    ASSERT_NE(nonceStart,std::string::npos);
+    const auto start=nonceStart+noncePrefix.size();
+    const auto end=csp.find('\'',start);
+    ASSERT_NE(end,std::string::npos);
+    EXPECT_NE(page.body().find("<script nonce=\""+csp.substr(start,end-start)+"\">"),std::string::npos);
+    EXPECT_NE(page.body().find("event.preventDefault()"),std::string::npos);
+    EXPECT_NE(page.body().find("submit.disabled = true"),std::string::npos);
+    EXPECT_EQ(csp.find("'unsafe-inline'"),std::string::npos);
     ASSERT_EQ(page.status(),200);
     EXPECT_EQ(page.headers().at("cache-control"),"no-store");
     const auto marker=std::string{"name=\"csrf\" value=\""};
