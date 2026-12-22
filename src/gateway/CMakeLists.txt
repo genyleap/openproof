@@ -1,3 +1,10 @@
+# Independent transport deadline arithmetic: one named-module owner, without
+# importing the heavyweight Beast/TLS gateway into its regression test.
+openproof_add_module(openproof_gateway_deadline
+    MODULES deadline.cppm
+    SOURCES deadline.cpp
+)
+
 openproof_add_module(openproof_gateway
     MODULES
         gateway.cppm
@@ -29,6 +36,7 @@ openproof_add_module(openproof_gateway_http
         OpenSSL::SSL
         OpenSSL::Crypto
         openproof_security
+        openproof_gateway_deadline
 )
 
 # Boost.Config 1.90 suppresses BOOST_HAS_LONG_LONG on Darwin whenever strict

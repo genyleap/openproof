@@ -1,5 +1,5 @@
 /*!
- * @file        src/gateway/steady_deadline.hpp
+ * @file        src/gateway/deadline.cpp
  * @brief       Overflow-safe monotonic deadlines.
  *
  * @details
@@ -11,18 +11,16 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 #include <chrono>
 #include <stdexcept>
 
-// Transport-only monotonic deadline arithmetic. Kept independent of the
-// OpenProof named modules so this exact function can be compiled and tested
-// without rebuilding the heavyweight Beast/TLS module.
+module openproof.gateway.deadline;
 
-namespace openproof::gateway::http::detail {
+namespace openproof::gateway::deadline {
 
-[[nodiscard]] inline std::chrono::steady_clock::time_point
+[[nodiscard]] std::chrono::steady_clock::time_point
 saturatingSteadyDeadline(std::chrono::milliseconds timeout)
 {
     using Clock = std::chrono::steady_clock;
@@ -44,4 +42,4 @@ saturatingSteadyDeadline(std::chrono::milliseconds timeout)
     return now >= latestStart ? Clock::time_point::max() : now + delay;
 }
 
-} // namespace openproof::gateway::http::detail
+} // namespace openproof::gateway::deadline

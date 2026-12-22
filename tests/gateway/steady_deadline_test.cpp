@@ -1,14 +1,14 @@
-#include "../../src/gateway/steady_deadline.hpp"
-
 #include <chrono>
 #include <cstdio>
 #include <stdexcept>
+
+import openproof.gateway.deadline;
 
 int main()
 {
     using namespace std::chrono;
     using Clock = steady_clock;
-    using openproof::gateway::http::detail::saturatingSteadyDeadline;
+    using openproof::gateway::deadline::saturatingSteadyDeadline;
 
     // This is the same helper compiled by the production proxy. A huge
     // millisecond duration cannot wrap the underlying nanosecond clock.

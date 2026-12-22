@@ -1053,3 +1053,15 @@ gtest_discover_tests(openproof_account_delivery_coroutine_tests
     TEST_PREFIX "NativeDelivery."
     DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120
     PROPERTIES LABELS "account;async;gateway")
+
+
+# Exercise the same named transport deadline module in the normal CTest gate.
+add_executable(openproof_gateway_deadline_tests gateway/steady_deadline_test.cpp)
+target_compile_features(openproof_gateway_deadline_tests PRIVATE cxx_std_26)
+set_target_properties(openproof_gateway_deadline_tests PROPERTIES CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF)
+target_link_libraries(openproof_gateway_deadline_tests PRIVATE
+    openproof_gateway_deadline openproof_test_compile_options)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
+    target_link_options(openproof_gateway_deadline_tests PRIVATE -static-libstdc++ -static-libgcc)
+endif()
+add_test(NAME GatewaySteadyDeadline.SaturatesAndPreservesBudget COMMAND openproof_gateway_deadline_tests)

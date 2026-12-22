@@ -10,8 +10,8 @@ import { cppExecutableText } from "./cpp-lexical-scan.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const raw = fs.readFileSync(path.join(root, "src/gateway/http_proxy.cpp"), "utf8");
 const code = cppExecutableText(raw);
-const deadlineHeader = cppExecutableText(fs.readFileSync(
-  path.join(root, "src/gateway/steady_deadline.hpp"), "utf8"));
+const deadlineImplementation = cppExecutableText(fs.readFileSync(
+  path.join(root, "src/gateway/deadline.cpp"), "utf8"));
 const adapters = cppExecutableText(fs.readFileSync(
   path.join(root, "src/gateway/http_coroutine.cpp"), "utf8"));
 const native = code.slice(
@@ -37,17 +37,17 @@ test("native gateway refuses late DNS success before initiating TCP or TLS",()=>
 });
 
 test("native gateway saturates huge budgets instead of overflowing the steady clock",()=>{
-  assert.match(raw, /#include "steady_deadline\.hpp"/);
+  assert.match(raw, /import openproof\.gateway\.deadline;/);
   const creation = native.slice(
-    native.indexOf("const auto deadline = detail::saturatingSteadyDeadline(timeout);"),
+    native.indexOf("const auto deadline = openproof::gateway::deadline::saturatingSteadyDeadline(timeout);"),
     native.indexOf("auto executor = co_await asio::this_coro::executor;"));
-  assert.match(creation,/detail::saturatingSteadyDeadline\(timeout\)/);
-  assert.match(deadlineHeader,/duration_cast<std::chrono::milliseconds>/);
-  assert.match(deadlineHeader,/Clock::duration::max\(\)/);
-  assert.match(deadlineHeader,/timeout >= longestDelay/);
-  assert.match(deadlineHeader,/Clock::time_point::max\(\) - delay/);
-  assert.match(deadlineHeader,/now >= latestStart/);
-  assert.doesNotMatch(deadlineHeader,/now\(\) \+ timeout/);
+  assert.match(creation,/deadline::saturatingSteadyDeadline\(timeout\)/);
+  assert.match(deadlineImplementation,/duration_cast<std::chrono::milliseconds>/);
+  assert.match(deadlineImplementation,/Clock::duration::max\(\)/);
+  assert.match(deadlineImplementation,/timeout >= longestDelay/);
+  assert.match(deadlineImplementation,/Clock::time_point::max\(\) - delay/);
+  assert.match(deadlineImplementation,/now >= latestStart/);
+  assert.doesNotMatch(deadlineImplementation,/now\(\) \+ timeout/);
   assert.match(server,/NativeCoroutineProxySaturatesExtremeDeadline/);
   assert.match(server,/std::chrono::milliseconds::max\(\), result/);
   assert.match(server,/EXPECT_EQ\(handler.received.load\(std::memory_order_relaxed\), 1\)/);

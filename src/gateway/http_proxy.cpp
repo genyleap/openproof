@@ -36,7 +36,6 @@ module;
 // strong symbols when combined with ordinary C++ translation units.
 #include <boost/asio/detail/call_stack.hpp>
 #include "asio_thread_context_extern.hpp"
-#include "steady_deadline.hpp"
 #include <boost/asio.hpp>
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/co_spawn.hpp>
@@ -51,6 +50,7 @@ module;
 module openproof.gateway.http;
 
 import openproof.security;
+import openproof.gateway.deadline;
 
 namespace openproof::gateway::http {
 
@@ -201,7 +201,7 @@ public:
                                         "The upstream timeout must be positive.");
         }
         // Include strand admission in the same absolute request budget.
-        const auto deadline = detail::saturatingSteadyDeadline(timeout);
+        const auto deadline = openproof::gateway::deadline::saturatingSteadyDeadline(timeout);
         auto executor = co_await asio::this_coro::executor;
         try {
             // Reuse an explicitly serialized request executor only while
