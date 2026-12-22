@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_recovery_code_repository.hpp
+ * @file        src/storage/postgres/coroutine_recovery_code_repository.cppm
  * @brief       Native recovery-code repository.
  *
  * @details
@@ -11,24 +11,30 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 // PostgreSQL implementation of the storage-neutral coroutine recovery-code
 // repository SPI. Never inherit or invoke the blocking legacy SPI.
 #include <boost/asio/any_io_executor.hpp>
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <cstddef>
 #include <memory>
 #include <vector>
 
-#include "coroutine_recovery_codes.hpp"
 
+export module openproof.storage.postgres.recovery_async;
+
+import openproof.credentials.recovery_async;
+import openproof.credentials;
 import openproof.foundation;
 import openproof.identity.core;
 import openproof.identity.provider;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 class CoroutinePostgresRecoveryCodeRepository final
     : public credentials::CoroutineRecoveryCodeRepository {

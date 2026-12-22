@@ -1,5 +1,5 @@
 /*!
- * @file        src/authentication/http/coroutine_recovery_code_http.hpp
+ * @file        src/authentication/http/coroutine_recovery_code_http.cppm
  * @brief       Native recovery-code HTTP routes.
  *
  * @details
@@ -12,24 +12,30 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 // Provider/storage-neutral native /auth/recovery-codes route. Inject ONLY
 // actual awaitable session-authentication and fenced repository operations: synchronous
 // SPI callbacks must never be wrapped in co_return on the I/O executor.
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <functional>
 
-#include "../../credentials/coroutine_recovery_codes.hpp"
 
+export module openproof.authentication.http.recovery_async;
+
+import openproof.credentials.recovery_async;
+import openproof.credentials;
 import openproof.foundation;
 import openproof.gateway;
 import openproof.gateway.http;
 import openproof.identity.core;
 import openproof.session;
 
-namespace openproof::authentication::http {
+export namespace openproof::authentication::http {
 
 class CoroutineRecoveryCodeHttpAdapter final
     : public gateway::http::CoroutineHttpHandler {

@@ -13,8 +13,10 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_recovery_code_http.hpp"
 
+import openproof.authentication.http.recovery_async;
+import openproof.credentials.recovery_async;
+import openproof.credentials;
 import openproof.foundation;
 import openproof.gateway;
 import openproof.gateway.http;

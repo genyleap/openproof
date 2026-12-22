@@ -12,6 +12,12 @@
  */
 
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+
 #include <boost/asio/awaitable.hpp>
 
 #include <chrono>
@@ -25,8 +31,13 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_recovery_code_repository.hpp"
 
+module openproof.storage.postgres.recovery_async;
+
+import openproof.credentials.recovery_async;
+import openproof.credentials;
+import openproof.identity.core;
+import openproof.identity.provider;
 import openproof.storage.postgres.async_detail;
 
 import openproof.foundation;

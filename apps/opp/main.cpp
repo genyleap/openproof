@@ -81,9 +81,11 @@
 #include "../../src/storage/postgres/coroutine_consent_store.hpp"
 #include "../../src/storage/postgres/coroutine_local_proof_verifier.hpp"
 #include "../../src/authentication/http/coroutine_admin_read_http.hpp"
+
 #ifdef OPENPROOF_HAS_NATIVE_RECOVERY_HTTP
-#include "../../src/authentication/http/coroutine_recovery_code_http.hpp"
-#include "../../src/storage/postgres/coroutine_recovery_code_repository.hpp"
+import openproof.storage.postgres.recovery_async;
+import openproof.authentication.http.recovery_async;
+import openproof.credentials.recovery_async;
 #endif
 
 import openproof.authentication.http.provider_catalog;

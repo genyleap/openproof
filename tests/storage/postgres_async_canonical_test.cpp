@@ -31,9 +31,10 @@
 #include "coroutine_authorization_audit.hpp"
 #include "coroutine_verification_challenge_store.hpp"
 #include "coroutine_local_credential_store.hpp"
-#include "coroutine_recovery_code_repository.hpp"
 #include "coroutine_local_proof_verifier.hpp"
 
+import openproof.storage.postgres.recovery_async;
+import openproof.credentials.recovery_async;
 import openproof.storage.postgres.async_detail;
 
 import openproof.account;

@@ -9,7 +9,7 @@ import { cppExecutableText } from "./cpp-lexical-scan.mjs";
 
 const root=path.resolve(import.meta.dirname,"..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-const header=read("src/authentication/http/coroutine_recovery_code_http.hpp");
+const header=read("src/authentication/http/coroutine_recovery_code_http.cppm");
 const file=read("src/authentication/http/coroutine_recovery_code_http.cpp");
 const code=cppExecutableText(file);
 const fixture=read("tests/authentication/coroutine_recovery_code_http_test.cpp");
