@@ -18,7 +18,8 @@
 #include <dirent.h>
 #include <unistd.h>
 
-#include "async_connection.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 namespace {
 

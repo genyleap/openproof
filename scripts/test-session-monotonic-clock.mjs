@@ -17,8 +17,11 @@ for (const [name, source, useStart, rotateStart, revokeStart] of [
 ]) {
   test(name + " session usage cannot roll back last-seen time", () => {
     const use = source.slice(source.indexOf(useStart), source.indexOf(rotateStart));
-    const catalog=read("src/storage/postgres/async_fixed_catalog.hpp");
-    const statement=catalog.slice(catalog.indexOf("inline std::string sessionUseSql("),catalog.indexOf("inline std::string accessSql("));
+    const catalog=read("src/storage/postgres/async_fixed_catalog.cpp");
+    const sqlStart=catalog.indexOf("std::string sessionUseSql(");
+    const sqlEnd=catalog.indexOf("std::string accessSql(",sqlStart);
+    assert.ok(sqlStart>=0 && sqlEnd>sqlStart);
+    const statement=catalog.slice(sqlStart,sqlEnd);
     assert.match(use, /queryFixed\(FixedOperation::SessionUse/);
     assert.match(use, /sessionUseSql\(tableName\(m_table\)\)/);
     assert.match(statement, /GREATEST\(last_seen_at_ms,\$2::bigint\)/);

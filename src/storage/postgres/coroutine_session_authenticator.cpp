@@ -12,8 +12,6 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "async_connection.hpp"
-#include "async_session.hpp"
 
 #include <boost/asio/awaitable.hpp>
 
@@ -23,6 +21,8 @@
 
 // Keep transitive standard/Asio includes before C++ module imports.
 #include "coroutine_session_authenticator.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.foundation;
 import openproof.security;

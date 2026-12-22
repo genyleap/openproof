@@ -2,8 +2,6 @@
 
 #include <boost/asio.hpp>
 
-#include "async_connection.hpp"
-#include "async_session.hpp"
 
 #include <chrono>
 #include <cstdlib>
@@ -12,6 +10,8 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+import openproof.storage.postgres.async_detail;
 
 namespace {
 

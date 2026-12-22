@@ -609,7 +609,10 @@ const checked = segments.map(([name, relative]) => {
       ["deadline bounds pool wait", /bounded\(state->acquireTimeout\)/],
       ["deadline bounds connect", /bounded\(state->connectTimeout\)/],
       ["sub-millisecond deadline fails closed", /if\s*\(remaining\s*<=\s*std::chrono::milliseconds::zero\(\)\)/],
-      ["post-acquisition expiry gate", /static_cast<void>\(bounded\(state->connectTimeout\)\)/]
+      ["single shared connection deadline", /const auto connectionBudget = \[&\] \{[\s\S]*?connectionDeadline - now[\s\S]*?return bounded\(remaining\);/],
+      ["session reset shares connection deadline", /"DISCARD ALL", \{\}, connectionBudget\(\)/],
+      ["replacement shares connection deadline", /AsyncConnection::connect\(\s*state->connectionString, connectionBudget\(\)\)/],
+      ["post-acquisition expiry gate", /static_cast<void>\(connectionBudget\(\)\);\s*co_return std::move\(lease\)/]
     ])
       if(!regex.test(source))
         issues.push({line:0,kind:"missing "+kind,expression:regex.source});
@@ -1021,7 +1024,7 @@ const checked = segments.map(([name, relative]) => {
     // replacement must validate the entire batch before atomic BEGIN and
     // must never reintroduce a per-code SQL round trip.
     const header = fs.readFileSync(
-      path.join(root,"src/storage/postgres/async_recovery_code.hpp"),"utf8");
+      path.join(root,"src/storage/postgres/async_recovery_code.cppm"),"utf8");
     const replace = source.slice(
       source.indexOf("AsyncRecoveryCodeSql::replace("),
       source.indexOf("AsyncRecoveryCodeSql::consume("));
@@ -1054,7 +1057,7 @@ const checked = segments.map(([name, relative]) => {
     // List cardinality is a security and latency bound: an authenticated
     // identity can accumulate historical sessions indefinitely.
     const sessionHeader = fs.readFileSync(
-      path.join(root,"src/storage/postgres/async_session.hpp"),"utf8");
+      path.join(root,"src/storage/postgres/async_session.cppm"),"utf8");
     const listMethod = source.slice(
       source.indexOf("AsyncSessionSql::list("),
       source.indexOf("AsyncSessionSql::listActive("));
@@ -1101,7 +1104,7 @@ const checked = segments.map(([name, relative]) => {
         source.indexOf("AsyncSessionSql::rotateToken("));
     const rotation=source.slice(source.indexOf("AsyncSessionSql::rotateToken("),
         source.indexOf("AsyncSessionSql::revoke("));
-    const fixedCatalog=fs.readFileSync(path.join(root,"src/storage/postgres/async_fixed_catalog.hpp"),"utf8");
+    const fixedCatalog=fs.readFileSync(path.join(root,"src/storage/postgres/async_fixed_catalog.cpp"),"utf8");
     if (!current.includes("queryFixed(FixedOperation::SessionUse")
         || !current.includes("sessionUseSql(tableName(m_table))")
         || !fixedCatalog.includes("GREATEST(last_seen_at_ms,$2::bigint)")

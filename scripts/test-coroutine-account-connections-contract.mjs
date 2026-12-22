@@ -253,7 +253,7 @@ test("Beast sockets and post-dispatch responses stay on the same strand", () => 
 });
 
 test("cancelled channel receives cannot silently consume native PostgreSQL pool capacity", () => {
-  const header = read("src/storage/postgres/async_pool.hpp");
+  const header = read("src/storage/postgres/async_pool.cppm");
   const implementation = read("src/storage/postgres/async_pool.cpp");
   assert.match(header, /struct PoolPermitDeleter final/);
   assert.match(header, /void \(\*recover\)\(void\*\) noexcept = nullptr/);

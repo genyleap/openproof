@@ -12,7 +12,6 @@
  */
 
 #include "../../gateway/asio_service_ids_extern.hpp"
-#include "async_pool.hpp"
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/use_future.hpp>
@@ -30,6 +29,8 @@
 #include <vector>
 #include "bounded_password_executor.hpp"
 #include "coroutine_admin_store.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.credentials;
 import openproof.organization;

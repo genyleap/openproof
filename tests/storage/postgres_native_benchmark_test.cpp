@@ -22,7 +22,8 @@
 #include <utility>
 #include <vector>
 
-#include "async_connection.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 namespace {
 

@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/async_fixed_catalog.hpp
+ * @file        src/storage/postgres/async_fixed_catalog.cpp
  * @brief       Fixed PostgreSQL operation catalog.
  *
  * @details
@@ -12,23 +12,22 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
-#include "async_connection.hpp"
+module;
+
 #include <stdexcept>
 #include <string>
 #include <string_view>
 
+module openproof.storage.postgres.async_detail;
+
+import :catalog;
+
 namespace openproof::storage::postgres::async_detail {
+
 // Only these fully parameterized operations may run on a persistent
 // fixed-mode connection. No arbitrary SQL or session-changing commands.
 
-inline constexpr std::string_view sessionFields =
-    "id, identity_id, provider, assurance, factors, phishing_resistant, state, "
-    "encode(token_digest, 'hex'), authenticated_at_ms, issued_at_ms, "
-    "last_seen_at_ms, absolute_expires_at_ms, idle_timeout_ms, revoked_at_ms, "
-    "user_agent, remote_address";
-
-inline std::string sessionUseSql(std::string_view table)
+std::string sessionUseSql(std::string_view table)
 {
     return
         "UPDATE " + std::string{table} + " SET "
@@ -41,7 +40,7 @@ inline std::string sessionUseSql(std::string_view table)
         + std::string{sessionFields};
 }
 
-inline std::string accessSql(bool selectedProfile)
+std::string accessSql(bool selectedProfile)
 {
     constexpr std::string_view eligibleToken=
         "WITH eligible_token AS MATERIALIZED ("
@@ -102,13 +101,7 @@ inline std::string accessSql(bool selectedProfile)
     return statement;
 }
 
-struct FixedSpec final {
-    const char* name;
-    std::string sql;
-    std::size_t params;
-};
-
-inline const FixedSpec& fixedSpec(FixedOperation operation)
+const FixedSpec& fixedSpec(FixedOperation operation)
 {
     static const FixedSpec access{"opp_access_v1",accessSql(false),3U};
     static const FixedSpec userInfo{"opp_userinfo_v1",accessSql(true),3U};

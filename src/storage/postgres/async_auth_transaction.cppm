@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/async_auth_transaction.hpp
+ * @file        src/storage/postgres/async_auth_transaction.cppm
  * @brief       Native authentication transaction SQL.
  *
  * @details
@@ -11,8 +11,10 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
-#include "async_connection.hpp"
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <chrono>
@@ -23,7 +25,11 @@
 #include <utility>
 #include <vector>
 
-namespace openproof::storage::postgres::async_detail {
+export module openproof.storage.postgres.async_detail:auth_transaction;
+
+import :connection;
+
+export namespace openproof::storage::postgres::async_detail {
 
 // A tightly scoped, nonblocking SQL adapter for single-use identity proofs.
 // Only fixed identifiers may be selected; no caller-supplied SQL table names.

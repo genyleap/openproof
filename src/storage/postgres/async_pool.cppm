@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/async_pool.hpp
+ * @file        src/storage/postgres/async_pool.cppm
  * @brief       Bounded asynchronous PostgreSQL pool.
  *
  * @details
@@ -11,10 +11,12 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
-#include "async_connection.hpp"
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/awaitable.hpp>
 
@@ -25,7 +27,11 @@
 #include <optional>
 #include <string>
 
-namespace openproof::storage::postgres::async_detail {
+export module openproof.storage.postgres.async_detail:pool;
+
+import :connection;
+
+export namespace openproof::storage::postgres::async_detail {
 
 // Unlike a raw function-pointer deleter, this POD is default-constructible.
 // Asio's channel cancellation/close messages may need an empty permit token.

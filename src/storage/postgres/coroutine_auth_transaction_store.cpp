@@ -11,8 +11,6 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "async_pool.hpp"
-#include "async_auth_transaction.hpp"
 
 #include <boost/asio/awaitable.hpp>
 
@@ -28,6 +26,8 @@
 #include <utility>
 
 #include "coroutine_auth_transaction_store.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.foundation;
 import openproof.identity.provider;

@@ -7,7 +7,7 @@ const root=path.resolve(import.meta.dirname,"..");
 const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 const http=read("src/oauth/http/coroutine_token_read_http.cpp");
 const sql=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
-const catalog=read("src/storage/postgres/async_fixed_catalog.hpp");
+const catalog=read("src/storage/postgres/async_fixed_catalog.cpp");
 const app=read("apps/opp/main.cpp");
 test("OIDC token reads are strict native and use durable sender replay",()=>{
   for(const route of ["/oauth/userinfo","/oauth/introspect","/oauth/revoke"])

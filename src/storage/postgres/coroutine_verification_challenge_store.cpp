@@ -11,7 +11,6 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "async_pool.hpp"
 
 #include <chrono>
 #include <algorithm>
@@ -24,6 +23,8 @@
 #include <vector>
 
 #include "coroutine_verification_challenge_store.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.security;
 

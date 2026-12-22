@@ -14,7 +14,7 @@ const raw = fs.readFileSync(path.join(root,
   "src/storage/postgres/async_recovery_code.cpp"),"utf8");
 const source = cppExecutableText(raw);
 const header = fs.readFileSync(path.join(root,
-  "src/storage/postgres/async_recovery_code.hpp"),"utf8");
+  "src/storage/postgres/async_recovery_code.cppm"),"utf8");
 const cppTest = fs.readFileSync(path.join(root,
   "tests/storage/postgres_async_recovery_code_test.cpp"),"utf8");
 const body = (begin,end, from=raw) => {

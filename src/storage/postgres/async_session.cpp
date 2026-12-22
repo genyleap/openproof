@@ -11,9 +11,12 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "async_session.hpp"
-#include "async_fixed_catalog.hpp"
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <algorithm>
@@ -28,6 +31,10 @@
 #include <system_error>
 #include <utility>
 #include <vector>
+
+module openproof.storage.postgres.async_detail;
+
+import :catalog;
 
 namespace openproof::storage::postgres::async_detail {
 

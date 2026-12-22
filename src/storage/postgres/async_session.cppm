@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/async_session.hpp
+ * @file        src/storage/postgres/async_session.cppm
  * @brief       Native session SQL.
  *
  * @details
@@ -11,8 +11,10 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
-#include "async_connection.hpp"
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <chrono>
 #include <cstddef>
@@ -21,7 +23,11 @@
 #include <string>
 #include <vector>
 
-namespace openproof::storage::postgres::async_detail {
+export module openproof.storage.postgres.async_detail:session;
+
+import :connection;
+
+export namespace openproof::storage::postgres::async_detail {
 
 // Native async implementation of the session token SQL critical section.
 // The caller owns an exclusive AsyncConnectionPool::Lease throughout each call;

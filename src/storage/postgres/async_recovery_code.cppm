@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/async_recovery_code.hpp
+ * @file        src/storage/postgres/async_recovery_code.cppm
  * @brief       Native recovery-code SQL.
  *
  * @details
@@ -11,10 +11,12 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
-#include "async_connection.hpp"
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <chrono>
@@ -23,7 +25,11 @@
 #include <optional>
 #include <vector>
 
-namespace openproof::storage::postgres::async_detail {
+export module openproof.storage.postgres.async_detail:recovery_code;
+
+import :connection;
+
+export namespace openproof::storage::postgres::async_detail {
 
 // Native, nonblocking SQL critical sections for single-use recovery codes.
 // No raw recovery code, human identity or pepper is stored by this adapter.
