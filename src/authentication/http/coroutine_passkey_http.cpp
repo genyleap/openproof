@@ -12,13 +12,27 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
 #include <boost/json.hpp>
 #include <algorithm>
 #include <string_view>
 #include <chrono>
 #include <string>
 #include <utility>
-#include "coroutine_passkey_http.hpp"
+module openproof.authentication.http.native_passkey;
+
+import openproof.foundation;
+import openproof.gateway;
+import openproof.gateway.http;
+import openproof.identity.core;
+import openproof.provider.passkey;
+import openproof.session;
+import openproof.authentication;
 
 import openproof.security;
 import openproof.identity.provider;

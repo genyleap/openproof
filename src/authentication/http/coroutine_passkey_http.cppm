@@ -1,5 +1,5 @@
 /*!
- * @file        src/authentication/http/coroutine_passkey_http.hpp
+ * @file        src/authentication/http/coroutine_passkey_http.cppm
  * @brief       Native passkey HTTP ceremonies.
  *
  * @details
@@ -12,13 +12,16 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
 #include <functional>
 #include <optional>
 #include <vector>
 #include <boost/asio/detail/call_stack.hpp>
 #include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
+
+export module openproof.authentication.http.native_passkey;
 
 import openproof.foundation;
 import openproof.gateway;
@@ -29,7 +32,7 @@ import openproof.provider.passkey;
 import openproof.session;
 import openproof.authentication;
 
-namespace openproof::authentication::http {
+export namespace openproof::authentication::http {
 
 class CoroutinePasskeyProvider final : public identity::provider::AuthenticationProvider,
     public identity::provider::CoroutineAuthenticationProvider {

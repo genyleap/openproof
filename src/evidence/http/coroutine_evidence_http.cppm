@@ -1,5 +1,5 @@
 /*!
- * @file        src/evidence/http/coroutine_evidence_http.hpp
+ * @file        src/evidence/http/coroutine_evidence_http.cppm
  * @brief       Native evidence HTTP adapter.
  *
  * @details
@@ -11,13 +11,16 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
 #include <functional>
 #include <memory>
 #include <vector>
 #include <boost/asio/detail/call_stack.hpp>
 #include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
+
+export module openproof.evidence.http.native_evidence;
 
 import openproof.evidence;
 import openproof.evidence.verifiers;
@@ -28,7 +31,7 @@ import openproof.identity.core;
 import openproof.session;
 import openproof.trust;
 
-namespace openproof::evidence::http {
+export namespace openproof::evidence::http {
 
 class CoroutineEvidenceAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
