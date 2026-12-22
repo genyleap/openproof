@@ -16,7 +16,7 @@ const sqlNative = cppExecutableText(sql);
 const main = read("apps/opp/main.cpp");
 
 test("native profile routes are strict-path scoped and mandatory for enabled account API", () => {
-  const header = read("src/account/http/coroutine_session_http.hpp");
+  const header = read("src/account/http/coroutine_session_http.cppm");
   assert.match(header, /ReadProfile readProfile = \{\}/);
   assert.match(header, /nativeEnabled\(\) const noexcept override \{ return false; \}/);
   assert.match(account, /request.method\(\) == gateway::HttpMethod::Get[\s\S]*?request.path\(\) == "\/account\/profile"/);

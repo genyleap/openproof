@@ -17,7 +17,7 @@ const end = executable.indexOf("CoroutineAccountSessionAdapter::sessionList(", s
 const native = executable.slice(start, end);
 
 test("Account HTTP opts in only native authenticated list and revoke", () => {
-  const code = read("src/account/http/coroutine_session_http.hpp");
+  const code = read("src/account/http/coroutine_session_http.cppm");
   assert.match(code, /nativeEnabled\(\)\s*const noexcept override\s*\{\s*return false;/);
   assert.match(implementation, /request\.path\(\)\s*==\s*"\/account\/sessions"/);
   assert.match(implementation, /request\.path\(\)\s*==\s*"\/account\/sessions\/revoke"/);

@@ -1,5 +1,5 @@
 /*!
- * @file        src/account/http/coroutine_session_http.hpp
+ * @file        src/account/http/coroutine_session_http.cppm
  * @brief       Asynchronous account session routes.
  *
  * @details
@@ -11,13 +11,16 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 // Provider-neutral coroutine HTTP entry for account session, profile and
 // connection management. Native disconnection is an atomic storage operation.
 // Unmigrated capabilities remain explicitly separate.
 // Native callbacks can be bound to any real asynchronous session repository:
 // this contract never imports PostgreSQL, a vendor, or an operator product.
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <functional>
@@ -26,6 +29,8 @@
 #include <tuple>
 #include <utility>
 #include <vector>
+
+export module openproof.account.http.native_session;
 
 import openproof.account;
 import openproof.foundation;
@@ -36,7 +41,7 @@ import openproof.identity.profile;
 import openproof.identity.provider;
 import openproof.session;
 
-namespace openproof::account::http {
+export namespace openproof::account::http {
 
 class CoroutineAccountSessionAdapter final : public gateway::http::CoroutineHttpHandler {
 public:

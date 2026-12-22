@@ -15,7 +15,8 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_session_http.hpp"
+import openproof.account;
+import openproof.account.http.native_session;
 
 import openproof.foundation;
 import openproof.gateway;

@@ -32,21 +32,17 @@ openproof_add_module(openproof_account_http_pages
 )
 target_compile_definitions(openproof_account_http_pages PRIVATE BOOST_HAS_LONG_LONG=1)
 
-add_library(openproof_account_async_http STATIC coroutine_session_http.cpp)
-target_compile_features(openproof_account_async_http PUBLIC cxx_std_26)
-target_include_directories(openproof_account_async_http PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}")
-set_target_properties(openproof_account_async_http PROPERTIES
-    CXX_SCAN_FOR_MODULES ON
-    CXX_EXTENSIONS OFF
-    POSITION_INDEPENDENT_CODE ON)
-target_compile_definitions(openproof_account_async_http PRIVATE
-    BOOST_HAS_LONG_LONG=1)
-target_link_libraries(openproof_account_async_http
-    PUBLIC openproof_gateway_http openproof_gateway
+openproof_add_module(openproof_account_async_http
+    MODULES coroutine_session_http.cppm
+    SOURCES coroutine_session_http.cpp
+    LINK_PUBLIC openproof_gateway_http openproof_gateway
         openproof_session openproof_foundation openproof_identity_provider
         openproof_identity_profile openproof_account openproof_security Boost::headers
-    PRIVATE openproof_account_http_pages openproof_compile_options)
+    LINK_PRIVATE openproof_account_http_pages
+)
+target_include_directories(openproof_account_async_http PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(openproof_account_async_http PRIVATE BOOST_HAS_LONG_LONG=1)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(coroutine_session_http.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-inline")
