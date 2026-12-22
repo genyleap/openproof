@@ -28,7 +28,7 @@ import openproof.identity.core;
 import openproof.identity.provider;
 import openproof.security;
 
-namespace openproof::credentials { class BoundedPasswordExecutor; }
+import openproof.credentials.password_executor;
 
 namespace openproof::storage::postgres {
 

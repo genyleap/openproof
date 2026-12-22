@@ -22,7 +22,7 @@ endif()
 # Storage-neutral native coroutine API. Only the repository SPI uses awaitable;
 # none of the CSPRNG/HMAC domain logic calls synchronous persistence.
 openproof_add_module(openproof_credentials_async
-    MODULES coroutine_recovery_codes.cppm
+    MODULES coroutine_recovery_codes.cppm bounded_password_executor.cppm
     SOURCES coroutine_recovery_codes.cpp bounded_password_executor.cpp
     LINK_PUBLIC openproof_credentials openproof_foundation openproof_identity_core
         openproof_security Boost::headers

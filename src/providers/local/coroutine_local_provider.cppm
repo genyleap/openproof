@@ -1,5 +1,5 @@
 /*!
- * @file        src/providers/local/coroutine_local_provider.hpp
+ * @file        src/providers/local/coroutine_local_provider.cppm
  * @brief       Native local authentication provider.
  *
  * @details
@@ -11,16 +11,21 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <optional>
 #include <string>
+
+export module openproof.provider.local.async;
 
 import openproof.foundation;
 import openproof.identity.provider;
 import openproof.provider.local;
 
-namespace openproof::provider::local {
+export namespace openproof::provider::local {
 
 // Implementations must verify the full proof against a current credential
 // generation. The trusted coordinator owns single-use challenge redemption.

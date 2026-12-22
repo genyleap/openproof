@@ -1,5 +1,5 @@
 /*!
- * @file        src/credentials/bounded_password_executor.hpp
+ * @file        src/credentials/bounded_password_executor.cppm
  * @brief       Bounded password work executor.
  *
  * @details
@@ -12,16 +12,21 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <cstddef>
 #include <memory>
 #include <optional>
 
+export module openproof.credentials.password_executor;
+
 import openproof.credentials;
 import openproof.foundation;
 
-namespace openproof::credentials {
+export namespace openproof::credentials {
 
 // Password KDFs are CPU/memory-bound, not network I/O. Admit at most two
 // operations and execute them on dedicated workers, never the I/O reactor.

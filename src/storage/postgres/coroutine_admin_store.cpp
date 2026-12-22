@@ -27,9 +27,9 @@
 #include <utility>
 #include <variant>
 #include <vector>
-#include "bounded_password_executor.hpp"
 #include "coroutine_admin_store.hpp"
 
+import openproof.credentials.password_executor;
 import openproof.storage.postgres.async_detail;
 
 import openproof.credentials;
