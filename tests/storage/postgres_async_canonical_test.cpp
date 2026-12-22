@@ -26,9 +26,13 @@
 
 #include "coroutine_canonical_finalizer.hpp"
 #include "coroutine_session_authenticator.hpp"
-#include "coroutine_local_credential_store.hpp"
-#include "coroutine_local_proof_verifier.hpp"
 
+import openproof.storage.postgres.local_credential_store;
+import openproof.storage.postgres.local_proof_verifier;
+import openproof.storage.postgres.administration_store;
+import openproof.credentials.password_executor;
+import openproof.provider.local.async;
+import openproof.provider.local;
 import openproof.storage.postgres.auth_transaction_repository;
 import openproof.storage.postgres.consent_repository;
 import openproof.storage.postgres.authorization_audit;
@@ -538,6 +542,54 @@ TEST(PostgresCanonicalCoroutineTest, InvalidTenantConfigurationIsRejected)
             std::chrono::milliseconds{100},
             std::chrono::milliseconds{100}}),
         std::invalid_argument);
+}
+
+TEST(PostgresCanonicalCoroutineTest, LocalCredentialModulesRejectInvalidInputBeforeDatabaseAccess)
+{
+    namespace cred = openproof::credentials;
+    namespace sec = openproof::security;
+    namespace aud = openproof::audit;
+    using namespace std::chrono_literals;
+    asio::io_context io;
+    const auto makeDsn = [] {
+        return fnd::SecretString{"openproof_invalid_connection_keyword=invalid"};
+    };
+    const auto validTenant = ids::OrganizationId{"isolated-org"};
+    const auto provider = idp::ProviderId{"isolated-provider"};
+    auto policy = cred::PasswordPolicy::create(1024U, 8U, 1U, 16U, 32U, 2U*1024U*1024U);
+    ASSERT_TRUE(policy);
+    auto hasher = cred::PasswordHasher::create(fnd::SecretString{std::string(32U,'p')}, policy.value());
+    ASSERT_TRUE(hasher);
+    auto worker = cred::BoundedPasswordExecutor::create(std::move(hasher).value(), 1U);
+    ASSERT_TRUE(worker);
+    auto key = [] { return sec::AeadKey::create(fnd::SecretString{std::string(32U,'k')}).value(); };
+    auto auditKey = [] { return aud::AuditKey::create(fnd::SecretString{std::string(32U,'a')}).value(); };
+    EXPECT_THROW((pg::CoroutineLocalCredentialStore{io.get_executor(), makeDsn(), ids::OrganizationId{},
+        provider, 1U, 100ms, 100ms, 100ms}), std::invalid_argument);
+    EXPECT_THROW((pg::CoroutineAdminStore{io.get_executor(), makeDsn(), validTenant, provider,
+        *worker.value(), key(), 0U, auditKey(), 1U, 100ms, 100ms, 100ms}), std::invalid_argument);
+    pg::CoroutineLocalCredentialStore store{io.get_executor(), makeDsn(), validTenant,
+        provider, 1U, 100ms, 100ms, 100ms};
+    fnd::ManualClockSource clock{kNow};
+    EXPECT_THROW((pg::CoroutineTotpEnrollment{store, *worker.value(), key(), 0U, clock}), std::invalid_argument);
+    EXPECT_THROW((pg::CoroutinePostgresLocalProofVerifier{store, *worker.value(),
+        cred::TotpPolicy::recommended(), key(), 0U, fnd::SecretString{std::string(32U,'r')}}), std::invalid_argument);
+    pg::CoroutinePostgresLocalProofVerifier verifier{store, *worker.value(),
+        cred::TotpPolicy::recommended(), key(), 1U, fnd::SecretString{std::string(32U,'r')}};
+    auto run = [&]() -> asio::awaitable<void> {
+        auto empty = co_await verifier.verifyAsync(idp::ExternalSubject{"valid-subject"},
+            fnd::SecretString{}, std::nullopt, std::nullopt, kNow);
+        EXPECT_FALSE(empty);
+        if (!empty) { EXPECT_EQ(empty.error().code(), fnd::ErrorCode::AuthenticationFailed); }
+        auto mixed = co_await verifier.verifyAsync(idp::ExternalSubject{"valid-subject"},
+            fnd::SecretString{"fixture-password"}, fnd::SecretString{"123456"},
+            fnd::SecretString{"fixture-recovery"}, kNow);
+        EXPECT_FALSE(mixed);
+        if (!mixed) { EXPECT_EQ(mixed.error().code(), fnd::ErrorCode::AuthenticationFailed); }
+    };
+    auto future = asio::co_spawn(io, run(), asio::use_future);
+    io.run();
+    ASSERT_NO_THROW(future.get());
 }
 
 TEST(PostgresCanonicalCoroutineTest, RealDatabaseTimeoutDropsPoisonedConnection)

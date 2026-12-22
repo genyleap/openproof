@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_local_proof_verifier.hpp
+ * @file        src/storage/postgres/coroutine_local_proof_verifier.cppm
  * @brief       Native local proof verification adapter.
  *
  * @details
@@ -12,17 +12,26 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <optional>
-#include "coroutine_local_credential_store.hpp"
 
+export module openproof.storage.postgres.local_proof_verifier;
+
+import openproof.storage.postgres.local_credential_store;
+import openproof.credentials;
+import openproof.foundation;
+import openproof.identity.core;
+import openproof.identity.provider;
 import openproof.credentials.password_executor;
 import openproof.provider.local.async;
 import openproof.provider.local;
 import openproof.security;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 class CoroutinePostgresLocalProofVerifier final : public provider::local::CoroutineLocalProofVerifier {
 public:

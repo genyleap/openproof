@@ -67,16 +67,19 @@
 #include "../../src/enterprise/scim/http/coroutine_read_http.hpp"
 #include "../../src/evidence/http/coroutine_evidence_http.hpp"
 #include "../../src/application/http/coroutine_management_read_http.hpp"
-#include "../../src/storage/postgres/coroutine_admin_store.hpp"
 #include "../../src/storage/postgres/coroutine_session_authenticator.hpp"
 #include "../../src/storage/postgres/coroutine_session_repository.hpp"
 #include "../../src/storage/postgres/coroutine_session_service.hpp"
 #include "../../src/storage/postgres/coroutine_session_listener.hpp"
 #include "../../src/account/http/coroutine_session_http.hpp"
-#include "../../src/storage/postgres/coroutine_local_proof_verifier.hpp"
 #include "../../src/authentication/http/coroutine_admin_read_http.hpp"
 
 #ifdef OPENPROOF_HAS_NATIVE_RECOVERY_HTTP
+import openproof.storage.postgres.local_proof_verifier;
+import openproof.storage.postgres.administration_store;
+import openproof.storage.postgres.local_credential_store;
+import openproof.credentials.password_executor;
+import openproof.provider.local.async;
 import openproof.oauth.http.native_consent;
 import openproof.oauth.http.native_token_read;
 import openproof.storage.postgres.auth_transaction_repository;
