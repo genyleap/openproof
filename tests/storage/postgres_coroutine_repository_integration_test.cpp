@@ -1,11 +1,11 @@
 #include "../../src/gateway/asio_service_ids_extern.hpp"
 #include <gtest/gtest.h>
 #include <boost/asio.hpp>
+#include <libpq-fe.h>
 
 #include "coroutine_session_authenticator.hpp"
 #include "coroutine_session_service.hpp"
 #include "coroutine_session_http.hpp"
-#include <libpq-fe.h>
 
 #include <array>
 #include <chrono>
@@ -21,8 +21,8 @@
 #include <utility>
 
 #include "coroutine_session_repository.hpp"
-#include "coroutine_startup.hpp"
 
+import openproof.storage.postgres.startup;
 import openproof.authentication;
 import openproof.foundation;
 import openproof.gateway;

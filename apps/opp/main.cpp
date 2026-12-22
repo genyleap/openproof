@@ -61,7 +61,6 @@
 #include "../../src/gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/thread_pool.hpp>
 #include <boost/json.hpp>
-#include "../../src/storage/postgres/coroutine_startup.hpp"
 #include "../../src/storage/postgres/coroutine_canonical_finalizer.hpp"
 #include "../../src/authentication/http/coroutine_passkey_http.hpp"
 #include "../../src/enterprise/scim/http/coroutine_read_http.hpp"
@@ -74,6 +73,7 @@
 #include "../../src/account/http/coroutine_session_http.hpp"
 #include "../../src/authentication/http/coroutine_admin_read_http.hpp"
 
+import openproof.storage.postgres.startup;
 #ifdef OPENPROOF_HAS_NATIVE_RECOVERY_HTTP
 import openproof.storage.postgres.local_proof_verifier;
 import openproof.storage.postgres.administration_store;
