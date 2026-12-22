@@ -58,10 +58,11 @@ module;
 #include <openssl/x509.h>
 #include <zlib.h>
 
-#include "presentation.hpp"
 #include "async_ldaps.hpp"
 
 module openproof.provider.enterprise;
+
+import openproof.provider.enterprise.presentation;
 
 import openproof.security;
 
@@ -813,7 +814,7 @@ LdapAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRespo
 
     idp::VerifiedClaims claims;
     if (directory.displayName && !config.m_displayNameAttribute.empty()
-        && detail::safePresentationText(*directory.displayName)) {
+        && presentation::safePresentationText(*directory.displayName)) {
         claims.set(idp::ClaimName::DisplayName, *directory.displayName);
     }
     if (directory.email && !config.m_emailAttribute.empty()
@@ -970,7 +971,7 @@ foundation::Result<idp::AuthenticationOutcome> SamlAuthenticationProvider::Imple
     if (responseIssuers.size() > 1U
         || (responseSigned && responseIssuers.empty())
         || (!responseIssuers.empty()
-            && !detail::validSamlEntityIssuer(
+            && !presentation::validSamlEntityIssuer(
                 content(responseIssuers.front()),
                 attribute(responseIssuers.front(), "Format"),
                 config.m_idpEntityId))) {
@@ -980,7 +981,7 @@ foundation::Result<idp::AuthenticationOutcome> SamlAuthenticationProvider::Imple
 
     const auto assertionIssuers = children(assertion, "Issuer", kSamlAssertion);
     if (assertionIssuers.size() != 1U
-        || !detail::validSamlEntityIssuer(
+        || !presentation::validSamlEntityIssuer(
             content(assertionIssuers.front()),
             attribute(assertionIssuers.front(), "Format"),
             config.m_idpEntityId)) {
@@ -1014,7 +1015,7 @@ foundation::Result<idp::AuthenticationOutcome> SamlAuthenticationProvider::Imple
         }
         audienceRestrictions.push_back(std::move(audiences));
     }
-    if (!detail::samlAudienceRestrictionsPermit(
+    if (!presentation::samlAudienceRestrictionsPermit(
             audienceRestrictions, config.m_spEntityId)) {
         return foundation::fail(
             authenticationFailure("The SAML assertion audience is invalid."));
@@ -1042,7 +1043,7 @@ foundation::Result<idp::AuthenticationOutcome> SamlAuthenticationProvider::Imple
     if (auto email = samlAttribute(assertion, "email"); email && safeToken(*email, 320U)) {
         claims.set(idp::ClaimName::Email, *email);
     }
-    if (auto display = samlAttribute(assertion, "displayName"); display && detail::safePresentationText(*display)) {
+    if (auto display = samlAttribute(assertion, "displayName"); display && presentation::safePresentationText(*display)) {
         claims.set(idp::ClaimName::DisplayName, *display);
     }
     idp::ProviderEvidence evidence;

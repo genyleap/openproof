@@ -14,11 +14,11 @@
 #include <string>
 #include <utility>
 
-#include "../../src/providers/enterprise/presentation.hpp"
 
 import openproof.foundation;
 import openproof.identity.provider;
 import openproof.provider.enterprise;
+import openproof.provider.enterprise.presentation;
 
 namespace {
 
@@ -35,7 +35,7 @@ namespace idp = openproof::identity::provider;
 
 TEST(EnterprisePresentationClaimTest, AllowsSpacesAndUtf8WithinProfileLimit)
 {
-    using openproof::provider::enterprise::detail::safePresentationText;
+    using openproof::provider::enterprise::presentation::safePresentationText;
 
     const std::string utf8Name = std::string{"Jos"} + "\xC3\xA9" + " Alvarez";
     EXPECT_TRUE(safePresentationText("Ada Lovelace"));
@@ -45,7 +45,7 @@ TEST(EnterprisePresentationClaimTest, AllowsSpacesAndUtf8WithinProfileLimit)
 
 TEST(EnterprisePresentationClaimTest, RejectsControlCharactersAndOversizedValues)
 {
-    using openproof::provider::enterprise::detail::safePresentationText;
+    using openproof::provider::enterprise::presentation::safePresentationText;
 
     EXPECT_FALSE(safePresentationText("Ada\nLovelace"));
     EXPECT_FALSE(safePresentationText(std::string(257U, 'a')));
@@ -54,7 +54,7 @@ TEST(EnterprisePresentationClaimTest, RejectsControlCharactersAndOversizedValues
 
 TEST(EnterpriseSamlValidationTest, RequiresEveryAudienceRestrictionToPermitServiceProvider)
 {
-    using openproof::provider::enterprise::detail::samlAudienceRestrictionsPermit;
+    using openproof::provider::enterprise::presentation::samlAudienceRestrictionsPermit;
 
     const std::string expected{"https://sp.example.test/metadata"};
     EXPECT_TRUE(samlAudienceRestrictionsPermit(
@@ -72,7 +72,7 @@ TEST(EnterpriseSamlValidationTest, RequiresEveryAudienceRestrictionToPermitServi
 
 TEST(EnterpriseSamlValidationTest, ValidatesEntityIssuerIdentityAndFormat)
 {
-    using openproof::provider::enterprise::detail::validSamlEntityIssuer;
+    using openproof::provider::enterprise::presentation::validSamlEntityIssuer;
 
     const std::string expected{"https://idp.example.test/entity"};
     EXPECT_TRUE(validSamlEntityIssuer(expected, std::nullopt, expected));

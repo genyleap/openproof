@@ -1,5 +1,5 @@
 /*!
- * @file        src/providers/enterprise/presentation.hpp
+ * @file        src/providers/enterprise/presentation.cpp
  * @brief       Enterprise profile presentation helpers.
  *
  * @details
@@ -11,7 +11,7 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 #include <algorithm>
 #include <cstddef>
@@ -21,12 +21,13 @@
 #include <string_view>
 #include <vector>
 
-namespace openproof::provider::enterprise::detail {
+module openproof.provider.enterprise.presentation;
 
-inline constexpr std::size_t kDisplayNameMaximum = 256U;
+namespace openproof::provider::enterprise::presentation {
 
-[[nodiscard]] inline bool safePresentationText(
-    std::string_view value, std::size_t maximum = kDisplayNameMaximum) noexcept
+
+[[nodiscard]] bool safePresentationText(
+    std::string_view value, std::size_t maximum) noexcept
 {
     return !value.empty() && value.size() <= maximum
         && std::ranges::none_of(value, [](char symbol) {
@@ -35,7 +36,7 @@ inline constexpr std::size_t kDisplayNameMaximum = 256U;
            });
 }
 
-[[nodiscard]] inline bool samlAudienceRestrictionsPermit(
+[[nodiscard]] bool samlAudienceRestrictionsPermit(
     const std::vector<std::vector<std::string>>& restrictions,
     std::string_view expectedAudience) noexcept
 {
@@ -47,7 +48,7 @@ inline constexpr std::size_t kDisplayNameMaximum = 256U;
     });
 }
 
-[[nodiscard]] inline bool validSamlEntityIssuer(
+[[nodiscard]] bool validSamlEntityIssuer(
     std::string_view issuer,
     const std::optional<std::string>& format,
     std::string_view expectedIssuer) noexcept
@@ -58,4 +59,4 @@ inline constexpr std::size_t kDisplayNameMaximum = 256U;
         && (!format || *format == kEntityFormat);
 }
 
-} // namespace openproof::provider::enterprise::detail
+} // namespace openproof::provider::enterprise::presentation

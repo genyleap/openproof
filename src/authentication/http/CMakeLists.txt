@@ -1,3 +1,8 @@
+openproof_add_module(openproof_authentication_web3_presentation
+    MODULES web3_presentation.cppm
+    SOURCES web3_presentation.cpp
+)
+
 openproof_add_module(openproof_authentication_http
     MODULES
         http.cppm
@@ -29,6 +34,7 @@ openproof_add_module(openproof_authentication_http
         openproof_gateway
         openproof_gateway_http
     LINK_PRIVATE
+        openproof_authentication_web3_presentation
         Boost::headers
 )
 

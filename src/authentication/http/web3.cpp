@@ -28,9 +28,10 @@ module;
 #include <boost/asio/awaitable.hpp>
 #include <boost/json.hpp>
 
-#include "web3_presentation.hpp"
 
 module openproof.authentication.web3.http;
+
+import openproof.authentication.web3.presentation;
 
 import openproof.foundation;
 import openproof.security;
@@ -40,6 +41,8 @@ namespace openproof::authentication::http {
 namespace {
 
 namespace json = boost::json;
+
+namespace presentation = openproof::authentication::web3::presentation;
 
 namespace idp = identity::provider;
 
@@ -589,11 +592,11 @@ gateway::HttpResponse Web3AuthenticationHttpApi::complete(
     }
     auto message = stringField(body.value(), "message", 8192U);
     auto signature = stringField(body.value(), "signature", 8192U);
-    auto displayName = detail::presentationText(
+    auto displayName = presentation::presentationText(
         stringField(body.value(), "display_name", 256U), 256U);
-    auto preferredUsername = detail::presentationText(
+    auto preferredUsername = presentation::presentationText(
         stringField(body.value(), "preferred_username", 128U), 128U);
-    auto pictureUrl = detail::presentationPictureUrl(
+    auto pictureUrl = presentation::presentationPictureUrl(
         stringField(body.value(), "picture_url", 2048U));
     const auto continuation = cookieValue(request, kContinuationCookie, 256U);
     const auto bindingToken = cookieValue(request, kBindingCookie, 256U);
@@ -1010,9 +1013,9 @@ boost::asio::awaitable<gateway::HttpResponse> Web3AuthenticationHttpApi::complet
     }
     // These values are unverified presentation only, just as in legacy
     // Web3. Never place them in the provider proof or trust decision.
-    auto displayName=detail::presentationText(stringField(body.value(),"display_name",256U),256U);
-    auto preferredUsername=detail::presentationText(stringField(body.value(),"preferred_username",128U),128U);
-    auto pictureUrl=detail::presentationPictureUrl(stringField(body.value(),"picture_url",2048U));
+    auto displayName=presentation::presentationText(stringField(body.value(),"display_name",256U),256U);
+    auto preferredUsername=presentation::presentationText(stringField(body.value(),"preferred_username",128U),128U);
+    auto pictureUrl=presentation::presentationPictureUrl(stringField(body.value(),"picture_url",2048U));
     auto message = stringField(body.value(), "message", 8192U);
     SensitiveWeb3CopyGuard wipeMessageOnExit{message};
     auto signature = stringField(body.value(), "signature", 8192U);

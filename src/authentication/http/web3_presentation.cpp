@@ -1,5 +1,5 @@
 /*!
- * @file        src/authentication/http/web3_presentation.hpp
+ * @file        src/authentication/http/web3_presentation.cpp
  * @brief       Web3 presentation metadata validation.
  *
  * @details
@@ -11,7 +11,7 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 #include <algorithm>
 #include <charconv>
@@ -21,9 +21,12 @@
 #include <string>
 #include <string_view>
 
-namespace openproof::authentication::http::detail {
+module openproof.authentication.web3.presentation;
 
-[[nodiscard]] inline bool safePresentationText(
+namespace openproof::authentication::web3::presentation {
+
+
+[[nodiscard]] bool safePresentationText(
     std::string_view value, std::size_t maximum) noexcept
 {
     return !value.empty() && value.size() <= maximum
@@ -33,14 +36,14 @@ namespace openproof::authentication::http::detail {
            });
 }
 
-[[nodiscard]] inline std::optional<std::string> presentationText(
+[[nodiscard]] std::optional<std::string> presentationText(
     std::optional<std::string> value, std::size_t maximum)
 {
     if (!value || !safePresentationText(*value, maximum)) return std::nullopt;
     return value;
 }
 
-[[nodiscard]] inline bool validHttpsPresentationUrl(std::string_view value) noexcept
+[[nodiscard]] bool validHttpsPresentationUrl(std::string_view value) noexcept
 {
     constexpr std::string_view scheme{"https://"};
     if (!value.starts_with(scheme) || value.size() > 2048U
@@ -82,11 +85,11 @@ namespace openproof::authentication::http::detail {
         || value[authorityEnd] == '/' || value[authorityEnd] == '?';
 }
 
-[[nodiscard]] inline std::optional<std::string> presentationPictureUrl(
+[[nodiscard]] std::optional<std::string> presentationPictureUrl(
     std::optional<std::string> value)
 {
     if (!value || !validHttpsPresentationUrl(*value)) return std::nullopt;
     return value;
 }
 
-} // namespace openproof::authentication::http::detail
+} // namespace openproof::authentication::web3::presentation

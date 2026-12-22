@@ -86,6 +86,7 @@ target_link_libraries(openproof_tests
         openproof_identity_provider
         openproof_authentication
         openproof_authentication_http
+        openproof_authentication_web3_presentation
         openproof_account
         openproof_session
         openproof_credentials
@@ -94,6 +95,7 @@ target_link_libraries(openproof_tests
         openproof_provider_oidc_validation
         openproof_provider_oidc_profile
         openproof_provider_enterprise
+        openproof_provider_enterprise_presentation
         openproof_provider_github
         openproof_provider_github_validation
         openproof_provider_x
@@ -450,15 +452,17 @@ gtest_discover_tests(openproof_security_rng_tests
 # authentication. Run a small source-compatible enterprise test without
 # linking the massive account/OAuth umbrella executable.
 add_executable(openproof_ldap_native_only_tests
-    providers/ldap_native_only_test.cpp)
+    providers/ldap_native_only_test.cpp
+    providers/enterprise_test.cpp)
 target_compile_features(openproof_ldap_native_only_tests PRIVATE cxx_std_26)
+target_compile_definitions(openproof_ldap_native_only_tests PRIVATE BOOST_HAS_LONG_LONG=1)
 target_include_directories(openproof_ldap_native_only_tests PRIVATE
     "${googletest_SOURCE_DIR}/googletest/include")
 set_target_properties(openproof_ldap_native_only_tests PROPERTIES
     CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF)
 target_link_libraries(openproof_ldap_native_only_tests PRIVATE
-    openproof_provider_enterprise openproof_identity_provider
-    openproof_foundation openproof_security
+    openproof_provider_enterprise openproof_provider_enterprise_presentation openproof_identity_provider
+    openproof_foundation openproof_security Boost::headers OpenSSL::Crypto
     GTest::gtest_main openproof_test_compile_options)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
     target_link_options(openproof_ldap_native_only_tests PRIVATE
@@ -1070,3 +1074,19 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
     target_link_options(openproof_gateway_deadline_tests PRIVATE -static-libstdc++ -static-libgcc)
 endif()
 add_test(NAME GatewaySteadyDeadline.SaturatesAndPreservesBudget COMMAND openproof_gateway_deadline_tests)
+
+# Security validation functions are owned by their named modules and can be
+# exercised independently of the heavyweight production provider transports.
+add_executable(openproof_presentation_validation_tests authentication/presentation_validation_test.cpp)
+target_compile_features(openproof_presentation_validation_tests PRIVATE cxx_std_26)
+set_target_properties(openproof_presentation_validation_tests PROPERTIES CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF)
+target_link_libraries(openproof_presentation_validation_tests PRIVATE
+    openproof_provider_enterprise_presentation openproof_authentication_web3_presentation
+    GTest::gtest_main openproof_test_compile_options)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
+    target_link_options(openproof_presentation_validation_tests PRIVATE -static-libstdc++ -static-libgcc)
+endif()
+gtest_discover_tests(openproof_presentation_validation_tests
+    TEST_PREFIX "FocusedPresentation."
+    DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120
+    PROPERTIES LABELS "authentication;enterprise;security;presentation")
