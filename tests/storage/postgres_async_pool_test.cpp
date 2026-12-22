@@ -10,6 +10,7 @@
 #include <exception>
 #include <future>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -132,6 +133,45 @@ asio::awaitable<void> recycledLeaseClearsSessionState(
         "SELECT current_setting('application_name')", {}, 2s);
     cleared = after.rows.size() == 1U && after.rows[0].size() == 1U
         && after.rows[0][0] != marker && next.connection().reusable();
+}
+
+asio::awaitable<void> staleRecycledLeaseRecovers(std::string connectionString)
+{
+    pg::AsyncConnectionPool pool{co_await asio::this_coro::executor,
+        connectionString, 1U, 1s, 2s};
+    std::string backend;
+    {
+        auto lease = co_await pool.acquire();
+        const auto result = co_await lease.connection().query(
+            "SELECT pg_backend_pid()::text", {}, 2s);
+        if (result.rows.size() != 1U || result.rows.front().size() != 1U
+            || !result.rows.front().front()) {
+            ADD_FAILURE() << "Unexpected backend PID result";
+            co_return;
+        }
+        backend = *result.rows.front().front();
+    }
+    // Kill only the backend created above in the disposable test database.
+    // This invalidates an idle, returned connection without informing libpq.
+    auto control = co_await pg::AsyncConnection::connect(connectionString, 2s);
+    std::vector<std::optional<std::string>> parameters{backend};
+    const auto terminated = co_await control->query(
+        "SELECT pg_terminate_backend($1::integer, 1000)::text", std::move(parameters), 2s);
+    if (terminated.rows.size() != 1U || terminated.rows.front().size() != 1U
+        || terminated.rows.front().front() != "true") {
+        ADD_FAILURE() << "Disposable backend did not terminate";
+        co_return;
+    }
+    auto replacement = co_await pool.acquire(std::chrono::steady_clock::now() + 2s);
+    const auto result = co_await replacement.connection().query(
+        "SELECT pg_backend_pid()::text, 29::text", {}, 2s);
+    if (result.rows.size() != 1U || result.rows.front().size() != 2U) {
+        ADD_FAILURE() << "Unexpected replacement query result";
+        co_return;
+    }
+    EXPECT_NE(result.rows.front()[0], backend);
+    EXPECT_EQ(result.rows.front()[1], "29");
+    EXPECT_TRUE(replacement.connection().reusable());
 }
 
 asio::awaitable<void> uncommittedLeaseIsReplaced(
@@ -383,4 +423,17 @@ TEST(PostgresAsyncPoolTest, AbortedTransactionReopensPhysicalConnection)
     ASSERT_NO_THROW(done.get());
     EXPECT_TRUE(deniedPoison);
     EXPECT_TRUE(freshLease);
+}
+
+TEST(PostgresAsyncPoolTest, StaleRecycledConnectionRecoversWithinFirstAcquire)
+{
+    const char* connectionString = disposableDatabase();
+    if (!connectionString || !*connectionString) {
+        requireDisposableDatabase();
+        GTEST_SKIP() << "No disposable PostgreSQL integration database configured";
+    }
+    asio::io_context io;
+    auto done = asio::co_spawn(io, staleRecycledLeaseRecovers(connectionString), asio::use_future);
+    io.run();
+    ASSERT_NO_THROW(done.get());
 }

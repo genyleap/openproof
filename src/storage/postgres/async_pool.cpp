@@ -381,29 +381,51 @@ asio::awaitable<AsyncConnectionPool::Lease> AsyncConnectionPool::acquireImpl(
     // connection state to general SQL. The same permit owns replacement.
     if (lease.m_connection && lease.m_connection->fixedMode()!=fixed)
         lease.m_connection.reset();
-    if (!lease.m_connection) {
-        // A failed or cancelled connection attempt is also slot-safe:
-        // the local lease reissues a null permit from its noexcept destructor.
-        lease.m_connection = co_await AsyncConnection::connect(
-            state->connectionString, bounded(state->connectTimeout));
-        if (fixed) lease.m_connection->restrictToFixedOperations();
-    } else if (!fixed) {
+    // Session preflight and a replacement connect share one budget, not
+    // two independent connect timeouts. The caller's deadline remains the
+    // outer bound even after waiting for a pool permit.
+    const auto connectionTimeout = bounded(state->connectTimeout);
+    const auto connectingAt = std::chrono::steady_clock::now();
+    const auto connectionClockRange =
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::time_point::max() - connectingAt);
+    const auto connectionDeadline = connectionTimeout >= connectionClockRange
+        ? std::chrono::steady_clock::time_point::max()
+        : connectingAt + connectionTimeout;
+    const auto connectionBudget = [&] {
+        const auto now = std::chrono::steady_clock::now();
+        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+            connectionDeadline - now);
+        if (remaining <= std::chrono::milliseconds::zero())
+            throw std::runtime_error{"Async PostgreSQL connection deadline expired"};
+        return bounded(remaining);
+    };
+
+    if (lease.m_connection && !fixed) {
         // PQTRANS_IDLE does not prove session isolation: SET ROLE, session
         // GUCs, temporary objects and advisory locks can outlive COMMIT.
-        // Reset every recycled connection *before* returning it to a new
-        // tenant, using the same nonblocking SQL transport and a deadline.
+        // Reset every recycled connection before handing it to a tenant.
         try {
             static_cast<void>(co_await lease.m_connection->query(
-                "DISCARD ALL", {}, bounded(state->connectTimeout)));
-        } catch (...) {
+                "DISCARD ALL", {}, connectionBudget()));
+        } catch (const std::runtime_error&) {
+            // An idle socket may still appear healthy to libpq after a
+            // database restart. Discard it before trying one fresh session.
+            // No application SQL has run, so this cannot replay a mutation.
             lease.m_connection.reset();
-            throw std::runtime_error{"Async PostgreSQL session reset failed"};
         }
     }
-    // Avoid handing a connection to the caller after its total budget has
-    // expired. The lease destructor returns the permit (or drops a poisoned
-    // PGconn), so a timeout cannot leak pool capacity.
-    static_cast<void>(bounded(state->connectTimeout));
+    if (!lease.m_connection) {
+        const auto cancellation = co_await asio::this_coro::cancellation_state;
+        if (cancellation.cancelled() != asio::cancellation_type::none)
+            throw std::runtime_error{"Async PostgreSQL pool acquisition cancelled"};
+        // Failed/cancelled connection attempts return a null permit via RAII.
+        lease.m_connection = co_await AsyncConnection::connect(
+            state->connectionString, connectionBudget());
+        if (fixed) lease.m_connection->restrictToFixedOperations();
+    }
+    // Never return a lease after the original budget expires.
+    static_cast<void>(connectionBudget());
     co_return std::move(lease);
 }
 
