@@ -9,7 +9,7 @@ import path from "node:path";
 const root=path.resolve(import.meta.dirname,"..");
 const read=f=>fs.readFileSync(path.join(root,f),"utf8");
 const app=read("apps/opp/main.cpp");
-const header=read("src/oauth/http/coroutine_discovery_http.hpp");
+const header=read("src/oauth/http/coroutine_discovery_http.cppm");
 const source=read("src/oauth/http/coroutine_discovery_http.cpp");
 const cmake=read("src/oauth/http/CMakeLists.txt");
 const legacy=read("src/oauth/http/http.cpp");
@@ -35,7 +35,7 @@ test("only public discovery/JWKS URLs join the native OAuth slice",()=>{
   assert.match(code,/nativeOidcProvider->jwksDocument\(\)/);
   assert.match(code,/nativeOidcProvider->discoveryDocument\(\)/);
   assert.match(code,/if \(!jwks\) \{/);
-  assert.match(code,/std::make_unique<oauthHttp::CoroutineOidcDiscoveryAdapter>/);
+  assert.match(code,/std::make_unique<oauthHttp::native_discovery::CoroutineOidcDiscoveryAdapter>/);
   assert.match(code,/nativeHandler = asyncOidc\.get\(\)/);
   assert.match(code,/nativePaths\.emplace_back\("\/.well-known\/openid-configuration"\)/);
   assert.match(code,/nativePaths\.emplace_back\("\/.well-known\/jwks.json"\)/);
@@ -53,7 +53,8 @@ test("native adapter never calls the synchronous OAuth facade or starts DB I/O",
   assert.doesNotMatch(source,/m_fallback->handle\(|m_sessions->|m_tokens->|m_oidc->/);
   assert.match(cmake,/coroutine_discovery_http.cpp/);
   assert.match(cmake,/openproof_gateway_http/);
-  assert.match(app,/#include "\.\.\/\.\.\/src\/oauth\/http\/coroutine_discovery_http\.hpp"/);
+  assert.match(cmake,/MODULES[\s\S]*?coroutine_discovery_http\.cppm/);
+  assert.match(app,/import openproof\.oauth\.http\.native_discovery;/);
 });
 
 test("native discovery preserves legacy GET and OPTIONS response policy",()=>{

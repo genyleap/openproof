@@ -22,7 +22,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 
-#include "../src/oauth/http/coroutine_discovery_http.hpp"
+import openproof.oauth.http.native_discovery;
 
 import openproof.foundation;
 import openproof.gateway;
@@ -38,7 +38,7 @@ namespace gw = openproof::gateway;
 
 namespace native = openproof::gateway::http;
 
-namespace oidc = openproof::oauth::http;
+namespace oidc = openproof::oauth::http::native_discovery;
 
 class NativeFallback final : public native::CoroutineHttpHandler {
 public:

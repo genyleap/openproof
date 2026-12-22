@@ -1,5 +1,5 @@
 /*!
- * @file        src/oauth/http/coroutine_discovery_http.hpp
+ * @file        src/oauth/http/coroutine_discovery_http.cppm
  * @brief       Native OAuth discovery routes.
  *
  * @details
@@ -11,20 +11,25 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 // Read-only OAuth/OIDC discovery entry point for the native HTTP listener.
 // The documents are snapshotted from the configured OpenIdProvider at server
 // startup, before any request can be dispatched onto an Asio reactor.
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <string>
 #include <string_view>
 
+export module openproof.oauth.http.native_discovery;
+
 import openproof.gateway;
 import openproof.gateway.http;
 
-namespace openproof::oauth::http {
+export namespace openproof::oauth::http::native_discovery {
 
 class CoroutineOidcDiscoveryAdapter final
     : public gateway::http::CoroutineHttpHandler {
@@ -51,4 +56,4 @@ private:
     std::string m_jwksJson;
 };
 
-} // namespace openproof::oauth::http
+} // namespace openproof::oauth::http::native_discovery

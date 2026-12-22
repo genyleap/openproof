@@ -11,11 +11,23 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+
+#include <boost/asio/awaitable.hpp>
 #include <exception>
 #include <utility>
-#include "coroutine_health_http.hpp"
 
-namespace openproof::operations::http {
+module openproof.operations.http.native_health;
+
+import openproof.foundation;
+import openproof.gateway;
+import openproof.gateway.http;
+
+namespace openproof::operations::http::native_health {
 
 namespace {
 

@@ -9,7 +9,7 @@ const app=read("apps/opp/main.cpp");
 const http=read("src/operations/http/coroutine_health_http.cpp");
 const store=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
 test("production health routes exclusively use strict native dispatch",()=>{
-  assert.match(app,/operationsHttp::CoroutineHealthAdapter nativeHealth/);
+  assert.match(app,/operationsHttp::native_health::CoroutineHealthAdapter nativeHealth/);
   assert.match(app,/reader->healthCheckAsync\(\)/);
   assert.match(app,/nativePaths.emplace_back\("\/health\/live"\)/);
   assert.match(app,/nativePaths.emplace_back\("\/health\/ready"\)/);

@@ -2,6 +2,7 @@ openproof_add_module(openproof_oauth_http
     MODULES
         http.cppm
         sender.cppm
+        coroutine_discovery_http.cppm
     SOURCES
         http.cpp
         sender.cpp

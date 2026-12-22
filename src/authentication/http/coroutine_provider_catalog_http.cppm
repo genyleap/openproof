@@ -1,5 +1,5 @@
 /*!
- * @file        src/authentication/http/coroutine_provider_catalog_http.hpp
+ * @file        src/authentication/http/coroutine_provider_catalog_http.cppm
  * @brief       Native provider catalog HTTP routes.
  *
  * @details
@@ -11,18 +11,23 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 // Read-only public federated provider discovery. Data is snapshotted after
 // registry construction and before HTTP workers start; the reactor never
 // enters provider registry locks, authentication, SQL, or an HTTPS facade.
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <string>
+
+export module openproof.authentication.http.provider_catalog;
 
 import openproof.gateway;
 import openproof.gateway.http;
 
-namespace openproof::authentication::http {
+export namespace openproof::authentication::http::provider_catalog {
 
 class CoroutineProviderCatalogAdapter final
     : public gateway::http::CoroutineHttpHandler {
@@ -44,4 +49,4 @@ private:
     std::string m_catalogJson;
 };
 
-} // namespace openproof::authentication::http
+} // namespace openproof::authentication::http::provider_catalog

@@ -64,7 +64,6 @@
 #include "../../src/storage/postgres/coroutine_startup.hpp"
 #include "../../src/storage/postgres/coroutine_auth_transaction_store.hpp"
 #include "../../src/storage/postgres/coroutine_canonical_finalizer.hpp"
-#include "../../src/operations/http/coroutine_health_http.hpp"
 #include "../../src/authentication/http/coroutine_passkey_http.hpp"
 #include "../../src/enterprise/scim/http/coroutine_read_http.hpp"
 #include "../../src/evidence/http/coroutine_evidence_http.hpp"
@@ -77,18 +76,19 @@
 #include "../../src/storage/postgres/coroutine_session_service.hpp"
 #include "../../src/storage/postgres/coroutine_session_listener.hpp"
 #include "../../src/account/http/coroutine_session_http.hpp"
-#include "../../src/oauth/http/coroutine_discovery_http.hpp"
 #include "../../src/oauth/http/coroutine_consent_http.hpp"
 #include "../../src/oauth/http/coroutine_token_read_http.hpp"
 #include "../../src/storage/postgres/coroutine_consent_store.hpp"
 #include "../../src/storage/postgres/coroutine_local_proof_verifier.hpp"
-#include "../../src/authentication/http/coroutine_provider_catalog_http.hpp"
 #include "../../src/authentication/http/coroutine_admin_read_http.hpp"
 #ifdef OPENPROOF_HAS_NATIVE_RECOVERY_HTTP
 #include "../../src/authentication/http/coroutine_recovery_code_http.hpp"
 #include "../../src/storage/postgres/coroutine_recovery_code_repository.hpp"
 #endif
 
+import openproof.authentication.http.provider_catalog;
+import openproof.oauth.http.native_discovery;
+import openproof.operations.http.native_health;
 import openproof.account;
 import openproof.account.delivery;
 import openproof.account.http;
@@ -2923,10 +2923,10 @@ addProtectedRoutes(gateway::Router& router,
         std::unique_ptr<postgres::CoroutineSessionListenerStack> asyncAuthSessions;
         std::unique_ptr<accountHttp::CoroutineAccountSessionAdapter> asyncAccount;
         std::unique_ptr<accountHttp::CoroutineContactVerificationAdapter> asyncContact;
-        std::unique_ptr<oauthHttp::CoroutineOidcDiscoveryAdapter> asyncOidc;
+        std::unique_ptr<oauthHttp::native_discovery::CoroutineOidcDiscoveryAdapter> asyncOidc;
         std::unique_ptr<oauthHttp::CoroutineConsentAdapter> asyncConsent;
         std::unique_ptr<oauthHttp::CoroutineTokenReadAdapter> asyncTokenRead;
-        std::unique_ptr<authHttp::CoroutineProviderCatalogAdapter> asyncCatalog;
+        std::unique_ptr<authHttp::provider_catalog::CoroutineProviderCatalogAdapter> asyncCatalog;
         std::unique_ptr<authHttp::federated_start::CoroutineFederatedStartAdapter> asyncFederated;
         std::unique_ptr<authHttp::federated_callback::CoroutineFederatedCallbackAdapter> asyncFederatedCallback;
         std::unique_ptr<adminHttp::CoroutineAdministrationReadAdapter> asyncAdminRead;
@@ -3304,7 +3304,7 @@ addProtectedRoutes(gateway::Router& router,
                 reportStartupFailure(jwks.error());
                 return ExitCode::ConfigurationError;
             }
-            asyncOidc = std::make_unique<oauthHttp::CoroutineOidcDiscoveryAdapter>(
+            asyncOidc = std::make_unique<oauthHttp::native_discovery::CoroutineOidcDiscoveryAdapter>(
                 *nativeHandler, nativeOidcProvider->discoveryDocument(),
                 std::move(jwks).value());
             nativeHandler = asyncOidc.get();
@@ -3331,7 +3331,7 @@ addProtectedRoutes(gateway::Router& router,
             boost::json::object catalog;
             catalog["providers"] = std::move(redirectProviders);
             catalog["challenge_providers"] = std::move(challengeProviders);
-            asyncCatalog = std::make_unique<authHttp::CoroutineProviderCatalogAdapter>(
+            asyncCatalog = std::make_unique<authHttp::provider_catalog::CoroutineProviderCatalogAdapter>(
                 *nativeHandler, boost::json::serialize(catalog));
             nativeHandler = asyncCatalog.get();
             nativePaths.emplace_back("/auth/providers");
@@ -3539,7 +3539,7 @@ addProtectedRoutes(gateway::Router& router,
         nativePaths.emplace_back("/evidence");
         nativePaths.emplace_back("/trust");
         strictNativePrefixes.emplace_back("/evidence/");
-        operationsHttp::CoroutineHealthAdapter nativeHealth{*nativeHandler,
+        operationsHttp::native_health::CoroutineHealthAdapter nativeHealth{*nativeHandler,
             [reader=nativeCanonical.get()] { return reader->healthCheckAsync(); }};
         nativePaths.emplace_back("/health/live");
         nativePaths.emplace_back("/health/ready");

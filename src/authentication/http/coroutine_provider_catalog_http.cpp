@@ -11,14 +11,24 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "coroutine_provider_catalog_http.hpp"
+
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 
 #include <boost/asio/awaitable.hpp>
 
 #include <string>
 #include <utility>
 
-namespace openproof::authentication::http {
+module openproof.authentication.http.provider_catalog;
+
+import openproof.gateway;
+import openproof.gateway.http;
+
+namespace openproof::authentication::http::provider_catalog {
 
 namespace asio = boost::asio;
 
@@ -93,4 +103,4 @@ CoroutineProviderCatalogAdapter::handleAsync(gateway::HttpRequest request)
     co_return co_await m_fallback->handleAsync(std::move(request));
 }
 
-} // namespace openproof::authentication::http
+} // namespace openproof::authentication::http::provider_catalog

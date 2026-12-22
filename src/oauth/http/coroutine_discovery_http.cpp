@@ -11,14 +11,24 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "coroutine_discovery_http.hpp"
+
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 
 #include <boost/asio/awaitable.hpp>
 
 #include <string>
 #include <utility>
 
-namespace openproof::oauth::http {
+module openproof.oauth.http.native_discovery;
+
+import openproof.gateway;
+import openproof.gateway.http;
+
+namespace openproof::oauth::http::native_discovery {
 
 namespace asio = boost::asio;
 
@@ -110,4 +120,4 @@ CoroutineOidcDiscoveryAdapter::handleAsync(gateway::HttpRequest request)
     co_return co_await m_fallback->handleAsync(std::move(request));
 }
 
-} // namespace openproof::oauth::http
+} // namespace openproof::oauth::http::native_discovery
