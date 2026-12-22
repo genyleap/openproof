@@ -12,12 +12,13 @@
 #include "../../src/gateway/asio_thread_context_extern.hpp"
 #include <boost/asio.hpp>
 #include <boost/json.hpp>
-#include "coroutine_admin_read_http.hpp"
 
+import openproof.administration.http.native_read;
 import openproof.administration;
 import openproof.administration.http;
 import openproof.foundation;
 import openproof.gateway;
+import openproof.gateway.http;
 import openproof.identity.core;
 import openproof.identity.provider;
 import openproof.organization;

@@ -1,5 +1,5 @@
 /*!
- * @file        src/enterprise/scim/http/coroutine_read_http.hpp
+ * @file        src/enterprise/scim/http/coroutine_read_http.cppm
  * @brief       Native SCIM HTTP routes.
  *
  * @details
@@ -11,18 +11,21 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../../gateway/asio_service_ids_extern.hpp"
 #include <functional>
 #include <boost/asio/detail/call_stack.hpp>
 #include "../../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
+
+export module openproof.enterprise.scim.http.native_read;
 
 import openproof.foundation;
 import openproof.gateway;
 import openproof.gateway.http;
 import openproof.enterprise.scim;
 
-namespace openproof::enterprise::scim::http {
+export namespace openproof::enterprise::scim::http {
 
 class CoroutineReadAdapter final : public gateway::http::CoroutineHttpHandler {
 public:

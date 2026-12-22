@@ -994,6 +994,24 @@ gtest_discover_tests(openproof_postgres_async_canonical_tests
     DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120
     PROPERTIES LABELS "postgres;async;security")
 
+# Focused native management and SCIM authority routing; no database fixture.
+add_executable(openproof_management_scim_boundary_tests authentication/management_scim_boundary_test.cpp)
+target_compile_features(openproof_management_scim_boundary_tests PRIVATE cxx_std_26)
+set_target_properties(openproof_management_scim_boundary_tests PROPERTIES
+    CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF)
+target_compile_definitions(openproof_management_scim_boundary_tests PRIVATE BOOST_HAS_LONG_LONG=1)
+target_link_libraries(openproof_management_scim_boundary_tests PRIVATE
+    openproof_application_async_http openproof_enterprise_scim_async_http
+    openproof_foundation openproof_gateway openproof_gateway_http
+    Boost::headers GTest::gtest_main openproof_test_compile_options)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
+    target_link_options(openproof_management_scim_boundary_tests PRIVATE -static-libstdc++ -static-libgcc)
+endif()
+gtest_discover_tests(openproof_management_scim_boundary_tests
+    TEST_PREFIX "NativeManagementScim."
+    DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120
+    PROPERTIES LABELS "admin;scim;async;http;security")
+
 add_executable(openproof_admin_coroutine_http_tests
     authentication/coroutine_admin_read_http_test.cpp)
 target_compile_features(openproof_admin_coroutine_http_tests PRIVATE cxx_std_26)

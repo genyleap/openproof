@@ -1,5 +1,5 @@
 /*!
- * @file        src/authentication/http/coroutine_admin_read_http.hpp
+ * @file        src/authentication/http/coroutine_admin_read_http.cppm
  * @brief       Native administration HTTP routes.
  *
  * @details
@@ -11,12 +11,17 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
 
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <functional>
 #include <optional>
 #include <variant>
+
+export module openproof.administration.http.native_read;
 
 import openproof.administration;
 import openproof.foundation;
@@ -26,7 +31,7 @@ import openproof.identity.core;
 import openproof.identity.provider;
 import openproof.session;
 
-namespace openproof::administration::http {
+export namespace openproof::administration::http {
 
 // The SQL adapter must check owner membership and return the same actor in
 // one tenant-scoped snapshot. No synchronous storage SPI is accepted here.
