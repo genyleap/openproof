@@ -14,12 +14,12 @@
 #include "../../src/gateway/asio_thread_context_extern.hpp"
 #include <boost/asio.hpp>
 
-#include "../../src/authentication/http/web3_presentation.hpp"
 
 import openproof.authentication;
 import openproof.authentication.federated.http;
 import openproof.authentication.http;
 import openproof.authentication.web3.http;
+import openproof.authentication.web3.presentation;
 import openproof.credentials;
 import openproof.foundation;
 import openproof.gateway;
@@ -882,7 +882,7 @@ TEST(AuthenticationHttpApiTest, SharedSessionCredentialParserRejectsAmbiguity)
 
 TEST(Web3PresentationMetadataTest, DiscardsUnsafeTextWithoutBlockingAuthentication)
 {
-    using openproof::authentication::http::detail::presentationText;
+    using openproof::authentication::web3::presentation::presentationText;
 
     EXPECT_EQ(presentationText(std::optional<std::string>{"Ada Lovelace"}, 256U),
               std::optional<std::string>{"Ada Lovelace"});
@@ -893,7 +893,7 @@ TEST(Web3PresentationMetadataTest, DiscardsUnsafeTextWithoutBlockingAuthenticati
 
 TEST(Web3PresentationMetadataTest, KeepsOnlyStructurallyValidHttpsPictureUrls)
 {
-    using openproof::authentication::http::detail::presentationPictureUrl;
+    using openproof::authentication::web3::presentation::presentationPictureUrl;
 
     const auto valid = presentationPictureUrl(std::optional<std::string>{
         "https://imagedelivery.example.test:443/avatar/42?variant=large"});

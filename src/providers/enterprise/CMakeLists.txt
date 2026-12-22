@@ -74,6 +74,11 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         PROPERTIES COMPILE_OPTIONS "-fno-inline")
 endif()
 
+openproof_add_module(openproof_provider_enterprise_presentation
+    MODULES presentation.cppm
+    SOURCES presentation.cpp
+)
+
 openproof_add_module(openproof_provider_enterprise
     MODULES
         enterprise.cppm
@@ -83,6 +88,7 @@ openproof_add_module(openproof_provider_enterprise
         openproof_foundation
         openproof_identity_provider
     LINK_PRIVATE
+        openproof_provider_enterprise_presentation
         openproof_security
         openproof_provider_async_ldaps
         OpenSSL::SSL
