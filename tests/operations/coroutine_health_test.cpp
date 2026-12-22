@@ -6,7 +6,10 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include "../../src/operations/http/coroutine_health_http.hpp"
+import openproof.operations.http.native_health;
+import openproof.foundation;
+import openproof.gateway;
+import openproof.gateway.http;
 
 namespace {
 
@@ -16,7 +19,7 @@ namespace fnd=openproof::foundation;
 
 namespace gw=openproof::gateway;
 
-namespace ops=openproof::operations::http;
+namespace ops=openproof::operations::http::native_health;
 
 class Fallback final : public gw::http::CoroutineHttpHandler {
 public:

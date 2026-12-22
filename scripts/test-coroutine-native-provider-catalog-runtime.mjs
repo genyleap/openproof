@@ -7,7 +7,7 @@ import path from "node:path";
 const root=path.resolve(import.meta.dirname,"..");
 const read=f=>fs.readFileSync(path.join(root,f),"utf8");
 const app=read("apps/opp/main.cpp");
-const header=read("src/authentication/http/coroutine_provider_catalog_http.hpp");
+const header=read("src/authentication/http/coroutine_provider_catalog_http.cppm");
 const code=read("src/authentication/http/coroutine_provider_catalog_http.cpp");
 const cmake=read("src/authentication/http/CMakeLists.txt");
 const old=read("src/authentication/http/federated.cpp");
@@ -36,7 +36,7 @@ test("public catalog snapshots the same registered provider projection",()=>{
     "boost::json::serialize(catalog)",
     "nativePaths.emplace_back(\"/auth/providers\")"
   ]) assert.ok(sub.includes(part),part);
-  assert.match(sub,/std::make_unique<authHttp::CoroutineProviderCatalogAdapter>/);
+  assert.match(sub,/std::make_unique<authHttp::provider_catalog::CoroutineProviderCatalogAdapter>/);
   assert.match(sub,/nativeHandler = asyncCatalog\.get\(\)/);
   const oldStart=old.indexOf("FederatedAuthenticationHttpApi::providers()");
   const oldBody=old.slice(oldStart,old.indexOf("FederatedAuthenticationHttpApi::connectionComplete()",oldStart));
@@ -51,7 +51,8 @@ test("the new adapter never runs provider auth or blocked database IO",()=>{
   assert.match(code,/asio::awaitable<gateway::HttpResponse>/);
   assert.match(code,/co_return co_await m_fallback->handleAsync\(std::move\(request\)\)/);
   assert.doesNotMatch(code,/\.run\(\)|PQexec|PQconnectdb|m_fallback->handle\(/);
-  assert.match(cmake,/add_library\(openproof_authentication_async_catalog_http STATIC/);
+  assert.match(cmake,/openproof_add_module\(openproof_authentication_async_catalog_http\s+MODULES coroutine_provider_catalog_http\.cppm/);
+  assert.match(app,/import openproof\.authentication\.http\.provider_catalog;/);
   assert.match(read("apps/opp/CMakeLists.txt"),/openproof_authentication_async_catalog_http/);
 });
 

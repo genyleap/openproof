@@ -19,7 +19,7 @@
 #include <boost/beast/core.hpp>
 #include <boost/beast/http.hpp>
 
-#include "../src/authentication/http/coroutine_provider_catalog_http.hpp"
+import openproof.authentication.http.provider_catalog;
 
 import openproof.foundation;
 import openproof.gateway;
@@ -37,7 +37,7 @@ namespace gw = openproof::gateway;
 
 namespace native = openproof::gateway::http;
 
-namespace catalog = openproof::authentication::http;
+namespace catalog = openproof::authentication::http::provider_catalog;
 
 namespace fnd = openproof::foundation;
 

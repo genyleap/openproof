@@ -1,5 +1,5 @@
 /*!
- * @file        src/operations/http/coroutine_health_http.hpp
+ * @file        src/operations/http/coroutine_health_http.cppm
  * @brief       Native runtime health HTTP routes.
  *
  * @details
@@ -11,17 +11,20 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 #include <functional>
+#include "../../gateway/asio_service_ids_extern.hpp"
 #include <boost/asio/detail/call_stack.hpp>
 #include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
+
+export module openproof.operations.http.native_health;
 
 import openproof.foundation;
 import openproof.gateway;
 import openproof.gateway.http;
 
-namespace openproof::operations::http {
+export namespace openproof::operations::http::native_health {
 
 // A readiness probe must exercise the native database pool; liveness
 // remains independent of storage. No synchronous readiness fallback.
