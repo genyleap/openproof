@@ -27,10 +27,10 @@ module;
 #include <boost/asio/awaitable.hpp>
 #include <boost/json.hpp>
 
-#include "protected_header_validation.hpp"
 
 module openproof.oauth.http.sender;
 
+import openproof.oauth.http.protected_header_validation;
 import openproof.security;
 
 namespace openproof::oauth::http {

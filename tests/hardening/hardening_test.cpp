@@ -11,8 +11,8 @@
 
 #include <boost/json.hpp>
 
-#include "../../src/oauth/http/protected_header_validation.hpp"
 
+import openproof.oauth.http.protected_header_validation;
 import openproof.client;
 import openproof.credentials;
 import openproof.foundation;

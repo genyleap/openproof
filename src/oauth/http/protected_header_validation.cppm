@@ -1,5 +1,5 @@
 /*!
- * @file        src/oauth/http/protected_header_validation.hpp
+ * @file        src/oauth/http/protected_header_validation.cppm
  * @brief       Protected OAuth header validation.
  *
  * @details
@@ -11,11 +11,13 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 #include <boost/json.hpp>
 
-namespace openproof::oauth::http::detail {
+export module openproof.oauth.http.protected_header_validation;
+
+export namespace openproof::oauth::http::detail {
 
 [[nodiscard]] inline bool joseProtectedHeaderUsesSupportedExtensions(
     const boost::json::object& header) noexcept

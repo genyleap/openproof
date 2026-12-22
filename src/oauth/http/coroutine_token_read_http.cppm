@@ -1,5 +1,5 @@
 /*!
- * @file        src/oauth/http/coroutine_token_read_http.hpp
+ * @file        src/oauth/http/coroutine_token_read_http.cppm
  * @brief       Native OAuth token and grant routes.
  *
  * @details
@@ -12,13 +12,18 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 #include <functional>
 #include <optional>
 #include <string>
 #include <vector>
 #include <utility>
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
+
+export module openproof.oauth.http.native_token_read;
 
 import openproof.foundation;
 import openproof.gateway;
@@ -30,7 +35,7 @@ import openproof.session;
 import openproof.token;
 import openproof.oauth;
 
-namespace openproof::oauth::http {
+export namespace openproof::oauth::http {
 // Native OAuth token reads and revocation. All persistence callbacks must use
 // native I/O. Client and token secrets are converted to keyed fingerprints.
 

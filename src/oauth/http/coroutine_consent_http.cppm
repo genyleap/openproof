@@ -1,5 +1,5 @@
 /*!
- * @file        src/oauth/http/coroutine_consent_http.hpp
+ * @file        src/oauth/http/coroutine_consent_http.cppm
  * @brief       Native OAuth consent routes.
  *
  * @details
@@ -11,11 +11,16 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <functional>
 #include <vector>
+
+export module openproof.oauth.http.native_consent;
 
 import openproof.consent;
 import openproof.foundation;
@@ -24,7 +29,7 @@ import openproof.gateway.http;
 import openproof.identity.core;
 import openproof.session;
 
-namespace openproof::oauth::http {
+export namespace openproof::oauth::http {
 
 /** First-party browser consent management only. No delegated bearer access.
  * The callbacks must perform native storage I/O and tenant checks.
