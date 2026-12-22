@@ -12,6 +12,8 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
 #include <algorithm>
 #include <cstddef>
 #include <map>
@@ -22,15 +24,18 @@
 #include <string_view>
 #include <utility>
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
-#include "coroutine_federated_callback_http.hpp"
+module openproof.authentication.http.federated_callback;
 
 import openproof.foundation;
 import openproof.identity.provider;
 import openproof.security;
 
-namespace openproof::authentication::http {
+namespace openproof::authentication::http::federated_callback {
 
 namespace {
 
@@ -565,4 +570,4 @@ CoroutineFederatedCallbackAdapter::handleAsync(gateway::HttpRequest request)
     co_return response;
 }
 
-} // namespace openproof::authentication::http
+} // namespace openproof::authentication::http::federated_callback

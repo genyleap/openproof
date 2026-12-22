@@ -1,5 +1,5 @@
 /*!
- * @file        src/authentication/http/coroutine_federated_start_http.hpp
+ * @file        src/authentication/http/coroutine_federated_start_http.cppm
  * @brief       Native federation initiation routes.
  *
  * @details
@@ -12,7 +12,8 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+
 
 // Native OAuth2 login and connection start, including single-use browser
 // handoff. Explicit account-scoped Bearer uses a separate verifier and
@@ -20,7 +21,12 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
+
+export module openproof.authentication.http.federated_start;
 
 import openproof.authentication;
 import openproof.foundation;
@@ -30,7 +36,7 @@ import openproof.identity.provider;
 import openproof.identity.core;
 import openproof.session;
 
-namespace openproof::authentication::http {
+export namespace openproof::authentication::http::federated_start {
 
 class CoroutineFederatedStartAdapter final
     : public gateway::http::CoroutineHttpHandler {
@@ -65,4 +71,4 @@ private:
     Authenticate m_authenticateBearer;
 };
 
-} // namespace openproof::authentication::http
+} // namespace openproof::authentication::http::federated_start

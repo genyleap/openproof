@@ -83,8 +83,6 @@
 #include "../../src/storage/postgres/coroutine_consent_store.hpp"
 #include "../../src/storage/postgres/coroutine_local_proof_verifier.hpp"
 #include "../../src/authentication/http/coroutine_provider_catalog_http.hpp"
-#include "../../src/authentication/http/coroutine_federated_start_http.hpp"
-#include "../../src/authentication/http/coroutine_federated_callback_http.hpp"
 #include "../../src/authentication/http/coroutine_admin_read_http.hpp"
 #ifdef OPENPROOF_HAS_NATIVE_RECOVERY_HTTP
 #include "../../src/authentication/http/coroutine_recovery_code_http.hpp"
@@ -103,6 +101,8 @@ import openproof.resource;
 import openproof.audit;
 import openproof.config;
 import openproof.authentication;
+import openproof.authentication.http.federated_start;
+import openproof.authentication.http.federated_callback;
 import openproof.authentication.federated.http;
 import openproof.authentication.http;
 import openproof.authentication.passkey.http;
@@ -2927,8 +2927,8 @@ addProtectedRoutes(gateway::Router& router,
         std::unique_ptr<oauthHttp::CoroutineConsentAdapter> asyncConsent;
         std::unique_ptr<oauthHttp::CoroutineTokenReadAdapter> asyncTokenRead;
         std::unique_ptr<authHttp::CoroutineProviderCatalogAdapter> asyncCatalog;
-        std::unique_ptr<authHttp::CoroutineFederatedStartAdapter> asyncFederated;
-        std::unique_ptr<authHttp::CoroutineFederatedCallbackAdapter> asyncFederatedCallback;
+        std::unique_ptr<authHttp::federated_start::CoroutineFederatedStartAdapter> asyncFederated;
+        std::unique_ptr<authHttp::federated_callback::CoroutineFederatedCallbackAdapter> asyncFederatedCallback;
         std::unique_ptr<adminHttp::CoroutineAdministrationReadAdapter> asyncAdminRead;
 #ifdef OPENPROOF_HAS_NATIVE_RECOVERY_HTTP
         std::unique_ptr<authHttp::CoroutineRecoveryCodeHttpAdapter> asyncRecovery;
@@ -3343,7 +3343,7 @@ addProtectedRoutes(gateway::Router& router,
                     "Native federated start requires a native authentication stack."});
                 return ExitCode::ConfigurationError;
             }
-            asyncFederated = std::make_unique<authHttp::CoroutineFederatedStartAdapter>(
+            asyncFederated = std::make_unique<authHttp::federated_start::CoroutineFederatedStartAdapter>(
                 *nativeAuthentication, providers, limiter.value(), *nativeHandler,
                 [service=nativeSessions.get()](fnd::SecretString token) {
                     return service->authenticate(std::move(token));
@@ -3360,7 +3360,7 @@ addProtectedRoutes(gateway::Router& router,
                 return ExitCode::ConfigurationError;
             }
             asyncFederatedCallback = std::make_unique<
-                authHttp::CoroutineFederatedCallbackAdapter>(
+                authHttp::federated_callback::CoroutineFederatedCallbackAdapter>(
                     *nativeAuthentication, *nativeSessions, *nativeHandler);
             nativeHandler = asyncFederatedCallback.get();
             nativePaths.emplace_back("/auth/federated/callback");
