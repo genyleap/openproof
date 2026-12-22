@@ -10,8 +10,8 @@
 #include <string>
 #include <utility>
 
-#include "coroutine_auth_transaction_store.hpp"
 
+import openproof.storage.postgres.auth_transaction_repository;
 import openproof.foundation;
 import openproof.identity.provider;
 

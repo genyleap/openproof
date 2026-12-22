@@ -12,6 +12,13 @@
  */
 
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
+
 #include <charconv>
 #include <chrono>
 #include <cstdint>
@@ -24,8 +31,12 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_consent_store.hpp"
 
+module openproof.storage.postgres.consent_repository;
+
+import openproof.consent;
+import openproof.foundation;
+import openproof.identity.core;
 import openproof.storage.postgres.async_detail;
 
 import openproof.client;

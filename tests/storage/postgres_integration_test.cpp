@@ -26,13 +26,13 @@
 #include <openssl/core_names.h>
 #include <openssl/bn.h>
 #include "../../src/storage/postgres/coroutine_session_repository.hpp"
-#include "../../src/storage/postgres/coroutine_auth_transaction_store.hpp"
 #include "../../src/storage/postgres/coroutine_startup.hpp"
 #include "../../src/storage/postgres/coroutine_admin_store.hpp"
 #include "../../src/storage/postgres/coroutine_canonical_finalizer.hpp"
-#include "../../src/storage/postgres/coroutine_authorization_audit.hpp"
 #include "../../src/storage/postgres/coroutine_local_proof_verifier.hpp"
 
+import openproof.storage.postgres.auth_transaction_repository;
+import openproof.storage.postgres.authorization_audit;
 import openproof.storage.postgres.recovery_async;
 import openproof.credentials.recovery_async;
 import openproof.foundation;

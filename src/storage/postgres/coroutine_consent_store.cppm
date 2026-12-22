@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_consent_store.hpp
+ * @file        src/storage/postgres/coroutine_consent_store.cppm
  * @brief       Native consent repository.
  *
  * @details
@@ -11,8 +11,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/awaitable.hpp>
 
@@ -20,11 +23,13 @@
 #include <memory>
 #include <vector>
 
+export module openproof.storage.postgres.consent_repository;
+
 import openproof.consent;
 import openproof.foundation;
 import openproof.identity.core;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 /** Bounded native OAuth consent management for a first-party session owner.
  * Callers authenticate the session and validate CSRF before mutations.

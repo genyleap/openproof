@@ -12,6 +12,13 @@
  */
 
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
+
 #include <chrono>
 #include <algorithm>
 #include <charconv>
@@ -22,8 +29,14 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_verification_challenge_store.hpp"
 
+module openproof.storage.postgres.verification_repository;
+
+import openproof.account;
+import openproof.credentials;
+import openproof.foundation;
+import openproof.identity.core;
+import openproof.identity.provider;
 import openproof.storage.postgres.async_detail;
 
 import openproof.security;
