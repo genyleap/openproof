@@ -123,7 +123,14 @@ test("native federated redirect rejects before SQL without exposing a Location h
     path.join(root, "src/authentication/http/coroutine_federated_start_http.cpp"), "utf8"));
   const handler = block(nativeStart,
     "CoroutineFederatedStartAdapter::handleAsync(", null);
-  assert.match(handler, /if \(!started\) co_return denied\(started.error\(\), request\)/);
+  assert.match(handler, /if \(!started\) \{\s*if \(browserErrorRedirect && !connectionTarget\s*&& started\.error\(\)\.code\(\) == foundation::ErrorCode::Unavailable\)\s*co_return browserLoginUnavailable\(std::move\(returnTarget\)\);\s*co_return denied\(started.error\(\), request\);/);
+  const browserError = block(fs.readFileSync(path.join(root,
+    "src/authentication/http/coroutine_federated_start_http.cpp"), "utf8"),
+    "browserLoginUnavailable(std::string returnTarget)",
+    "std::string encoded(");
+  assert.match(browserError, /303,/);
+  assert.match(browserError, /op_login_error=UNAVAILABLE/);
+  assert.match(browserError, /secure\(response\);\s*clearState\(response\);/);
   const providerStart=handler.slice(handler.indexOf("CoroutineFederatedStartAdapter::startPrepared("));
   assert.ok(providerStart.indexOf("if (!started)") <
     providerStart.indexOf('gateway::HttpResponse response{'),
@@ -172,7 +179,10 @@ test("both native federation HTTP legs erase raw request secrets on early denial
     path.join(root, configurations[0][0]), "utf8");
   const nativeHandler = block(source,
     "CoroutineFederatedStartAdapter::handleAsync(", null);
-  assert.match(nativeHandler, /params->size\(\) > 2U/);
+  assert.match(nativeHandler, /const bool loginStart = isStart\(request\)/);
+  assert.match(nativeHandler, /params->size\(\) > \(loginStart \? 3U : 2U\)/);
+  assert.match(nativeHandler, /!\(loginStart && entry\.first == "on_error"\)/);
+  assert.match(nativeHandler, /!validBrowserErrorReturn\(returnTarget\)/);
   assert.match(nativeHandler, /entry\.first != "provider" && entry\.first != "return_to"/);
   assert.ok(nativeHandler.indexOf('entry.first != "provider"') <
     nativeHandler.indexOf("co_await m_authentication->beginAsync("),

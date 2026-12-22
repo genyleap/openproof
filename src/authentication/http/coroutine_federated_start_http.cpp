@@ -219,6 +219,72 @@ void clearState(gateway::HttpResponse& response)
         });
 }
 
+[[nodiscard]] bool validBrowserErrorReturn(std::string_view value)
+{
+    if (!validLocalReturn(value) || value.contains('#')
+        || std::ranges::any_of(value, [](char c) {
+               const auto byte = static_cast<unsigned char>(c);
+               return byte <= 0x20U || byte >= 0x7FU;
+           })) return false;
+
+    const auto question = value.find('?');
+    const auto path = value.substr(0U, question);
+    // A stricter path grammar is required for the opt-in error redirect.
+    // It cannot introduce encoded delimiters or a normalization bypass.
+    if (path.contains("//") || !std::ranges::all_of(path, [](char c) {
+            return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                || (c >= '0' && c <= '9') || c == '/'
+                || c == '-' || c == '_' || c == '.' || c == '~';
+        })) return false;
+    auto segments = path.substr(1U);
+    while (!segments.empty()) {
+        const auto slash = segments.find('/');
+        const auto segment = segments.substr(0U, slash);
+        if (segment == "." || segment == "..") return false;
+        if (slash == std::string_view::npos) break;
+        segments.remove_prefix(slash + 1U);
+    }
+    if (question == std::string_view::npos) return true;
+
+    auto input = value.substr(question + 1U);
+    if (input.empty() || input.back() == '&') return false;
+    Parameters names;
+    while (!input.empty()) {
+        const auto ampersand = input.find('&');
+        const auto field = input.substr(0U, ampersand);
+        const auto equals = field.find('=');
+        if (equals == std::string_view::npos) return false;
+        const auto key = decode(field.substr(0U, equals));
+        if (!key || key->empty() || *key == "op_login_error"
+            || !std::ranges::all_of(*key, [](char c) {
+                   return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                       || (c >= '0' && c <= '9') || c == '-' || c == '_';
+               })
+            || !names.emplace(*key, std::string{}).second) return false;
+        auto encodedValue = field.substr(equals + 1U);
+        for (std::size_t i = 0U; i < encodedValue.size(); ++i) {
+            if (encodedValue[i] != '%') continue;
+            if (i + 2U >= encodedValue.size() || !hexDigit(encodedValue[i + 1U])
+                || !hexDigit(encodedValue[i + 2U])) return false;
+            i += 2U;
+        }
+        if (ampersand == std::string_view::npos) break;
+        input.remove_prefix(ampersand + 1U);
+    }
+    return true;
+}
+
+[[nodiscard]] gateway::HttpResponse browserLoginUnavailable(std::string returnTarget)
+{
+    returnTarget += returnTarget.contains('?') ? "&op_login_error=UNAVAILABLE"
+                                                : "?op_login_error=UNAVAILABLE";
+    gateway::HttpResponse response{
+        303, gateway::Headers{{"location", std::move(returnTarget)}}, {}};
+    secure(response);
+    clearState(response);
+    return response;
+}
+
 [[nodiscard]] std::string encoded(std::string_view source)
 {
     return foundation::toBase64Url(
@@ -338,9 +404,12 @@ CoroutineFederatedStartAdapter::handleAsync(gateway::HttpRequest request)
     }
     const auto params = query(request);
     // Purpose comes from the route, not a caller-supplied query field.
-    if (!params || params->size() > 2U
-        || std::ranges::any_of(*params, [](const auto& entry) {
-            return entry.first != "provider" && entry.first != "return_to";
+    // Only ordinary login may explicitly opt in to a presentation redirect.
+    const bool loginStart = isStart(request);
+    if (!params || params->size() > (loginStart ? 3U : 2U)
+        || std::ranges::any_of(*params, [loginStart](const auto& entry) {
+            return entry.first != "provider" && entry.first != "return_to"
+                && !(loginStart && entry.first == "on_error");
         })) {
         co_return denied(foundation::Error{foundation::ErrorCode::InvalidArgument}, request);
     }
@@ -353,6 +422,13 @@ CoroutineFederatedStartAdapter::handleAsync(gateway::HttpRequest request)
     const std::string returnTarget = redirect == params->end()
         ? "/" : redirect->second;
     if (!validLocalReturn(returnTarget)) {
+        co_return denied(foundation::Error{foundation::ErrorCode::InvalidArgument}, request);
+    }
+    const auto onError = params->find("on_error");
+    const bool browserErrorRedirect = loginStart && onError != params->end();
+    if (browserErrorRedirect
+        && (onError->second != "return_to" || redirect == params->end()
+            || !validBrowserErrorReturn(returnTarget))) {
         co_return denied(foundation::Error{foundation::ErrorCode::InvalidArgument}, request);
     }
     std::optional<identity::core::IdentityId> target;
@@ -391,12 +467,13 @@ CoroutineFederatedStartAdapter::handleAsync(gateway::HttpRequest request)
         }
     }
     co_return co_await startPrepared(std::move(request),idp::ProviderId{provider->second},
-        returnTarget,std::move(target));
+        returnTarget,std::move(target),browserErrorRedirect);
 }
 
 asio::awaitable<gateway::HttpResponse>
 CoroutineFederatedStartAdapter::startPrepared(gateway::HttpRequest request,idp::ProviderId providerId,
-    std::string returnTarget,std::optional<identity::core::IdentityId> connectionTarget)
+    std::string returnTarget,std::optional<identity::core::IdentityId> connectionTarget,
+    bool browserErrorRedirect)
 {
     SensitiveFederatedStartRequestGuard wipeRequestOnExit{request};
     auto* implementation = m_providers->find(providerId);
@@ -434,9 +511,16 @@ CoroutineFederatedStartAdapter::startPrepared(gateway::HttpRequest request,idp::
             started = co_await m_authentication->beginAsync(
                 std::move(begin), binding.value(), request.correlation());
     } catch (...) {
+        if (browserErrorRedirect && !connectionTarget)
+            co_return browserLoginUnavailable(std::move(returnTarget));
         co_return denied(foundation::Error{foundation::ErrorCode::Unavailable}, request);
     }
-    if (!started) co_return denied(started.error(), request);
+    if (!started) {
+        if (browserErrorRedirect && !connectionTarget
+            && started.error().code() == foundation::ErrorCode::Unavailable)
+            co_return browserLoginUnavailable(std::move(returnTarget));
+        co_return denied(started.error(), request);
+    }
 
     const auto found = started->challenge().parameters().find("authorization_url");
     if (found == started->challenge().parameters().end()

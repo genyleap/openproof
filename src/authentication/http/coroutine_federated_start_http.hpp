@@ -54,7 +54,8 @@ public:
 private:
     [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse> startPrepared(
         gateway::HttpRequest request, identity::provider::ProviderId provider,
-        std::string returnTarget, std::optional<identity::core::IdentityId> connectionTarget);
+        std::string returnTarget, std::optional<identity::core::IdentityId> connectionTarget,
+        bool browserErrorRedirect = false);
     [[nodiscard]] boost::asio::awaitable<gateway::HttpResponse> issueHandoff(gateway::HttpRequest request);
     AuthenticationService* m_authentication;
     identity::provider::ProviderRegistry* m_providers;

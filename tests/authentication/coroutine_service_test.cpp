@@ -1065,6 +1065,125 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedStartUsesNativeProviderNoSyncF
     EXPECT_EQ(fallback.asyncCalls, 0);
 }
 
+namespace {
+class BrowserErrorTransactionStore final : public idp::AuthenticationTransactionStore,
+    public idp::CoroutineAuthenticationTransactionStore {
+public:
+    [[nodiscard]] fnd::Status begin(idp::AuthenticationTransaction) override
+    { return fnd::fail(fnd::ErrorCode::Unavailable); }
+
+    [[nodiscard]] fnd::Result<idp::AuthenticationTransaction>
+    consume(const idp::TransactionId&, const fnd::SecretString&,
+            const idp::BindingDigest&, fnd::Instant) override
+    { return fnd::fail(fnd::ErrorCode::Unavailable); }
+
+    [[nodiscard]] fnd::Result<std::optional<idp::AuthenticationTransaction>>
+    find(const idp::TransactionId& id) const override
+    { return m_transactions.find(id); }
+
+    [[nodiscard]] std::size_t purgeExpired(fnd::Instant now) override
+    { return m_transactions.purgeExpired(now); }
+
+    [[nodiscard]] std::size_t size() const override { return m_transactions.size(); }
+
+    [[nodiscard]] asio::awaitable<fnd::Status>
+    beginAsync(idp::AuthenticationTransaction transaction) override
+    {
+        if (failure) co_return fnd::fail(*failure);
+        co_return co_await m_transactions.beginAsync(std::move(transaction));
+    }
+
+    [[nodiscard]] asio::awaitable<fnd::Result<idp::AuthenticationTransaction>>
+    consumeAsync(idp::TransactionId id, fnd::SecretString nonce,
+                 idp::BindingDigest binding, fnd::Instant now) override
+    {
+        co_return co_await m_transactions.consumeAsync(
+            std::move(id), std::move(nonce), std::move(binding), now);
+    }
+    std::optional<fnd::ErrorCode> failure;
+private:
+    idp::InMemoryAuthenticationTransactionStore m_transactions;
+};
+} // namespace
+
+TEST(TrustedAuthenticationCoroutineTest, FederatedStartOptInBrowserUnavailableReturn)
+{
+    Fixture fixture;
+    BrowserErrorTransactionStore transactions;
+    auth::AuthenticationService service{
+        fixture.providers, transactions, fixture.identities, fixture.clock, std::move(fixture.policy),
+        kLifetime, nullptr, {}, nullptr, &fixture.nativeCanonical};
+    auto limiter = openproof::gateway::TokenBucketRateLimiter::create(
+        fixture.clock, 100.0, 100.0, 100U);
+    ASSERT_TRUE(limiter);
+    FederatedNoFallback fallback;
+    int authenticationCalls{};
+    auth::http::CoroutineFederatedStartAdapter adapter{
+        service, fixture.providers, limiter.value(), fallback,
+        [&](fnd::SecretString) -> asio::awaitable<fnd::Result<openproof::session::Session>> {
+            ++authenticationCalls;
+            co_return fnd::fail(fnd::ErrorCode::AuthenticationRequired);
+        }};
+    transactions.failure = fnd::ErrorCode::Unavailable;
+    const auto start = [&](std::string target) {
+        return invokeFederated(adapter, makeFederatedStart(std::move(target)));
+    };
+    const auto api = start(
+        "/auth/federated/start?provider=async-test&return_to=%2Faccount");
+    EXPECT_EQ(api.status(), 503);
+    EXPECT_FALSE(api.headers().contains("location"));
+    EXPECT_EQ(api.headers().at("content-type"), "application/json");
+    const auto browser = start(
+        "/auth/federated/start?provider=async-test&return_to=%2Faccount%3Flang%3Dfa&on_error=return_to");
+    ASSERT_EQ(browser.status(), 303);
+    EXPECT_EQ(browser.headers().at("location"), "/account?lang=fa&op_login_error=UNAVAILABLE");
+    EXPECT_EQ(browser.headers().at("cache-control"), "no-store");
+    EXPECT_EQ(browser.headers().at("referrer-policy"), "no-referrer");
+    EXPECT_EQ(browser.headers().at("set-cookie"), api.headers().at("set-cookie"));
+    EXPECT_EQ(browser.repeatedHeaders().size(), 5U);
+    EXPECT_EQ(browser.repeatedHeaders(), api.repeatedHeaders());
+    EXPECT_EQ(transactions.size(), 0U);
+
+    const int before = fixture.coroutineProvider->nativeBeginCalls;
+    for (const auto malformed : {
+            "/auth/federated/start?provider=async-test&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2Faccount&on_error=other",
+            "/auth/federated/start?provider=async-test&return_to=https%3A%2F%2Fevil.test&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2F%2Fevil.test&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2F%5Cevil.test&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2Faccount%2F..%2Fother&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2Faccount%3Flang%3Dfa%26lang%3Den&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2F%252Fevil.test&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2Faccount%23fragment&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2Faccount%3Fop_login_error%3Dother&on_error=return_to",
+            "/auth/federated/start?provider=async-test&return_to=%2Faccount%3F%256Fp_login_error%3Dother&on_error=return_to",
+            "/account/connections/start?provider=async-test&return_to=%2Faccount&on_error=return_to"}) {
+        auto denied = start(malformed);
+        EXPECT_EQ(denied.status(), 400) << malformed;
+        EXPECT_FALSE(denied.headers().contains("location")) << malformed;
+    }
+    EXPECT_EQ(fixture.coroutineProvider->nativeBeginCalls, before);
+    EXPECT_EQ(authenticationCalls, 0);
+    EXPECT_EQ(transactions.size(), 0U);
+
+    transactions.failure = fnd::ErrorCode::AuthenticationFailed;
+    const auto rejected = start(
+        "/auth/federated/start?provider=async-test&return_to=%2Faccount&on_error=return_to");
+    EXPECT_GE(rejected.status(), 400);
+    EXPECT_FALSE(rejected.headers().contains("location"));
+    EXPECT_EQ(transactions.size(), 0U);
+
+    transactions.failure.reset();
+    const auto success = start(
+        "/auth/federated/start?provider=async-test&return_to=%2Faccount&on_error=return_to");
+    ASSERT_EQ(success.status(), 302);
+    EXPECT_EQ(success.headers().at("location"), "https://example.test/authorize");
+    EXPECT_EQ(transactions.size(), 1U);
+    EXPECT_EQ(fixture.coroutineProvider->syncCalls, 0);
+    EXPECT_EQ(fallback.syncCalls, 0);
+    EXPECT_EQ(fallback.asyncCalls, 0);
+}
+
 TEST(TrustedAuthenticationCoroutineTest, FederatedStartRejectsInvalidQueryAndLegacyProvider)
 {
     Fixture fixture{false};

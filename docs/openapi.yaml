@@ -856,12 +856,25 @@ paths:
       parameters:
         - {name: provider, in: query, required: true, schema: {type: string, maxLength: 128}}
         - {name: return_to, in: query, required: false, description: Local absolute path only., schema: {type: string, default: /}}
+        - name: on_error
+          in: query
+          required: false
+          description: Native browser login only. Explicitly opt in to a same-origin return on transaction unavailability; an explicit validated return_to is required. Not supported by account connection ceremonies.
+          schema: {type: string, enum: [return_to]}
       responses:
         "302":
           description: Redirect to the upstream provider and set bound ceremony cookies.
           headers:
             Location: {schema: {type: string, format: uri}}
             Set-Cookie: {schema: {type: string}}
+        "303":
+          description: Opt-in browser return on unavailable authentication startup only. The validated local target receives the fixed op_login_error=UNAVAILABLE marker; no authentication session is issued.
+          headers:
+            Location: {schema: {type: string}}
+            Cache-Control: {schema: {type: string, enum: [no-store]}}
+            Set-Cookie: {schema: {type: string}}
+        "400": {$ref: "#/components/responses/Error"}
+        "503": {$ref: "#/components/responses/Error"}
   /auth/federated/callback:
     get:
       tags: [Federation]

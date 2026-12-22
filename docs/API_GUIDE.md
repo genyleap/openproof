@@ -130,6 +130,16 @@ Farcaster or Ethereum wallet authentication. For a redirect provider, navigate t
 /auth/federated/start?provider=google&return_to=%2Foauth%2Fauthorize%3F...
 ```
 
+For an application-owned login page, native federated login can optionally
+include `on_error=return_to` with an explicit, validated same-origin absolute
+path in `return_to`. When authentication startup is unavailable, this returns
+303 to that path with the fixed `op_login_error=UNAVAILABLE` query marker,
+clears the ceremony cookies, and sets no-store. The application should display a
+localized retry message and remove the marker from its URL. No session is issued
+on this response; an ordinary successful start still returns 302 to the provider.
+Without the opt-in, unavailable startup retains the JSON 503 response. Other
+failures remain errors and connection ceremonies do not support this opt-in.
+
 The callback is `/auth/federated/callback`; upstream consoles must register the
 exact public callback URI.
 
