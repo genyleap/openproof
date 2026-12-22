@@ -8,7 +8,10 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include "coroutine_local_provider.hpp"
+import openproof.provider.local.async;
+import openproof.provider.local;
+import openproof.identity.provider;
+import openproof.foundation;
 
 namespace {
 

@@ -22,8 +22,8 @@
 #include <string_view>
 #include <utility>
 #include "coroutine_local_credential_store.hpp"
-#include "bounded_password_executor.hpp"
 
+import openproof.credentials.password_executor;
 import openproof.storage.postgres.async_detail;
 
 namespace openproof::storage::postgres {

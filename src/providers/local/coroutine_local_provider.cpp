@@ -11,11 +11,22 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+
 #include <boost/asio/awaitable.hpp>
 #include <optional>
 #include <string>
 #include <utility>
-#include "coroutine_local_provider.hpp"
+
+module openproof.provider.local.async;
+
+import openproof.foundation;
+import openproof.identity.provider;
+import openproof.provider.local;
 
 import openproof.security;
 

@@ -15,10 +15,11 @@
 #pragma once
 #include <boost/asio/awaitable.hpp>
 #include <optional>
-#include "coroutine_local_provider.hpp"
 #include "coroutine_local_credential_store.hpp"
-#include "bounded_password_executor.hpp"
 
+import openproof.credentials.password_executor;
+import openproof.provider.local.async;
+import openproof.provider.local;
 import openproof.security;
 
 namespace openproof::storage::postgres {

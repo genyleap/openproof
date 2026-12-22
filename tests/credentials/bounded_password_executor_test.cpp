@@ -7,8 +7,8 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include "bounded_password_executor.hpp"
 
+import openproof.credentials.password_executor;
 import openproof.credentials;
 import openproof.foundation;
 
