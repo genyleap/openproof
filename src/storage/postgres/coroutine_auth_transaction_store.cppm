@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_auth_transaction_store.hpp
+ * @file        src/storage/postgres/coroutine_auth_transaction_store.cppm
  * @brief       Native authentication transaction repository.
  *
  * @details
@@ -11,8 +11,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/awaitable.hpp>
 
@@ -22,10 +25,12 @@
 #include <string>
 #include <vector>
 
+export module openproof.storage.postgres.auth_transaction_repository;
+
 import openproof.foundation;
 import openproof.identity.provider;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 // Opt-in native PostgreSQL transaction repository for trusted asynchronous
 // authentication coordination. The legacy sync API fails closed; it MUST NOT

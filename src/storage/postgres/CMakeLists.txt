@@ -187,19 +187,15 @@ endif()
 # Provider-neutral opt-in authentication transaction store backed by the
 # native socket-driven libpq pool. The synchronous transaction interface is
 # implemented only as fail-closed compatibility (never blocks the reactor).
-add_library(openproof_postgres_async_auth_repository STATIC
-    coroutine_auth_transaction_store.cpp)
-target_compile_features(openproof_postgres_async_auth_repository PUBLIC cxx_std_26)
+openproof_add_module(openproof_postgres_async_auth_repository
+    MODULES coroutine_auth_transaction_store.cppm
+    SOURCES coroutine_auth_transaction_store.cpp
+    LINK_PUBLIC openproof_postgres_async_io openproof_identity_provider
+    openproof_foundation openproof_security Boost::headers
+)
 target_include_directories(openproof_postgres_async_auth_repository PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
-set_target_properties(openproof_postgres_async_auth_repository PROPERTIES
-    CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
-target_compile_definitions(openproof_postgres_async_auth_repository PRIVATE
-    BOOST_HAS_LONG_LONG=1)
-target_link_libraries(openproof_postgres_async_auth_repository PUBLIC
-    openproof_postgres_async_io openproof_identity_provider
-    openproof_foundation openproof_security Boost::headers
-    PRIVATE openproof_compile_options)
+target_compile_definitions(openproof_postgres_async_auth_repository PRIVATE BOOST_HAS_LONG_LONG=1)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(coroutine_auth_transaction_store.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-inline")
@@ -209,58 +205,51 @@ endif()
 # Canonical identity/profile finalization over the already bounded native
 # libpq pool. This is an opt-in adapter for pre-linked identities; production
 # HTTP composition is unchanged until integration acceptance passes.
-add_library(openproof_postgres_async_canonical STATIC
-    coroutine_canonical_finalizer.cpp
+openproof_add_module(openproof_postgres_async_canonical
+    MODULES coroutine_authorization_audit.cppm
+    SOURCES coroutine_canonical_finalizer.cpp
     coroutine_authorization_audit.cpp
-    coroutine_admin_store.cpp)
-target_compile_features(openproof_postgres_async_canonical PUBLIC cxx_std_26)
-target_include_directories(openproof_postgres_async_canonical PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${PROJECT_SOURCE_DIR}/src/credentials")
-set_target_properties(openproof_postgres_async_canonical PROPERTIES
-    CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
-target_compile_definitions(openproof_postgres_async_canonical PRIVATE
-    BOOST_HAS_LONG_LONG=1)
-target_link_libraries(openproof_postgres_async_canonical PUBLIC
-    openproof_postgres_async_io openproof_authentication
+    coroutine_admin_store.cpp
+    LINK_PUBLIC openproof_postgres_async_io openproof_authentication
     openproof_postgres_async_repository
     openproof_identity_core openproof_identity_provider
     openproof_identity_profile openproof_organization openproof_policy openproof_session
     openproof_administration openproof_audit openproof_security openproof_credentials_async
     openproof_oauth openproof_client openproof_application openproof_resource openproof_provider_passkey
     openproof_enterprise_scim openproof_evidence openproof_evidence_verifiers openproof_foundation Boost::headers
-    PRIVATE openproof_compile_options)
+)
+target_include_directories(openproof_postgres_async_canonical PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${PROJECT_SOURCE_DIR}/src/credentials")
+target_compile_definitions(openproof_postgres_async_canonical PRIVATE BOOST_HAS_LONG_LONG=1)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(coroutine_canonical_finalizer.cpp coroutine_authorization_audit.cpp coroutine_admin_store.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-inline")
 endif()
 
-add_library(openproof_postgres_async_consent STATIC coroutine_consent_store.cpp)
-target_compile_features(openproof_postgres_async_consent PUBLIC cxx_std_26)
-target_include_directories(openproof_postgres_async_consent PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-set_target_properties(openproof_postgres_async_consent PROPERTIES
-    CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
-target_compile_definitions(openproof_postgres_async_consent PRIVATE BOOST_HAS_LONG_LONG=1)
-target_link_libraries(openproof_postgres_async_consent PUBLIC
-    openproof_postgres_async_io openproof_consent openproof_client
+openproof_add_module(openproof_postgres_async_consent
+    MODULES coroutine_consent_store.cppm
+    SOURCES coroutine_consent_store.cpp
+    LINK_PUBLIC openproof_postgres_async_io openproof_consent openproof_client
     openproof_identity_core openproof_foundation Boost::headers
-    PRIVATE openproof_compile_options)
+)
+target_include_directories(openproof_postgres_async_consent PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(openproof_postgres_async_consent PRIVATE BOOST_HAS_LONG_LONG=1)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(coroutine_consent_store.cpp PROPERTIES COMPILE_OPTIONS "-fno-inline")
 endif()
 
 # Native account verification persistence has no synchronous repository dependency.
-add_library(openproof_postgres_async_verification STATIC
-    coroutine_verification_challenge_store.cpp)
-target_compile_features(openproof_postgres_async_verification PUBLIC cxx_std_26)
+openproof_add_module(openproof_postgres_async_verification
+    MODULES coroutine_verification_challenge_store.cppm
+    SOURCES coroutine_verification_challenge_store.cpp
+    LINK_PUBLIC openproof_postgres_async_io openproof_account openproof_identity_core
+    openproof_credentials openproof_security openproof_foundation Boost::headers
+)
 target_include_directories(openproof_postgres_async_verification PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
-set_target_properties(openproof_postgres_async_verification PROPERTIES
-    CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_compile_definitions(openproof_postgres_async_verification PRIVATE BOOST_HAS_LONG_LONG=1)
-target_link_libraries(openproof_postgres_async_verification PUBLIC
-    openproof_postgres_async_io openproof_account openproof_identity_core
-    openproof_credentials openproof_security openproof_foundation Boost::headers PRIVATE openproof_compile_options)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(coroutine_verification_challenge_store.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-inline")

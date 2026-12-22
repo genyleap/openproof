@@ -24,15 +24,15 @@
 #include <utility>
 #include <unistd.h>
 
-#include "coroutine_auth_transaction_store.hpp"
 #include "coroutine_canonical_finalizer.hpp"
-#include "coroutine_consent_store.hpp"
 #include "coroutine_session_authenticator.hpp"
-#include "coroutine_authorization_audit.hpp"
-#include "coroutine_verification_challenge_store.hpp"
 #include "coroutine_local_credential_store.hpp"
 #include "coroutine_local_proof_verifier.hpp"
 
+import openproof.storage.postgres.auth_transaction_repository;
+import openproof.storage.postgres.consent_repository;
+import openproof.storage.postgres.authorization_audit;
+import openproof.storage.postgres.verification_repository;
 import openproof.storage.postgres.recovery_async;
 import openproof.credentials.recovery_async;
 import openproof.storage.postgres.async_detail;

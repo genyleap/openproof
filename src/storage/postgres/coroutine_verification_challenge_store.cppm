@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_verification_challenge_store.hpp
+ * @file        src/storage/postgres/coroutine_verification_challenge_store.cppm
  * @brief       Native verification challenge store.
  *
  * @details
@@ -11,8 +11,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/awaitable.hpp>
 
@@ -22,13 +25,15 @@
 #include <string>
 #include <utility>
 
+export module openproof.storage.postgres.verification_repository;
+
 import openproof.account;
 import openproof.credentials;
 import openproof.foundation;
 import openproof.identity.core;
 import openproof.identity.provider;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 /** Tenant-bound native challenge persistence and pending signup provisioning.
  * No plaintext password or raw verification secret is supplied to SQL.
