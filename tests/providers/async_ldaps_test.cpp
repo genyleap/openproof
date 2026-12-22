@@ -1,4 +1,7 @@
 #include <gtest/gtest.h>
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
 
@@ -7,7 +10,6 @@
 #include <openssl/x509.h>
 #include <openssl/x509v3.h>
 
-#include "async_ldaps.hpp"
 
 #include <algorithm>
 #include <array>
@@ -25,6 +27,8 @@
 #include <vector>
 
 #include <unistd.h>
+
+import openproof.provider.transport.ldaps;
 
 namespace {
 

@@ -423,6 +423,7 @@ gtest_discover_tests(openproof_github_coroutine_tests
 add_executable(openproof_provider_async_ldaps_tests
     providers/async_ldaps_test.cpp)
 target_compile_features(openproof_provider_async_ldaps_tests PRIVATE cxx_std_26)
+set_target_properties(openproof_provider_async_ldaps_tests PROPERTIES CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF)
 target_include_directories(openproof_provider_async_ldaps_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/src/providers/enterprise"
     "${googletest_SOURCE_DIR}/googletest/include")
@@ -496,6 +497,7 @@ gtest_discover_tests(openproof_ldap_native_only_tests
 add_executable(openproof_provider_async_https_tests
     providers/async_https_test.cpp)
 target_compile_features(openproof_provider_async_https_tests PRIVATE cxx_std_26)
+set_target_properties(openproof_provider_async_https_tests PROPERTIES CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF)
 target_include_directories(openproof_provider_async_https_tests PRIVATE
     "${PROJECT_SOURCE_DIR}/src/providers/http"
     "${googletest_SOURCE_DIR}/googletest/include")

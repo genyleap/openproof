@@ -57,18 +57,17 @@ endif()
 
 # Direct native LDAPv3 simple bind/search over Asio TLS. No libldap
 # synchronous connect, DNS, TLS handshake, bind or search on its executor.
-# Keep the transport separate from named C++ modules for GCC 16 ABI hygiene.
-add_library(openproof_provider_async_ldaps STATIC async_ldaps.cpp)
-target_compile_features(openproof_provider_async_ldaps PUBLIC cxx_std_26)
+# Keep external TLS/Asio declarations global and the thread-context
+# instantiation ordinary for GCC 16 ABI hygiene; the transport owns a named module.
+openproof_add_module(openproof_provider_async_ldaps
+    MODULES async_ldaps.cppm
+    SOURCES async_ldaps.cpp
+        ${PROJECT_SOURCE_DIR}/src/gateway/asio_thread_context.cpp
+    LINK_PUBLIC Boost::headers OpenSSL::SSL OpenSSL::Crypto
+)
 target_include_directories(openproof_provider_async_ldaps PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(openproof_provider_async_ldaps PUBLIC
-    Boost::headers OpenSSL::SSL OpenSSL::Crypto
-    PRIVATE openproof_compile_options)
-target_compile_definitions(openproof_provider_async_ldaps PRIVATE
-    BOOST_HAS_LONG_LONG=1)
-set_target_properties(openproof_provider_async_ldaps PROPERTIES
-    POSITION_INDEPENDENT_CODE ON)
+target_compile_definitions(openproof_provider_async_ldaps PRIVATE BOOST_HAS_LONG_LONG=1)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(async_ldaps.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-inline")

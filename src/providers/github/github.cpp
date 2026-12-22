@@ -13,6 +13,8 @@
 
 module;
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+
 #include <algorithm>
 #include <charconv>
 #include <chrono>
@@ -40,9 +42,11 @@ module;
 #include <boost/json.hpp>
 #include <openssl/ssl.h>
 
-#include "../http/async_https.hpp"
+#include <boost/asio/awaitable.hpp>
 
 module openproof.provider.github;
+
+import openproof.provider.transport.https;
 
 import openproof.security;
 import openproof.provider.github.validation;

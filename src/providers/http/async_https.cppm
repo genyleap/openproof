@@ -1,5 +1,5 @@
 /*!
- * @file        src/providers/http/async_https.hpp
+ * @file        src/providers/http/async_https.cppm
  * @brief       Asynchronous HTTPS provider transport.
  *
  * @details
@@ -11,7 +11,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/ssl/context.hpp>
@@ -24,7 +28,9 @@
 #include <utility>
 #include <vector>
 
-namespace openproof::provider::http::async_detail {
+export module openproof.provider.transport.https;
+
+export namespace openproof::provider::http::async_detail {
 
 struct HttpsRequest final {
     enum class Method { Get, Post };

@@ -58,9 +58,10 @@ module;
 #include <openssl/x509.h>
 #include <zlib.h>
 
-#include "async_ldaps.hpp"
 
 module openproof.provider.enterprise;
+
+import openproof.provider.transport.ldaps;
 
 import openproof.provider.enterprise.presentation;
 

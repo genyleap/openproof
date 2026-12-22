@@ -12,8 +12,12 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
 #include "../../gateway/asio_service_ids_extern.hpp"
-#include "async_ldaps.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
 
 #include <boost/asio.hpp>
 #include <boost/asio/cancel_after.hpp>
@@ -37,6 +41,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+module openproof.provider.transport.ldaps;
 
 namespace openproof::provider::enterprise::async_detail {
 
