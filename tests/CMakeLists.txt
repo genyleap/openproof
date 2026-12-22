@@ -262,6 +262,23 @@ gtest_discover_tests(openproof_native_provider_catalog_tests
     DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120
     PROPERTIES LABELS "authentication;coroutines;gateway")
 
+# Startup and offline rotation boundaries reject invalid inputs before SQL.
+add_executable(openproof_postgres_startup_boundary_tests storage/postgres_startup_boundary_test.cpp)
+target_compile_features(openproof_postgres_startup_boundary_tests PRIVATE cxx_std_26)
+target_compile_definitions(openproof_postgres_startup_boundary_tests PRIVATE BOOST_HAS_LONG_LONG=1)
+set_target_properties(openproof_postgres_startup_boundary_tests PROPERTIES
+    CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF)
+target_link_libraries(openproof_postgres_startup_boundary_tests PRIVATE
+    openproof_postgres_async_startup openproof_foundation openproof_security
+    Boost::headers GTest::gtest_main openproof_test_compile_options)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
+    target_link_options(openproof_postgres_startup_boundary_tests PRIVATE -static-libstdc++ -static-libgcc)
+endif()
+gtest_discover_tests(openproof_postgres_startup_boundary_tests
+    TEST_PREFIX "NativePostgresStartup."
+    DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 120
+    PROPERTIES LABELS "postgres;async;startup;security")
+
 # Direct C++ module boundary test for the native PostgreSQL session adapter.
 # This intentionally links the real domain module, not a duplicate model.
 add_executable(openproof_postgres_domain_tests

@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_startup.hpp
+ * @file        src/storage/postgres/coroutine_startup.cppm
  * @brief       Native PostgreSQL startup preflight.
  *
  * @details
@@ -12,16 +12,21 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
 #include <cstddef>
 #include <filesystem>
-#include <boost/asio/awaitable.hpp>
+
+export module openproof.storage.postgres.startup;
 
 import openproof.foundation;
 import openproof.security;
 import openproof.identity.core;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 struct NativeMigrationReport final {
     std::size_t applied{};

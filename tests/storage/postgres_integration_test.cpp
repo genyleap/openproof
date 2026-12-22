@@ -26,9 +26,9 @@
 #include <openssl/core_names.h>
 #include <openssl/bn.h>
 #include "../../src/storage/postgres/coroutine_session_repository.hpp"
-#include "../../src/storage/postgres/coroutine_startup.hpp"
 #include "../../src/storage/postgres/coroutine_canonical_finalizer.hpp"
 
+import openproof.storage.postgres.startup;
 import openproof.storage.postgres.local_proof_verifier;
 import openproof.storage.postgres.administration_store;
 import openproof.storage.postgres.local_credential_store;

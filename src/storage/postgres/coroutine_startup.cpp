@@ -12,7 +12,12 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
 #include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/use_future.hpp>
@@ -27,8 +32,12 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "coroutine_startup.hpp"
 
+module openproof.storage.postgres.startup;
+
+import openproof.foundation;
+import openproof.security;
+import openproof.identity.core;
 import openproof.storage.postgres.async_detail;
 
 import openproof.storage.migration_package;
