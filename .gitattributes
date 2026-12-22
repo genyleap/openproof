@@ -16,3 +16,7 @@ docs/** linguist-documentation
 vendor/** linguist-vendored
 third_party/** linguist-vendored
 generated/** linguist-generated
+
+# Audited ABI bridge bytes are pinned by the header-boundary release gate.
+src/gateway/asio_service_ids_extern.hpp text eol=lf
+src/gateway/asio_thread_context_extern.hpp text eol=lf

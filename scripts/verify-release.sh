@@ -104,10 +104,11 @@ grep -q "identity_id:v.identity_id,subject:v.subject" \
     "${ROOT_DIR}/src/application/http/http.cpp" \
     || fail "admin console local-member form omits identity_id"
 
-# Production source remains modules-only.
-if find "${ROOT_DIR}/src" "${ROOT_DIR}/sdk/cpp" -type f \( -name '*.h' -o -name '*.hpp' \) -print -quit | grep -q .; then
-    fail "classic C/C++ header found in project-owned source"
-fi
+# Production source remains named-module-first. The checker allows only
+# exact audited third-party explicit-instantiation bridges (MOD-007/008),
+# and rejects other project headers (MOD-001/009) including modified bridges.
+python3 "${ROOT_DIR}/scripts/test-verify-header-boundaries.py"
+python3 "${ROOT_DIR}/scripts/verify-header-boundaries.py"
 
 # GCC 16.1 production qualification deliberately avoids the experimental
 # Contracts front-end. Internal fail-closed invariants use foundation::requireInvariant.
