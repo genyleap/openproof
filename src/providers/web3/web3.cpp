@@ -13,6 +13,8 @@
 
 module;
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -31,7 +33,7 @@ module;
 #include <utility>
 #include <vector>
 
-#include "../http/async_https.hpp"
+#include <boost/asio/ssl/context.hpp>
 #include <boost/asio/detail/call_stack.hpp>
 #include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
@@ -41,6 +43,8 @@ module;
 #include <openssl/obj_mac.h>
 
 module openproof.provider.web3;
+
+import openproof.provider.transport.https;
 
 import openproof.security;
 

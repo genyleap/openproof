@@ -1,5 +1,5 @@
 /*!
- * @file        src/providers/enterprise/async_ldaps.hpp
+ * @file        src/providers/enterprise/async_ldaps.cppm
  * @brief       Asynchronous LDAPS transport.
  *
  * @details
@@ -12,7 +12,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 
 #include <boost/asio/awaitable.hpp>
 
@@ -23,7 +27,9 @@
 #include <string>
 #include <string_view>
 
-namespace openproof::provider::enterprise::async_detail {
+export module openproof.provider.transport.ldaps;
+
+export namespace openproof::provider::enterprise::async_detail {
 
 // Passwords are heap-owned so transferring a coroutine request cannot leave
 // a moved-from small-string-optimized plaintext copy in the caller's frame.
