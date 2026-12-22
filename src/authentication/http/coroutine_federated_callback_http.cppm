@@ -1,5 +1,5 @@
 /*!
- * @file        src/authentication/http/coroutine_federated_callback_http.hpp
+ * @file        src/authentication/http/coroutine_federated_callback_http.cppm
  * @brief       Native federated authentication callbacks.
  *
  * @details
@@ -12,18 +12,24 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+
 
 // Native OAuth2 browser callback. This adapter never falls back to blocking
 // provider, canonical identity or session repositories on the reactor.
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
+
+export module openproof.authentication.http.federated_callback;
 
 import openproof.authentication;
 import openproof.gateway;
 import openproof.gateway.http;
 import openproof.session;
 
-namespace openproof::authentication::http {
+export namespace openproof::authentication::http::federated_callback {
 
 class CoroutineFederatedCallbackAdapter final
     : public gateway::http::CoroutineHttpHandler {
@@ -46,4 +52,4 @@ private:
     gateway::http::CoroutineHttpHandler* m_fallback;
 };
 
-} // namespace openproof::authentication::http
+} // namespace openproof::authentication::http::federated_callback

@@ -15,10 +15,10 @@
 #include <utility>
 #include <vector>
 
-#include "../../src/authentication/http/coroutine_federated_start_http.hpp"
-#include "../../src/authentication/http/coroutine_federated_callback_http.hpp"
 
 import openproof.authentication;
+import openproof.authentication.http.federated_start;
+import openproof.authentication.http.federated_callback;
 import openproof.foundation;
 import openproof.gateway;
 import openproof.gateway.http;
@@ -1016,7 +1016,7 @@ public:
 // an owned optional and an awaitable<void> instead.
 
 asio::awaitable<void> collectFederatedResponse(
-    auth::http::CoroutineFederatedStartAdapter& adapter,
+    auth::http::federated_start::CoroutineFederatedStartAdapter& adapter,
     openproof::gateway::HttpRequest request,
     std::optional<openproof::gateway::HttpResponse>& result)
 {
@@ -1025,7 +1025,7 @@ asio::awaitable<void> collectFederatedResponse(
 }
 
 [[nodiscard]] openproof::gateway::HttpResponse invokeFederated(
-    auth::http::CoroutineFederatedStartAdapter& adapter,
+    auth::http::federated_start::CoroutineFederatedStartAdapter& adapter,
     openproof::gateway::HttpRequest request)
 {
     asio::io_context io;
@@ -1047,7 +1047,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedStartUsesNativeProviderNoSyncF
         fixture.clock, 100.0, 100.0, 100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter adapter{
+    auth::http::federated_start::CoroutineFederatedStartAdapter adapter{
         service, fixture.providers, limiter.value(), fallback};
     auto request = makeFederatedStart(
         "/auth/federated/start?provider=async-test&return_to=%2Faccount");
@@ -1118,7 +1118,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedStartOptInBrowserUnavailableRe
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
     int authenticationCalls{};
-    auth::http::CoroutineFederatedStartAdapter adapter{
+    auth::http::federated_start::CoroutineFederatedStartAdapter adapter{
         service, fixture.providers, limiter.value(), fallback,
         [&](fnd::SecretString) -> asio::awaitable<fnd::Result<openproof::session::Session>> {
             ++authenticationCalls;
@@ -1192,7 +1192,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedStartRejectsInvalidQueryAndLeg
         fixture.clock, 100.0, 100.0, 100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter adapter{
+    auth::http::federated_start::CoroutineFederatedStartAdapter adapter{
         service, fixture.providers, limiter.value(), fallback};
     EXPECT_EQ(adapter.handle(makeFederatedStart(
         "/auth/federated/start?provider=async-test")).status(), 503);
@@ -1221,7 +1221,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedStartUnsafeRedirectDoesNotPers
         fixture.clock, 100.0, 100.0, 100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter adapter{
+    auth::http::federated_start::CoroutineFederatedStartAdapter adapter{
         service, fixture.providers, limiter.value(), fallback};
 
     // A connection or callback intent must not silently become an ordinary
@@ -1280,7 +1280,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedStartRealHttpLoopbackPreserves
         fixture.clock, 100.0, 100.0, 100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter adapter{
+    auth::http::federated_start::CoroutineFederatedStartAdapter adapter{
         service, fixture.providers, limiter.value(), fallback};
     auto config = openproof::gateway::http::ServerConfig::create(
         "127.0.0.1", 0U, 8192U, 8192U, std::chrono::seconds{2},
@@ -1383,7 +1383,7 @@ public:
 }
 
 asio::awaitable<void> collectCallbackResponse(
-    auth::http::CoroutineFederatedCallbackAdapter& adapter,
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter& adapter,
     openproof::gateway::HttpRequest request,
     std::optional<openproof::gateway::HttpResponse>& result)
 {
@@ -1392,7 +1392,7 @@ asio::awaitable<void> collectCallbackResponse(
 }
 
 [[nodiscard]] openproof::gateway::HttpResponse invokeCallback(
-    auth::http::CoroutineFederatedCallbackAdapter& adapter,
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter& adapter,
     openproof::gateway::HttpRequest request)
 {
     asio::io_context io;
@@ -1414,10 +1414,10 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedCallbackConsumesProofAndIssues
         fixture.clock, 100.0, 100.0, 100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter start{
+    auth::http::federated_start::CoroutineFederatedStartAdapter start{
         service, fixture.providers, limiter.value(), fallback};
     FederatedNativeSessionIssuer issuer;
-    auth::http::CoroutineFederatedCallbackAdapter callback{
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter callback{
         service, issuer, fallback};
 
     auto started = invokeFederated(start, makeFederatedStart(
@@ -1462,7 +1462,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedConnectionHandoffIsSingleUseAn
     auto limiter=gw::TokenBucketRateLimiter::create(fixture.clock,100.0,100.0,100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter start{
+    auth::http::federated_start::CoroutineFederatedStartAdapter start{
         service,fixture.providers,limiter.value(),fallback,
         [](fnd::SecretString token)->asio::awaitable<fnd::Result<sess::Session>> {
             if (token.expose()!="fixture-session")
@@ -1485,7 +1485,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedConnectionHandoffIsSingleUseAn
                 std::chrono::hours{8},std::chrono::minutes{30});
         }};
     FederatedNativeSessionIssuer issuer;
-    auth::http::CoroutineFederatedCallbackAdapter callback{service,issuer,fallback};
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter callback{service,issuer,fallback};
     const auto bearerStart=[&](std::string authHeader) {
         return invokeFederated(start,gw::HttpRequest::create(gw::HttpMethod::Get,
             "/account/connections/start?provider=async-test&return_to=%2Faccount",
@@ -1585,9 +1585,9 @@ TEST(TrustedAuthenticationCoroutineTest, NativeOAuth1CallbackBindsRegisteredProv
     auto limiter=openproof::gateway::TokenBucketRateLimiter::create(fixture.clock,100.0,100.0,100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter start{service,fixture.providers,limiter.value(),fallback};
+    auth::http::federated_start::CoroutineFederatedStartAdapter start{service,fixture.providers,limiter.value(),fallback};
     FederatedNativeSessionIssuer issuer;
-    auth::http::CoroutineFederatedCallbackAdapter callback{service,issuer,fallback};
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter callback{service,issuer,fallback};
     const auto begin=[&](std::string provider){
         return invokeFederated(start,makeFederatedStart("/auth/federated/start?provider="+provider));
     };
@@ -1633,9 +1633,9 @@ TEST(TrustedAuthenticationCoroutineTest, NativeSamlPostIsBoundToItsTransactionPr
     auto limiter=gw::TokenBucketRateLimiter::create(fixture.clock,100.0,100.0,100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter start{service,fixture.providers,limiter.value(),fallback};
+    auth::http::federated_start::CoroutineFederatedStartAdapter start{service,fixture.providers,limiter.value(),fallback};
     FederatedNativeSessionIssuer issuer;
-    auth::http::CoroutineFederatedCallbackAdapter callback{service,issuer,start};
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter callback{service,issuer,start};
     const auto begin=[&](std::string provider){
         return invokeFederated(start,makeFederatedStart("/auth/federated/start?provider="+provider));
     };
@@ -1677,9 +1677,9 @@ TEST(TrustedAuthenticationCoroutineTest, NativeFormPostCallbackPreservesUserAndR
     auto limiter=gw::TokenBucketRateLimiter::create(fixture.clock,100.0,100.0,100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter start{service,fixture.providers,limiter.value(),fallback};
+    auth::http::federated_start::CoroutineFederatedStartAdapter start{service,fixture.providers,limiter.value(),fallback};
     FederatedNativeSessionIssuer issuer;
-    auth::http::CoroutineFederatedCallbackAdapter callback{service,issuer,start};
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter callback{service,issuer,start};
     const auto begin=[&] {
         return invokeFederated(start,makeFederatedStart(
             "/auth/federated/start?provider=async-test&return_to=%2Faccount"));
@@ -1727,7 +1727,7 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedCallbackRejectsMalformedAndMis
     auto service = fixture.service();
     FederatedNoFallback fallback;
     FederatedNativeSessionIssuer issuer;
-    auth::http::CoroutineFederatedCallbackAdapter callback{
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter callback{
         service, issuer, fallback};
     EXPECT_EQ(callback.handle(makeFederatedCallback(
         "/auth/federated/callback?code=valid-code&state=matching-state",
@@ -1764,10 +1764,10 @@ TEST(TrustedAuthenticationCoroutineTest, FederatedCallbackRealHttpLoopbackIssues
         fixture.clock, 100.0, 100.0, 100U);
     ASSERT_TRUE(limiter);
     FederatedNoFallback fallback;
-    auth::http::CoroutineFederatedStartAdapter start{
+    auth::http::federated_start::CoroutineFederatedStartAdapter start{
         service, fixture.providers, limiter.value(), fallback};
     FederatedNativeSessionIssuer issuer;
-    auth::http::CoroutineFederatedCallbackAdapter callback{
+    auth::http::federated_callback::CoroutineFederatedCallbackAdapter callback{
         service, issuer, start};
     auto config = openproof::gateway::http::ServerConfig::create(
         "127.0.0.1", 0U, 8192U, 8192U, std::chrono::seconds{2},

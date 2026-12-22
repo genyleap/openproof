@@ -12,6 +12,8 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
@@ -23,15 +25,18 @@
 #include <string_view>
 #include <utility>
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <boost/json.hpp>
 
-#include "coroutine_federated_start_http.hpp"
+module openproof.authentication.http.federated_start;
 
 import openproof.foundation;
 import openproof.security;
 
-namespace openproof::authentication::http {
+namespace openproof::authentication::http::federated_start {
 
 namespace {
 
@@ -593,4 +598,4 @@ CoroutineFederatedStartAdapter::issueHandoff(gateway::HttpRequest request)
     }
 }
 
-} // namespace openproof::authentication::http
+} // namespace openproof::authentication::http::federated_start

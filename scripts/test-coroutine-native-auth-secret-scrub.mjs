@@ -242,3 +242,25 @@ test("SAML proof is POST-only, transaction-bound, and verified off reactor with 
   assert.match(provider,/verifySamlWorker\(std::move\(permit\),\*m_implementation,std::move\(response\)\)/);
   assert.match(provider,/~SamlPermit\(\) \{ if \(busy\) busy->store\(false/);
 });
+
+test("native federation composition imports the two owning modules", () => {
+  const app = fs.readFileSync(path.join(root, "apps/opp/main.cpp"), "utf8");
+  const testSource = fs.readFileSync(path.join(root,
+    "tests/authentication/coroutine_service_test.cpp"), "utf8");
+  const cmake = fs.readFileSync(path.join(root,
+    "src/authentication/http/CMakeLists.txt"), "utf8");
+  const applicationTarget = fs.readFileSync(path.join(root,
+    "apps/opp/CMakeLists.txt"), "utf8");
+  for (const part of ["start", "callback"]) {
+    const owner = `openproof.authentication.http.federated_${part}`;
+    assert.ok(app.includes(`import ${owner};`));
+    assert.ok(testSource.includes(`import ${owner};`));
+    assert.ok(!app.includes(`coroutine_federated_${part}_http.hpp`));
+    assert.ok(!testSource.includes(`coroutine_federated_${part}_http.hpp`));
+    assert.ok(cmake.includes(`coroutine_federated_${part}_http.cppm`));
+  }
+  assert.match(app, /authHttp::federated_start::CoroutineFederatedStartAdapter/);
+  assert.match(app, /authHttp::federated_callback::CoroutineFederatedCallbackAdapter/);
+  assert.match(cmake, /openproof_add_module\(openproof_authentication_async_federated_start_http/);
+  assert.match(applicationTarget, /openproof_authentication_async_federated_start_http/);
+});
