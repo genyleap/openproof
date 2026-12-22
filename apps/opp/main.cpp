@@ -63,16 +63,16 @@
 #include <boost/json.hpp>
 #include "../../src/storage/postgres/coroutine_canonical_finalizer.hpp"
 #include "../../src/authentication/http/coroutine_passkey_http.hpp"
-#include "../../src/enterprise/scim/http/coroutine_read_http.hpp"
 #include "../../src/evidence/http/coroutine_evidence_http.hpp"
-#include "../../src/application/http/coroutine_management_read_http.hpp"
 #include "../../src/storage/postgres/coroutine_session_authenticator.hpp"
 #include "../../src/storage/postgres/coroutine_session_repository.hpp"
 #include "../../src/storage/postgres/coroutine_session_service.hpp"
 #include "../../src/storage/postgres/coroutine_session_listener.hpp"
 #include "../../src/account/http/coroutine_session_http.hpp"
-#include "../../src/authentication/http/coroutine_admin_read_http.hpp"
 
+import openproof.application.http.native_management;
+import openproof.administration.http.native_read;
+import openproof.enterprise.scim.http.native_read;
 import openproof.storage.postgres.startup;
 #ifdef OPENPROOF_HAS_NATIVE_RECOVERY_HTTP
 import openproof.storage.postgres.local_proof_verifier;

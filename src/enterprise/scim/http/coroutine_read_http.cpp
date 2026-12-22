@@ -11,11 +11,22 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
+#include "../../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../../gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
 #include <exception>
 #include <string>
 #include <string_view>
 #include <utility>
-#include "coroutine_read_http.hpp"
+module openproof.enterprise.scim.http.native_read;
+
+import openproof.foundation;
+import openproof.gateway;
+import openproof.gateway.http;
+import openproof.enterprise.scim;
 
 import openproof.security;
 import openproof.enterprise.scim.http;

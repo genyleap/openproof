@@ -10,8 +10,8 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "coroutine_admin_read_http.hpp"
 
+import openproof.administration.http.native_read;
 import openproof.administration;
 import openproof.foundation;
 import openproof.gateway;

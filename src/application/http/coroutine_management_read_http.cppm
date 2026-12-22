@@ -1,5 +1,5 @@
 /*!
- * @file        src/application/http/coroutine_management_read_http.hpp
+ * @file        src/application/http/coroutine_management_read_http.cppm
  * @brief       Native application management routes.
  *
  * @details
@@ -12,13 +12,16 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
 #include <functional>
 #include <optional>
 #include <string>
 #include <boost/asio/detail/call_stack.hpp>
 #include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
+
+export module openproof.application.http.native_management;
 
 import openproof.application;
 import openproof.client;
@@ -29,7 +32,7 @@ import openproof.identity.core;
 import openproof.session;
 import openproof.resource;
 
-namespace openproof::application::http {
+export namespace openproof::application::http {
 
 class CoroutineManagementReadAdapter final : public gateway::http::CoroutineHttpHandler {
 public:
