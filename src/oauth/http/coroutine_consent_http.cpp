@@ -11,6 +11,13 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
+
 #include <boost/asio/awaitable.hpp>
 
 #include <cstddef>
@@ -22,8 +29,15 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_consent_http.hpp"
 
+module openproof.oauth.http.native_consent;
+
+import openproof.consent;
+import openproof.foundation;
+import openproof.gateway;
+import openproof.gateway.http;
+import openproof.identity.core;
+import openproof.session;
 import openproof.client;
 import openproof.security;
 

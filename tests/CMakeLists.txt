@@ -87,6 +87,7 @@ target_link_libraries(openproof_tests
         openproof_authentication
         openproof_authentication_http
         openproof_authentication_web3_presentation
+        openproof_oauth_protected_header_validation
         openproof_account
         openproof_session
         openproof_credentials
@@ -222,7 +223,7 @@ target_compile_definitions(openproof_native_oauth_consent_tests PRIVATE BOOST_HA
 set_target_properties(openproof_native_oauth_consent_tests PROPERTIES
     CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF)
 target_link_libraries(openproof_native_oauth_consent_tests PRIVATE
-    openproof_oauth_http openproof_gateway_http openproof_gateway openproof_consent
+    openproof_oauth_http openproof_oauth_protected_header_validation openproof_gateway_http openproof_gateway openproof_consent
     openproof_session openproof_client openproof_identity_core openproof_identity_provider
     openproof_security openproof_foundation Boost::headers GTest::gtest_main
     openproof_test_compile_options)

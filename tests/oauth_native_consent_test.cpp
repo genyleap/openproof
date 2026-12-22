@@ -3,14 +3,16 @@
 #include <boost/asio/detail/call_stack.hpp>
 #include "../src/gateway/asio_thread_context_extern.hpp"
 #include <boost/asio.hpp>
+#include <boost/json.hpp>
 #include <chrono>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
-#include "../src/oauth/http/coroutine_consent_http.hpp"
-#include "../src/oauth/http/coroutine_token_read_http.hpp"
 
+import openproof.oauth.http.native_consent;
+import openproof.oauth.http.native_token_read;
+import openproof.oauth.http.protected_header_validation;
 import openproof.client;
 import openproof.consent;
 import openproof.foundation;
@@ -18,6 +20,8 @@ import openproof.gateway;
 import openproof.gateway.http;
 import openproof.identity.core;
 import openproof.identity.provider;
+import openproof.identity.profile;
+import openproof.token;
 import openproof.security;
 import openproof.oauth;
 import openproof.oauth.http.sender;
@@ -586,9 +590,9 @@ TEST(NativeOAuthTokenReadTest, LoginBindsReturnTargetAndReplacesPriorSessionNati
     ASSERT_EQ(page.status(),200);
     EXPECT_EQ(page.headers().at("cache-control"),"no-store");
     const auto marker=std::string{"name=\"csrf\" value=\""};
-    const auto start=page.body().find(marker);
-    ASSERT_NE(start,std::string::npos);
-    const auto pos=start+marker.size();
+    const auto csrfStart=page.body().find(marker);
+    ASSERT_NE(csrfStart,std::string::npos);
+    const auto pos=csrfStart+marker.size();
     const std::string csrf{page.body().substr(pos,page.body().find('"',pos)-pos)};
     const auto cookie="__Host-openproof-login-csrf="+csrf+"; __Host-openproof-session=previous-session";
     const auto form="&csrf="+csrf+"&subject=fixture-owner&password=fixture-credential&totp=123456";
@@ -787,6 +791,20 @@ TEST(NativeSenderProofTest, MtlsProofBindsRequestAndUsesOnlyNativeReplay)
     EXPECT_FALSE(run(repeated,binding));
     EXPECT_EQ(writes,2);
     EXPECT_EQ(legacy.calls,0);
+}
+
+TEST(NativeSenderProofTest, ProtectedHeaderRejectsAllUnsupportedExtensionDeclarations)
+{
+    using openproof::oauth::http::detail::joseProtectedHeaderUsesSupportedExtensions;
+    boost::json::object header{{"alg", "RS256"}, {"typ", "dpop+jwt"}};
+    EXPECT_TRUE(joseProtectedHeaderUsesSupportedExtensions(header));
+    header["crit"] = boost::json::array{};
+    EXPECT_FALSE(joseProtectedHeaderUsesSupportedExtensions(header));
+    header.erase("crit");
+    header["b64"] = true;
+    EXPECT_FALSE(joseProtectedHeaderUsesSupportedExtensions(header));
+    header["b64"] = false;
+    EXPECT_FALSE(joseProtectedHeaderUsesSupportedExtensions(header));
 }
 
 } // namespace

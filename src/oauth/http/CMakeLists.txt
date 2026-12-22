@@ -1,8 +1,17 @@
+# Standalone pure JOSE header validation. Keep umbrella hardening tests
+# independent of the OAuth HTTP/Boost.JSON implementation target.
+openproof_add_module(openproof_oauth_protected_header_validation
+    MODULES protected_header_validation.cppm
+    LINK_PUBLIC Boost::headers
+)
+
 openproof_add_module(openproof_oauth_http
     MODULES
         http.cppm
         sender.cppm
         coroutine_discovery_http.cppm
+        coroutine_consent_http.cppm
+        coroutine_token_read_http.cppm
     SOURCES
         http.cpp
         sender.cpp
@@ -26,6 +35,7 @@ openproof_add_module(openproof_oauth_http
         openproof_token
         openproof_oidc
     LINK_PRIVATE
+        openproof_oauth_protected_header_validation
         Boost::headers
 )
 

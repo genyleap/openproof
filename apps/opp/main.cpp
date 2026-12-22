@@ -73,12 +73,12 @@
 #include "../../src/storage/postgres/coroutine_session_service.hpp"
 #include "../../src/storage/postgres/coroutine_session_listener.hpp"
 #include "../../src/account/http/coroutine_session_http.hpp"
-#include "../../src/oauth/http/coroutine_consent_http.hpp"
-#include "../../src/oauth/http/coroutine_token_read_http.hpp"
 #include "../../src/storage/postgres/coroutine_local_proof_verifier.hpp"
 #include "../../src/authentication/http/coroutine_admin_read_http.hpp"
 
 #ifdef OPENPROOF_HAS_NATIVE_RECOVERY_HTTP
+import openproof.oauth.http.native_consent;
+import openproof.oauth.http.native_token_read;
 import openproof.storage.postgres.auth_transaction_repository;
 import openproof.storage.postgres.consent_repository;
 import openproof.storage.postgres.authorization_audit;
