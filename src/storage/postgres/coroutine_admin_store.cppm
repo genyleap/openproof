@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_admin_store.hpp
+ * @file        src/storage/postgres/coroutine_admin_store.cppm
  * @brief       Native tenant administration store.
  *
  * @details
@@ -11,13 +11,18 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 #include <boost/asio/any_io_executor.hpp>
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <variant>
+
+export module openproof.storage.postgres.administration_store;
 
 import openproof.administration;
 import openproof.credentials;
@@ -29,7 +34,7 @@ import openproof.security;
 
 import openproof.credentials.password_executor;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 // Offline ceremonies never run on an HTTP reactor. The caller must stop the
 // server before invoking them; SQL uses a finite socket-driven event loop.
 

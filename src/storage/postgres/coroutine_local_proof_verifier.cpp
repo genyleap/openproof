@@ -12,6 +12,12 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+
 #include <boost/asio/awaitable.hpp>
 #include <charconv>
 #include <cstdint>
@@ -19,7 +25,18 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
-#include "coroutine_local_proof_verifier.hpp"
+
+module openproof.storage.postgres.local_proof_verifier;
+
+import openproof.storage.postgres.local_credential_store;
+import openproof.credentials;
+import openproof.foundation;
+import openproof.identity.core;
+import openproof.identity.provider;
+import openproof.credentials.password_executor;
+import openproof.provider.local.async;
+import openproof.provider.local;
+import openproof.security;
 
 namespace openproof::storage::postgres {
 

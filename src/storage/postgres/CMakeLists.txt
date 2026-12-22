@@ -206,7 +206,7 @@ endif()
 # libpq pool. This is an opt-in adapter for pre-linked identities; production
 # HTTP composition is unchanged until integration acceptance passes.
 openproof_add_module(openproof_postgres_async_canonical
-    MODULES coroutine_authorization_audit.cppm
+    MODULES coroutine_authorization_audit.cppm coroutine_admin_store.cppm
     SOURCES coroutine_canonical_finalizer.cpp
     coroutine_authorization_audit.cpp
     coroutine_admin_store.cpp
@@ -256,18 +256,15 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
 endif()
 
 # Native credential reads and generation-checked second-factor consumption.
-add_library(openproof_postgres_async_local_credentials STATIC
-    coroutine_local_credential_store.cpp coroutine_local_proof_verifier.cpp)
-target_compile_features(openproof_postgres_async_local_credentials PUBLIC cxx_std_26)
-target_include_directories(openproof_postgres_async_local_credentials PUBLIC
-    "${CMAKE_CURRENT_SOURCE_DIR}")
-set_target_properties(openproof_postgres_async_local_credentials PROPERTIES
-    CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+openproof_add_module(openproof_postgres_async_local_credentials
+    MODULES coroutine_local_credential_store.cppm coroutine_local_proof_verifier.cppm
+    SOURCES coroutine_local_credential_store.cpp coroutine_local_proof_verifier.cpp
+    LINK_PUBLIC openproof_postgres_async_io openproof_identity_core openproof_identity_provider
+        openproof_credentials openproof_security openproof_credentials_async openproof_provider_local_async
+        openproof_foundation Boost::headers
+)
+target_include_directories(openproof_postgres_async_local_credentials PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(openproof_postgres_async_local_credentials PRIVATE BOOST_HAS_LONG_LONG=1)
-target_link_libraries(openproof_postgres_async_local_credentials PUBLIC
-    openproof_postgres_async_io openproof_identity_core openproof_identity_provider
-    openproof_credentials openproof_security openproof_credentials_async openproof_provider_local_async
-    openproof_foundation Boost::headers PRIVATE openproof_compile_options)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(coroutine_local_credential_store.cpp coroutine_local_proof_verifier.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-inline")

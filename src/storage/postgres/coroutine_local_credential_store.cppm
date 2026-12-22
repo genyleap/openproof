@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_local_credential_store.hpp
+ * @file        src/storage/postgres/coroutine_local_credential_store.cppm
  * @brief       Native local credential store.
  *
  * @details
@@ -11,8 +11,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 #include <boost/asio/any_io_executor.hpp>
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <cstddef>
 #include <cstdint>
@@ -22,6 +25,8 @@
 #include <utility>
 #include <tuple>
 
+export module openproof.storage.postgres.local_credential_store;
+
 import openproof.credentials;
 import openproof.foundation;
 import openproof.identity.core;
@@ -30,7 +35,7 @@ import openproof.security;
 
 import openproof.credentials.password_executor;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 // Internal credential snapshot, not an authentication proof. Only ciphertext
 // and the encoded password hash leave SQL; plaintext never enters this store.
