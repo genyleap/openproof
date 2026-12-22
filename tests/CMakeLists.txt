@@ -91,8 +91,11 @@ target_link_libraries(openproof_tests
         openproof_credentials
         openproof_provider_local
         openproof_provider_oidc
+        openproof_provider_oidc_validation
+        openproof_provider_oidc_profile
         openproof_provider_enterprise
         openproof_provider_github
+        openproof_provider_github_validation
         openproof_provider_x
         openproof_provider_passkey
         openproof_provider_web3
@@ -321,6 +324,7 @@ set_tests_properties(NativePostgresOnly.LinkAndDomain PROPERTIES
 # malformed callbacks before any remote issuer, JWKS or UserInfo exchange.
 add_executable(openproof_oidc_coroutine_tests
     providers/oidc_coroutine_test.cpp
+    providers/oidc_test.cpp
     ${PROJECT_SOURCE_DIR}/src/authentication/http/boost_json.cpp)
 target_compile_features(openproof_oidc_coroutine_tests PRIVATE cxx_std_26)
 set_target_properties(openproof_oidc_coroutine_tests PROPERTIES
@@ -330,7 +334,7 @@ target_include_directories(openproof_oidc_coroutine_tests BEFORE PRIVATE
 target_compile_definitions(openproof_oidc_coroutine_tests PRIVATE
     BOOST_HAS_LONG_LONG=1)
 target_link_libraries(openproof_oidc_coroutine_tests PRIVATE
-    openproof_provider_oidc openproof_identity_provider
+    openproof_provider_oidc openproof_provider_oidc_validation openproof_provider_oidc_profile openproof_identity_provider
     openproof_foundation openproof_security Boost::headers
     GTest::gtest_main openproof_test_compile_options)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
@@ -371,6 +375,7 @@ gtest_discover_tests(openproof_x_coroutine_tests
 # test separate from the legacy umbrella binary and use no external network.
 add_executable(openproof_github_coroutine_tests
     providers/github_coroutine_test.cpp
+    providers/github_test.cpp
     ${PROJECT_SOURCE_DIR}/src/authentication/http/boost_json.cpp)
 target_compile_features(openproof_github_coroutine_tests PRIVATE cxx_std_26)
 set_target_properties(openproof_github_coroutine_tests PROPERTIES
@@ -380,7 +385,7 @@ target_include_directories(openproof_github_coroutine_tests BEFORE PRIVATE
 target_compile_definitions(openproof_github_coroutine_tests PRIVATE
     BOOST_HAS_LONG_LONG=1)
 target_link_libraries(openproof_github_coroutine_tests PRIVATE
-    openproof_provider_github openproof_identity_provider
+    openproof_provider_github openproof_provider_github_validation openproof_identity_provider
     openproof_foundation openproof_security Boost::headers
     GTest::gtest_main openproof_test_compile_options)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)

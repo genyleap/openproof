@@ -1,5 +1,5 @@
 /*!
- * @file        src/providers/oidc/profile_claims.hpp
+ * @file        src/providers/oidc/profile.cpp
  * @brief       OIDC profile claim extraction.
  *
  * @details
@@ -11,7 +11,7 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 #include <algorithm>
 #include <charconv>
@@ -24,15 +24,16 @@
 
 #include <boost/json.hpp>
 
-namespace openproof::provider::oidc::detail {
+module openproof.provider.oidc.profile;
+
+namespace openproof::provider::oidc::profile {
+
 
 inline constexpr std::size_t kDisplayNameMaximum = 256U;
 
-inline constexpr std::size_t kPreferredUsernameMaximum = 128U;
-
 inline constexpr std::size_t kPictureUrlMaximum = 2048U;
 
-[[nodiscard]] inline bool safeProfileText(
+[[nodiscard]] bool safeProfileText(
     std::string_view value, std::size_t maximum) noexcept
 {
     return !value.empty() && value.size() <= maximum
@@ -42,7 +43,7 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
            });
 }
 
-[[nodiscard]] inline std::optional<std::string> displayName(
+[[nodiscard]] std::optional<std::string> displayName(
     std::optional<std::string_view> name,
     std::optional<std::string_view> givenName,
     std::optional<std::string_view> familyName)
@@ -65,7 +66,7 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return combined;
 }
 
-[[nodiscard]] inline bool validHttpsProfileUrl(std::string_view value) noexcept
+[[nodiscard]] bool validHttpsProfileUrl(std::string_view value) noexcept
 {
     constexpr std::string_view scheme{"https://"};
     if (!value.starts_with(scheme) || value.size() > kPictureUrlMaximum
@@ -108,7 +109,7 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
         || value[authorityEnd] == '/' || value[authorityEnd] == '?';
 }
 
-[[nodiscard]] inline bool knownCredentialedProfilePictureUrl(
+[[nodiscard]] bool knownCredentialedProfilePictureUrl(
     std::string_view value) noexcept
 {
     constexpr std::string_view scheme{"https://"};
@@ -133,14 +134,14 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return true;
 }
 
-[[nodiscard]] inline bool validPresentationPictureUrl(
+[[nodiscard]] bool validPresentationPictureUrl(
     std::string_view value) noexcept
 {
     return validHttpsProfileUrl(value)
         && !knownCredentialedProfilePictureUrl(value);
 }
 
-[[nodiscard]] inline bool validBearerAccessToken(std::string_view value) noexcept
+[[nodiscard]] bool validBearerAccessToken(std::string_view value) noexcept
 {
     if (value.empty() || value.size() > 4096U) return false;
 
@@ -160,7 +161,7 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return true;
 }
 
-[[nodiscard]] inline bool bearerTokenType(std::string_view value) noexcept
+[[nodiscard]] bool bearerTokenType(std::string_view value) noexcept
 {
     constexpr std::string_view expected{"bearer"};
     if (value.size() != expected.size()) return false;
@@ -174,7 +175,7 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return true;
 }
 
-[[nodiscard]] inline bool userInfoSubjectMatches(
+[[nodiscard]] bool userInfoSubjectMatches(
     const boost::json::object& userInfo, std::string_view expectedSubject) noexcept
 {
     const auto* value = userInfo.if_contains("sub");
@@ -184,4 +185,4 @@ inline constexpr std::size_t kPictureUrlMaximum = 2048U;
     return subject == expectedSubject;
 }
 
-} // namespace openproof::provider::oidc::detail
+} // namespace openproof::provider::oidc::profile

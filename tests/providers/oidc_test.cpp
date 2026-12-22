@@ -14,12 +14,12 @@
 #include <openssl/pem.h>
 #include <openssl/params.h>
 
-#include "../../src/providers/oidc/id_token_validation.hpp"
-#include "../../src/providers/oidc/profile_claims.hpp"
 
 import openproof.foundation;
 import openproof.identity.provider;
 import openproof.provider.oidc;
+import openproof.provider.oidc.validation;
+import openproof.provider.oidc.profile;
 
 namespace {
 
@@ -44,7 +44,7 @@ namespace oidc = openproof::provider::oidc;
 
 TEST(OidcProfileClaimTest, PrefersStandardNameOverComponents)
 {
-    const auto value = openproof::provider::oidc::detail::displayName(
+    const auto value = openproof::provider::oidc::profile::displayName(
         std::string_view{"Ada Byron"}, std::string_view{"Ignored"},
         std::string_view{"Name"});
 
@@ -54,9 +54,9 @@ TEST(OidcProfileClaimTest, PrefersStandardNameOverComponents)
 
 TEST(OidcProfileClaimTest, JoinsGivenAndFamilyNameWhenNameIsUnavailable)
 {
-    const auto both = openproof::provider::oidc::detail::displayName(
+    const auto both = openproof::provider::oidc::profile::displayName(
         std::nullopt, std::string_view{"Ada"}, std::string_view{"Lovelace"});
-    const auto familyOnly = openproof::provider::oidc::detail::displayName(
+    const auto familyOnly = openproof::provider::oidc::profile::displayName(
         std::nullopt, std::nullopt, std::string_view{"Lovelace"});
 
     ASSERT_TRUE(both);
@@ -67,10 +67,10 @@ TEST(OidcProfileClaimTest, JoinsGivenAndFamilyNameWhenNameIsUnavailable)
 
 TEST(OidcProfileClaimTest, IgnoresUnsafeNameComponents)
 {
-    const auto recovered = openproof::provider::oidc::detail::displayName(
+    const auto recovered = openproof::provider::oidc::profile::displayName(
         std::string_view{"Unsafe\nName"}, std::string_view{"Ada"},
         std::string_view{"Lovelace"});
-    const auto rejected = openproof::provider::oidc::detail::displayName(
+    const auto rejected = openproof::provider::oidc::profile::displayName(
         std::nullopt, std::string_view{"Unsafe\rGiven"},
         std::string_view{"Unsafe\nFamily"});
 
@@ -85,10 +85,10 @@ TEST(OidcProfileClaimTest, EnforcesPlatformDisplayNameLimit)
     const std::string tooLongGiven(200U, 'g');
     const std::string tooLongFamily(100U, 'f');
 
-    const auto recovered = openproof::provider::oidc::detail::displayName(
+    const auto recovered = openproof::provider::oidc::profile::displayName(
         std::string_view{tooLongName}, std::string_view{"Ada"},
         std::string_view{"Lovelace"});
-    const auto rejected = openproof::provider::oidc::detail::displayName(
+    const auto rejected = openproof::provider::oidc::profile::displayName(
         std::nullopt, std::string_view{tooLongGiven},
         std::string_view{tooLongFamily});
 
@@ -99,8 +99,8 @@ TEST(OidcProfileClaimTest, EnforcesPlatformDisplayNameLimit)
 
 TEST(OidcProfileClaimTest, EnforcesPreferredUsernamePlatformLimit)
 {
-    using openproof::provider::oidc::detail::kPreferredUsernameMaximum;
-    using openproof::provider::oidc::detail::safeProfileText;
+    using openproof::provider::oidc::profile::kPreferredUsernameMaximum;
+    using openproof::provider::oidc::profile::safeProfileText;
 
     const std::string accepted(kPreferredUsernameMaximum, 'u');
     const std::string rejected(kPreferredUsernameMaximum + 1U, 'u');
@@ -110,7 +110,7 @@ TEST(OidcProfileClaimTest, EnforcesPreferredUsernamePlatformLimit)
 
 TEST(OidcProfileClaimTest, ValidatesHttpsPictureUrlStructure)
 {
-    using openproof::provider::oidc::detail::validHttpsProfileUrl;
+    using openproof::provider::oidc::profile::validHttpsProfileUrl;
 
     EXPECT_TRUE(validHttpsProfileUrl(
         "https://images.example.test:443/avatar/42?variant=large"));
@@ -130,8 +130,8 @@ TEST(OidcProfileClaimTest, ValidatesHttpsPictureUrlStructure)
 
 TEST(OidcProfileClaimTest, RejectsKnownCredentialedPictureEndpoints)
 {
-    using openproof::provider::oidc::detail::knownCredentialedProfilePictureUrl;
-    using openproof::provider::oidc::detail::validPresentationPictureUrl;
+    using openproof::provider::oidc::profile::knownCredentialedProfilePictureUrl;
+    using openproof::provider::oidc::profile::validPresentationPictureUrl;
 
     EXPECT_TRUE(knownCredentialedProfilePictureUrl(
         "https://graph.microsoft.com/v1.0/me/photo/$value"));
@@ -150,8 +150,8 @@ TEST(OidcProfileClaimTest, RejectsKnownCredentialedPictureEndpoints)
 
 TEST(OidcUserInfoValidationTest, ValidatesBearerCredentialsAndTokenType)
 {
-    using openproof::provider::oidc::detail::bearerTokenType;
-    using openproof::provider::oidc::detail::validBearerAccessToken;
+    using openproof::provider::oidc::profile::bearerTokenType;
+    using openproof::provider::oidc::profile::validBearerAccessToken;
 
     EXPECT_TRUE(validBearerAccessToken("eyJhbGciOiJSUzI1NiJ9.payload.signature"));
     EXPECT_TRUE(validBearerAccessToken("opaque-token_123~+/=="));
@@ -170,7 +170,7 @@ TEST(OidcUserInfoValidationTest, ValidatesBearerCredentialsAndTokenType)
 TEST(OidcUserInfoValidationTest, RequiresExactSubjectBinding)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::userInfoSubjectMatches;
+    using openproof::provider::oidc::profile::userInfoSubjectMatches;
 
     json::object userInfo{{"sub", "stable-subject"}, {"name", "Ada"}};
     EXPECT_TRUE(userInfoSubjectMatches(userInfo, "stable-subject"));
@@ -185,7 +185,7 @@ TEST(OidcUserInfoValidationTest, RequiresExactSubjectBinding)
 TEST(OidcIdTokenValidationTest, ValidatesOptionalAccessTokenHashClaim)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::accessTokenHashClaimMatches;
+    using openproof::provider::oidc::validation::accessTokenHashClaimMatches;
 
     json::object payload;
     EXPECT_TRUE(accessTokenHashClaimMatches(payload, "expected-hash"));
@@ -202,7 +202,7 @@ TEST(OidcIdTokenValidationTest, ValidatesOptionalAccessTokenHashClaim)
 
 TEST(OidcIdTokenValidationTest, RejectsMismatchedAuthorizedPartyEvenForSingleAudience)
 {
-    using openproof::provider::oidc::detail::authorizedPartyMatches;
+    using openproof::provider::oidc::validation::authorizedPartyMatches;
 
     EXPECT_TRUE(authorizedPartyMatches(std::nullopt, "client-id"));
     EXPECT_TRUE(authorizedPartyMatches(
@@ -214,7 +214,7 @@ TEST(OidcIdTokenValidationTest, RejectsMismatchedAuthorizedPartyEvenForSingleAud
 TEST(OidcIdTokenValidationTest, RejectsUntrustedOrMalformedAudienceSets)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::audienceMatchesClientExclusively;
+    using openproof::provider::oidc::validation::audienceMatchesClientExclusively;
 
     json::object payload{{"aud", "client-id"}};
     EXPECT_TRUE(audienceMatchesClientExclusively(payload, "client-id"));
@@ -240,7 +240,7 @@ TEST(OidcIdTokenValidationTest, RejectsUntrustedOrMalformedAudienceSets)
 
 TEST(OidcIdTokenValidationTest, EnforcesAsciiSubjectIdentifierLimit)
 {
-    using openproof::provider::oidc::detail::validSubjectIdentifier;
+    using openproof::provider::oidc::validation::validSubjectIdentifier;
 
     EXPECT_TRUE(validSubjectIdentifier("provider-subject-123"));
     EXPECT_TRUE(validSubjectIdentifier(std::string(255U, 's')));
@@ -253,7 +253,7 @@ TEST(OidcIdTokenValidationTest, EnforcesAsciiSubjectIdentifierLimit)
 TEST(OidcIdTokenValidationTest, HonorsJwkSignatureUseAndVerificationOperations)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::jwkPermitsRs256Verification;
+    using openproof::provider::oidc::validation::jwkPermitsRs256Verification;
 
     json::object key{
         {"kid", "signing-key"},
@@ -293,7 +293,7 @@ TEST(OidcIdTokenValidationTest, HonorsJwkSignatureUseAndVerificationOperations)
 TEST(OidcDiscoveryValidationTest, RequiresAdvertisedRs256IdTokenSigning)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::discoveryAdvertisesRs256IdTokens;
+    using openproof::provider::oidc::validation::discoveryAdvertisesRs256IdTokens;
 
     json::object metadata{
         {"id_token_signing_alg_values_supported", json::array{"RS256", "ES256"}}};
@@ -319,7 +319,7 @@ TEST(OidcDiscoveryValidationTest, RequiresAdvertisedRs256IdTokenSigning)
 TEST(OidcDiscoveryValidationTest, RequiresAuthorizationCodeFlowMetadata)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::discoverySupportsAuthorizationCodeFlow;
+    using openproof::provider::oidc::validation::discoverySupportsAuthorizationCodeFlow;
 
     json::object metadata{
         {"response_types_supported", json::array{"code"}},
@@ -350,9 +350,9 @@ TEST(OidcDiscoveryValidationTest, RequiresAuthorizationCodeFlowMetadata)
 TEST(OidcDiscoveryValidationTest, RejectsEmptyCapabilitiesAndHonorsResponseModeDefaults)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::discoveryHasSupportedSubjectType;
-    using openproof::provider::oidc::detail::discoveryOptionalArraySupports;
-    using openproof::provider::oidc::detail::discoverySupportsResponseMode;
+    using openproof::provider::oidc::validation::discoveryHasSupportedSubjectType;
+    using openproof::provider::oidc::validation::discoveryOptionalArraySupports;
+    using openproof::provider::oidc::validation::discoverySupportsResponseMode;
 
     json::object metadata{{"subject_types_supported", json::array{"public"}}};
     EXPECT_TRUE(discoveryHasSupportedSubjectType(metadata));
@@ -386,7 +386,7 @@ TEST(OidcDiscoveryValidationTest, RejectsEmptyCapabilitiesAndHonorsResponseModeD
 TEST(OidcIdTokenValidationTest, RejectsUnsupportedJoseCriticalExtensions)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::joseHeaderUsesSupportedExtensions;
+    using openproof::provider::oidc::validation::joseHeaderUsesSupportedExtensions;
 
     json::object header{{"alg", "RS256"}, {"kid", "key"}};
     EXPECT_TRUE(joseHeaderUsesSupportedExtensions(header));
@@ -404,7 +404,7 @@ TEST(OidcIdTokenValidationTest, RejectsUnsupportedJoseCriticalExtensions)
 TEST(OidcIdTokenValidationTest, RejectsAmbiguousMatchingJwksKeys)
 {
     namespace json = boost::json;
-    using openproof::provider::oidc::detail::uniqueRs256VerificationKey;
+    using openproof::provider::oidc::validation::uniqueRs256VerificationKey;
 
     json::array keys{
         json::object{{"kid", "target"}, {"kty", "RSA"}, {"alg", "RS256"},

@@ -40,12 +40,12 @@ module;
 #include <boost/json.hpp>
 #include <openssl/ssl.h>
 
-#include "response_validation.hpp"
 #include "../http/async_https.hpp"
 
 module openproof.provider.github;
 
 import openproof.security;
+import openproof.provider.github.validation;
 
 namespace openproof::provider::github {
 
@@ -439,8 +439,8 @@ GitHubAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRes
     const auto accessToken = stringValue(tokenJson->as_object(), "access_token");
     const auto grantedScopes = stringValue(tokenJson->as_object(), "scope");
     const auto tokenType = stringValue(tokenJson->as_object(), "token_type");
-    if (!accessToken || !detail::validBearerCredential(*accessToken)
-        || !grantedScopes || !detail::validScopeResponse(*grantedScopes)
+    if (!accessToken || !validation::validBearerCredential(*accessToken)
+        || !grantedScopes || !validation::validScopeResponse(*grantedScopes)
         || !tokenType || !bearerTokenType(*tokenType)) {
         co_return foundation::fail(authFailure("The GitHub token response is invalid."));
     }
@@ -458,12 +458,12 @@ GitHubAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRes
     const auto accountId = unsignedValue(userJson->as_object(), "id");
     const auto login = stringValue(userJson->as_object(), "login");
     if (!accountId || *accountId == 0U || !login
-        || !detail::safeProfileText(*login, detail::kPreferredUsernameMaximum)) {
+        || !validation::safeProfileText(*login, validation::kPreferredUsernameMaximum)) {
         co_return foundation::fail(authFailure("The GitHub user identity is incomplete."));
     }
 
     std::optional<std::string> verifiedPrimaryEmail;
-    if (detail::hasEmailScope(*grantedScopes)) {
+    if (validation::hasEmailScope(*grantedScopes)) {
         auto emailResponse = co_await httpsRequestAsync(m_implementation->asyncClient,
             kApiHost, "/user/emails?per_page=100", http::verb::get, {}, {},
             *accessToken, deadline);
@@ -471,7 +471,7 @@ GitHubAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRes
             auto emailJson = parseJson(emailResponse->body);
             if (emailJson && emailJson->is_array()) {
                 verifiedPrimaryEmail =
-                    detail::uniqueVerifiedPrimaryEmail(emailJson->as_array());
+                    validation::uniqueVerifiedPrimaryEmail(emailJson->as_array());
             }
         }
     }
@@ -483,11 +483,11 @@ GitHubAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRes
         claims.set(idp::ClaimName::EmailVerified, "true");
     }
     if (const auto name = stringValue(userJson->as_object(), "name");
-        name && detail::safeProfileText(*name, detail::kDisplayNameMaximum)) {
+        name && validation::safeProfileText(*name, validation::kDisplayNameMaximum)) {
         claims.set(idp::ClaimName::DisplayName, *name);
     }
     if (const auto avatar = stringValue(userJson->as_object(), "avatar_url");
-        avatar && avatar->size() <= detail::kPictureUrlMaximum
+        avatar && avatar->size() <= validation::kPictureUrlMaximum
         && validHttpsUrl(*avatar)) {
         claims.set(idp::ClaimName::PictureUrl, *avatar);
     }

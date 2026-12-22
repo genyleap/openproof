@@ -7,10 +7,10 @@
 
 #include <boost/json.hpp>
 
-#include "../../src/providers/github/response_validation.hpp"
 
 import openproof.foundation;
 import openproof.provider.github;
+import openproof.provider.github.validation;
 
 namespace {
 
@@ -62,7 +62,7 @@ TEST(GitHubProviderConfigTest, RejectsMalformedHttpsCallbackAuthoritiesAndTarget
 
 TEST(GitHubResponseValidationTest, BoundsCredentialsAndPresentationClaims)
 {
-    namespace detail = openproof::provider::github::detail;
+    namespace detail = openproof::provider::github::validation;
 
     EXPECT_TRUE(detail::validBearerCredential("gho_token-value_123"));
     EXPECT_TRUE(detail::validBearerCredential("opaque.token+/value=="));
@@ -95,7 +95,7 @@ TEST(GitHubResponseValidationTest, BoundsCredentialsAndPresentationClaims)
 TEST(GitHubResponseValidationTest, UsesOnlyOnePlausibleVerifiedPrimaryEmail)
 {
     namespace json = boost::json;
-    using openproof::provider::github::detail::uniqueVerifiedPrimaryEmail;
+    using openproof::provider::github::validation::uniqueVerifiedPrimaryEmail;
 
     json::array emails{
         json::object{{"email", "secondary@example.test"},

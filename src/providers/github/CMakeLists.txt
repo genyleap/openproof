@@ -1,3 +1,10 @@
+openproof_add_module(openproof_provider_github_validation
+    MODULES validation.cppm
+    SOURCES validation.cpp
+    LINK_PUBLIC Boost::headers
+)
+target_compile_definitions(openproof_provider_github_validation PRIVATE BOOST_HAS_LONG_LONG=1)
+
 openproof_add_module(openproof_provider_github
     MODULES
         github.cppm
@@ -9,6 +16,7 @@ openproof_add_module(openproof_provider_github
         openproof_foundation
         openproof_identity_provider
     LINK_PRIVATE
+        openproof_provider_github_validation
         openproof_security
         openproof_provider_async_https
         Boost::headers

@@ -44,12 +44,12 @@ module;
 #include <openssl/ssl.h>
 
 #include "../http/async_https.hpp"
-#include "id_token_validation.hpp"
-#include "profile_claims.hpp"
 
 module openproof.provider.oidc;
 
 import openproof.security;
+import openproof.provider.oidc.validation;
+import openproof.provider.oidc.profile;
 
 namespace openproof::provider::oidc {
 
@@ -345,7 +345,7 @@ struct HttpResult final {
         if (!value) return std::nullopt;
         return std::string_view{*value};
     };
-    return detail::displayName(view(name), view(given), view(family));
+    return profile::displayName(view(name), view(given), view(family));
 }
 
 [[nodiscard]] foundation::Result<bool> accessTokenHashMatches(
@@ -357,7 +357,7 @@ struct HttpResult final {
     if (!digest) return foundation::fail(digest.error());
     const std::string expected = foundation::toBase64Url(
         std::span<const std::byte>{digest->data(), digest->size() / 2U});
-    return detail::accessTokenHashClaimMatches(payload, expected);
+    return validation::accessTokenHashClaimMatches(payload, expected);
 }
 
 void applyStandardProfileClaims(
@@ -373,8 +373,8 @@ void applyStandardProfileClaims(
         claims.set(idp::ClaimName::DisplayName, *displayName);
     }
     const auto username = stringValue(source, "preferred_username");
-    if (username && detail::safeProfileText(
-            *username, detail::kPreferredUsernameMaximum)) {
+    if (username && profile::safeProfileText(
+            *username, profile::kPreferredUsernameMaximum)) {
         claims.set(idp::ClaimName::PreferredUsername, *username);
     }
     const auto locale = stringValue(source, "locale");
@@ -382,7 +382,7 @@ void applyStandardProfileClaims(
         claims.set(idp::ClaimName::Locale, *locale);
     }
     const auto picture = stringValue(source, "picture");
-    if (picture && detail::validPresentationPictureUrl(*picture)) {
+    if (picture && profile::validPresentationPictureUrl(*picture)) {
         claims.set(idp::ClaimName::PictureUrl, *picture);
     }
 }
@@ -397,7 +397,7 @@ void applyTelegramProfileAliases(
             -> std::optional<std::string_view> {
             return value ? std::optional<std::string_view>{*value} : std::nullopt;
         };
-        if (const auto display = detail::displayName(
+        if (const auto display = profile::displayName(
                 std::nullopt, view(first), view(last)); display) {
             claims.set(idp::ClaimName::DisplayName, *display);
         }
@@ -405,8 +405,8 @@ void applyTelegramProfileAliases(
 
     if (!claims.get(idp::ClaimName::PreferredUsername)) {
         const auto username = stringValue(source, "username");
-        if (username && detail::safeProfileText(
-                *username, detail::kPreferredUsernameMaximum)) {
+        if (username && profile::safeProfileText(
+                *username, profile::kPreferredUsernameMaximum)) {
             claims.set(idp::ClaimName::PreferredUsername, *username);
         }
     }
@@ -435,7 +435,7 @@ void applyTelegramProfileAliases(
         if (!value) return std::nullopt;
         return std::string_view{*value};
     };
-    return detail::displayName(std::nullopt, view(first), view(last));
+    return profile::displayName(std::nullopt, view(first), view(last));
 }
 
 } // namespace
@@ -475,11 +475,11 @@ public:
         }
         auto object = parseJsonObject(response->body);
         if (!object) co_return foundation::fail(object.error());
-        if (!detail::discoveryAdvertisesRs256IdTokens(object.value())) {
+        if (!validation::discoveryAdvertisesRs256IdTokens(object.value())) {
             co_return foundation::fail(authFailure(
                 "OIDC discovery does not advertise the required RS256 ID Token signing algorithm."));
         }
-        if (!detail::discoverySupportsAuthorizationCodeFlow(object.value())) {
+        if (!validation::discoverySupportsAuthorizationCodeFlow(object.value())) {
             co_return foundation::fail(authFailure(
                 "OIDC discovery does not support the required Authorization Code flow."));
         }
@@ -504,7 +504,7 @@ public:
             || !parseHttpsUrl(*authorization) || !parseHttpsUrl(*token) || !parseHttpsUrl(*jwks)) {
             co_return foundation::fail(authFailure("OIDC discovery metadata failed validation."));
         }
-        if (!detail::discoveryHasSupportedSubjectType(object.value())) {
+        if (!validation::discoveryHasSupportedSubjectType(object.value())) {
             co_return foundation::fail(authFailure(
                 "OIDC discovery does not advertise a supported subject identifier type."));
         }
@@ -512,13 +512,13 @@ public:
             config.clientAuthentication()
                     == OidcClientAuthenticationMethod::ClientSecretBasic
                 ? "client_secret_basic" : "client_secret_post";
-        if (!detail::discoveryOptionalArraySupports(
+        if (!validation::discoveryOptionalArraySupports(
                 object.value(), "token_endpoint_auth_methods_supported", requiredMethod)) {
             co_return foundation::fail(authFailure(
                 "OIDC discovery does not support the configured client authentication method."));
         }
         if (config.pkceMode() == OidcPkceMode::S256
-            && !detail::discoveryOptionalArraySupports(
+            && !validation::discoveryOptionalArraySupports(
                 object.value(), "code_challenge_methods_supported", "S256")) {
             co_return foundation::fail(authFailure(
                 "OIDC discovery does not support the required S256 PKCE method."));
@@ -526,7 +526,7 @@ public:
         const std::string_view requiredResponseMode =
             config.authorizationResponseMode() == OidcAuthorizationResponseMode::FormPost
                 ? "form_post" : "query";
-        if (!detail::discoverySupportsResponseMode(
+        if (!validation::discoverySupportsResponseMode(
                 object.value(), requiredResponseMode)) {
             co_return foundation::fail(authFailure(
                 "OIDC discovery does not support the configured authorization response mode."));
@@ -883,8 +883,8 @@ OidcAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRespo
     const auto accessToken = stringValue(tokenObject.value(), "access_token");
     const auto tokenType = stringValue(tokenObject.value(), "token_type");
     const auto idToken = stringValue(tokenObject.value(), "id_token");
-    if (!accessToken || !detail::validBearerAccessToken(*accessToken)
-        || !tokenType || !detail::bearerTokenType(*tokenType)) {
+    if (!accessToken || !profile::validBearerAccessToken(*accessToken)
+        || !tokenType || !profile::bearerTokenType(*tokenType)) {
         co_return foundation::fail(authFailure(
             "The OIDC token response did not contain a valid Bearer access token."));
     }
@@ -905,7 +905,7 @@ OidcAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRespo
     const auto kid = header ? stringValue(header.value(), "kid") : std::nullopt;
     const auto alg = header ? stringValue(header.value(), "alg") : std::nullopt;
     if (!header || !kid || !alg || *alg != "RS256" || kid->empty() || kid->size() > 256U
-        || !detail::joseHeaderUsesSupportedExtensions(header.value())) {
+        || !validation::joseHeaderUsesSupportedExtensions(header.value())) {
         co_return foundation::fail(authFailure("The OIDC ID Token JOSE header is invalid."));
     }
 
@@ -921,7 +921,7 @@ OidcAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRespo
     if (!jwks || keysValue == nullptr || !keysValue->is_array()) {
         co_return foundation::fail(authFailure("The OIDC JWKS is malformed."));
     }
-    auto signingKey = detail::uniqueRs256VerificationKey(
+    auto signingKey = validation::uniqueRs256VerificationKey(
         keysValue->as_array(), *kid);
     if (!signingKey) {
         co_return foundation::fail(authFailure(
@@ -940,17 +940,17 @@ OidcAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRespo
         : true;
     const auto issuedAt = integerValue(payload.value(), "iat");
     const auto expiresAt = integerValue(payload.value(), "exp");
-    const bool audienceValid = detail::audienceMatchesClientExclusively(
+    const bool audienceValid = validation::audienceMatchesClientExclusively(
         payload.value(), m_implementation->config.clientId());
     const auto authorizedParty = stringValue(payload.value(), "azp");
     auto accessHashMatches = accessTokenHashMatches(payload.value(), *accessToken);
     if (!accessHashMatches) co_return foundation::fail(accessHashMatches.error());
     const auto now = m_implementation->clock->now();
     if (!issuer || *issuer != m_implementation->config.idTokenIssuer()
-        || !subject || !detail::validSubjectIdentifier(*subject) || !nonceValid
+        || !subject || !validation::validSubjectIdentifier(*subject) || !nonceValid
         || !issuedAt || !expiresAt || !audienceValid
         || !accessHashMatches.value()
-        || !detail::authorizedPartyMatches(
+        || !validation::authorizedPartyMatches(
             authorizedParty ? std::optional<std::string_view>{*authorizedParty} : std::nullopt,
             m_implementation->config.clientId())
         || fromUnixSeconds(*issuedAt) > now + kClockSkew
@@ -973,7 +973,7 @@ OidcAuthenticationProvider::completeAuthenticationAsync(idp::AuthenticationRespo
             if (userInfoResponse && userInfoResponse->status == 200U) {
                 auto parsedUserInfo = parseJsonObject(userInfoResponse->body);
                 if (parsedUserInfo
-                    && detail::userInfoSubjectMatches(
+                    && profile::userInfoSubjectMatches(
                         parsedUserInfo.value(), *subject)) {
                     userInfo = std::move(parsedUserInfo).value();
                 }

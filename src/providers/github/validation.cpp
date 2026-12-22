@@ -1,5 +1,5 @@
 /*!
- * @file        src/providers/github/response_validation.hpp
+ * @file        src/providers/github/validation.cpp
  * @brief       GitHub provider response validation.
  *
  * @details
@@ -11,8 +11,9 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
+#include <algorithm>
 #include <cctype>
 #include <cstddef>
 #include <optional>
@@ -22,21 +23,16 @@
 
 #include <boost/json.hpp>
 
-namespace openproof::provider::github::detail {
+module openproof.provider.github.validation;
 
-constexpr std::size_t kPreferredUsernameMaximum = 128U;
+namespace openproof::provider::github::validation {
 
-constexpr std::size_t kDisplayNameMaximum = 256U;
 
 constexpr std::size_t kEmailMaximum = 320U;
 
-constexpr std::size_t kPictureUrlMaximum = 2048U;
-
-constexpr std::size_t kAccessTokenMaximum = 4096U;
-
 constexpr std::size_t kScopeMaximum = 4096U;
 
-[[nodiscard]] inline bool safeProfileText(
+[[nodiscard]] bool safeProfileText(
     std::string_view value, std::size_t maximum) noexcept
 {
     return !value.empty() && value.size() <= maximum
@@ -46,7 +42,7 @@ constexpr std::size_t kScopeMaximum = 4096U;
            });
 }
 
-[[nodiscard]] inline bool validBearerCredential(std::string_view value) noexcept
+[[nodiscard]] bool validBearerCredential(std::string_view value) noexcept
 {
     if (value.empty() || value.size() > kAccessTokenMaximum) return false;
 
@@ -66,7 +62,7 @@ constexpr std::size_t kScopeMaximum = 4096U;
     return true;
 }
 
-[[nodiscard]] inline bool validScopeResponse(std::string_view value) noexcept
+[[nodiscard]] bool validScopeResponse(std::string_view value) noexcept
 {
     return value.size() <= kScopeMaximum
         && std::ranges::all_of(value, [](char symbol) {
@@ -75,7 +71,7 @@ constexpr std::size_t kScopeMaximum = 4096U;
            });
 }
 
-[[nodiscard]] inline bool hasEmailScope(std::string_view granted) noexcept
+[[nodiscard]] bool hasEmailScope(std::string_view granted) noexcept
 {
     std::size_t begin = 0U;
     while (begin <= granted.size()) {
@@ -89,7 +85,7 @@ constexpr std::size_t kScopeMaximum = 4096U;
     return false;
 }
 
-[[nodiscard]] inline bool plausibleEmail(std::string_view value) noexcept
+[[nodiscard]] bool plausibleEmail(std::string_view value) noexcept
 {
     if (!safeProfileText(value, kEmailMaximum)
         || std::ranges::any_of(value, [](char symbol) {
@@ -105,7 +101,7 @@ constexpr std::size_t kScopeMaximum = 4096U;
         && firstAt == value.rfind('@');
 }
 
-[[nodiscard]] inline std::optional<std::string> uniqueVerifiedPrimaryEmail(
+[[nodiscard]] std::optional<std::string> uniqueVerifiedPrimaryEmail(
     const boost::json::array& values)
 {
     std::optional<std::string> selected;
@@ -129,4 +125,4 @@ constexpr std::size_t kScopeMaximum = 4096U;
     return selected;
 }
 
-} // namespace openproof::provider::github::detail
+} // namespace openproof::provider::github::validation

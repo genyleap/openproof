@@ -1,5 +1,5 @@
 /*!
- * @file        src/providers/oidc/id_token_validation.hpp
+ * @file        src/providers/oidc/validation.cpp
  * @brief       OIDC identity-token validation.
  *
  * @details
@@ -11,8 +11,9 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
+#include <algorithm>
 #include <optional>
 #include <ranges>
 #include <string>
@@ -21,16 +22,19 @@
 
 #include <boost/json.hpp>
 
-namespace openproof::provider::oidc::detail {
+module openproof.provider.oidc.validation;
 
-[[nodiscard]] inline bool authorizedPartyMatches(
+namespace openproof::provider::oidc::validation {
+
+
+[[nodiscard]] bool authorizedPartyMatches(
     std::optional<std::string_view> authorizedParty,
     std::string_view clientId) noexcept
 {
     return !authorizedParty || *authorizedParty == clientId;
 }
 
-[[nodiscard]] inline bool validSubjectIdentifier(std::string_view subject) noexcept
+[[nodiscard]] bool validSubjectIdentifier(std::string_view subject) noexcept
 {
     return !subject.empty() && subject.size() <= 255U
         && std::ranges::all_of(subject, [](char symbol) {
@@ -39,7 +43,7 @@ namespace openproof::provider::oidc::detail {
            });
 }
 
-[[nodiscard]] inline bool audienceMatchesClientExclusively(
+[[nodiscard]] bool audienceMatchesClientExclusively(
     const boost::json::object& payload, std::string_view clientId)
 {
     const auto* audience = payload.if_contains("aud");
@@ -57,7 +61,7 @@ namespace openproof::provider::oidc::detail {
     return std::string_view{text.data(), text.size()} == clientId;
 }
 
-[[nodiscard]] inline bool jwkPermitsRs256Verification(
+[[nodiscard]] bool jwkPermitsRs256Verification(
     const boost::json::object& key, std::string_view expectedKeyId)
 {
     const auto requiredString = [&key](
@@ -103,7 +107,7 @@ namespace openproof::provider::oidc::detail {
     return permitsVerification;
 }
 
-[[nodiscard]] inline bool discoveryAdvertisesRs256IdTokens(
+[[nodiscard]] bool discoveryAdvertisesRs256IdTokens(
     const boost::json::object& metadata)
 {
     const auto* algorithms = metadata.if_contains(
@@ -126,7 +130,7 @@ namespace openproof::provider::oidc::detail {
     return hasRs256;
 }
 
-[[nodiscard]] inline bool discoverySupportsAuthorizationCodeFlow(
+[[nodiscard]] bool discoverySupportsAuthorizationCodeFlow(
     const boost::json::object& metadata)
 {
     const auto contains = [](const boost::json::value* field,
@@ -153,7 +157,7 @@ namespace openproof::provider::oidc::detail {
                     "authorization_code", true);
 }
 
-[[nodiscard]] inline bool discoveryOptionalArraySupports(
+[[nodiscard]] bool discoveryOptionalArraySupports(
     const boost::json::object& metadata, std::string_view fieldName,
     std::string_view required)
 {
@@ -174,7 +178,7 @@ namespace openproof::provider::oidc::detail {
     return found;
 }
 
-[[nodiscard]] inline bool discoverySupportsResponseMode(
+[[nodiscard]] bool discoverySupportsResponseMode(
     const boost::json::object& metadata, std::string_view required)
 {
     const auto* field = metadata.if_contains("response_modes_supported");
@@ -196,7 +200,7 @@ namespace openproof::provider::oidc::detail {
     return found;
 }
 
-[[nodiscard]] inline bool discoveryHasSupportedSubjectType(
+[[nodiscard]] bool discoveryHasSupportedSubjectType(
     const boost::json::object& metadata)
 {
     const auto* field = metadata.if_contains("subject_types_supported");
@@ -217,7 +221,7 @@ namespace openproof::provider::oidc::detail {
     return supported;
 }
 
-[[nodiscard]] inline bool accessTokenHashClaimMatches(
+[[nodiscard]] bool accessTokenHashClaimMatches(
     const boost::json::object& payload, std::string_view expected) noexcept
 {
     const auto* value = payload.if_contains("at_hash");
@@ -231,18 +235,13 @@ namespace openproof::provider::oidc::detail {
     return claimed == expected;
 }
 
-[[nodiscard]] inline bool joseHeaderUsesSupportedExtensions(
+[[nodiscard]] bool joseHeaderUsesSupportedExtensions(
     const boost::json::object& header) noexcept
 {
     return !header.contains("crit") && !header.contains("b64");
 }
 
-struct Rs256VerificationKey final {
-    std::string modulus;
-    std::string exponent;
-};
-
-[[nodiscard]] inline std::optional<Rs256VerificationKey>
+[[nodiscard]] std::optional<Rs256VerificationKey>
 uniqueRs256VerificationKey(const boost::json::array& keys,
                            std::string_view expectedKeyId)
 {
@@ -273,4 +272,4 @@ uniqueRs256VerificationKey(const boost::json::array& keys,
     return selected;
 }
 
-} // namespace openproof::provider::oidc::detail
+} // namespace openproof::provider::oidc::validation
