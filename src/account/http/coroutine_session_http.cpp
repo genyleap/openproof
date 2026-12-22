@@ -22,9 +22,9 @@
 #include <utility>
 
 #include "coroutine_session_http.hpp"
-#include "account_pages.hpp"
 
 import openproof.identity.provider;
+import openproof.account.http.pages;
 
 namespace openproof::account::http {
 
@@ -361,7 +361,7 @@ CoroutineAccountSessionAdapter::handleAsync(gateway::HttpRequest request)
         request.wipeTargetQuery();
         if (!m_limiter->allow("account:"+std::string{request.remoteAddress()}+":"+std::string{request.path()}))
             co_return fail(foundation::Error{foundation::ErrorCode::RateLimited},request);
-        co_return renderRecoveryPage();
+        co_return pages::renderRecoveryPage();
     }
     if (request.method()==gateway::HttpMethod::Get && request.path()=="/account/security")
         co_return co_await securityPage(std::move(request));
@@ -427,7 +427,7 @@ CoroutineAccountSessionAdapter::securityPage(gateway::HttpRequest request)
     auto status=co_await m_readTotpStatus(actor->identity());
     if (!status) co_return fail(status.error(),request);
     if (status->first!=actor->identity()) co_return fail(foundation::Error{E::Unavailable},request);
-    co_return renderSecurityPage(status->second,identity::provider::meetsAssurance(
+    co_return pages::renderSecurityPage(status->second,identity::provider::meetsAssurance(
         actor->assurance(),identity::provider::AssuranceLevel::Ial2),
         identity::provider::assuranceLevelName(actor->assurance()));
 }

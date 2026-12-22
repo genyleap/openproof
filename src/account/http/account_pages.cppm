@@ -1,5 +1,5 @@
 /*!
- * @file        src/account/http/account_pages.hpp
+ * @file        src/account/http/account_pages.cppm
  * @brief       Account browser pages.
  *
  * @details
@@ -11,15 +11,18 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+
 #include <optional>
 #include <string_view>
 
+export module openproof.account.http.pages;
+
 import openproof.gateway;
 
-namespace openproof::account::http {
+export namespace openproof::account::http::pages {
 
 [[nodiscard]] gateway::HttpResponse renderRecoveryPage();
 
-[[nodiscard]] gateway::HttpResponse renderSecurityPage(std::optional<bool> enabled,bool ial2,std::string_view assuranceName);
+[[nodiscard]] gateway::HttpResponse renderSecurityPage(std::optional<bool> enabled, bool ial2, std::string_view assuranceName);
 }
