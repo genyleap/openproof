@@ -17,7 +17,9 @@
 #include <memory>
 
 #include "coroutine_session_service.hpp"
-#include "../../account/http/coroutine_session_http.hpp"
+import openproof.account.http.native_session;
+import openproof.gateway;
+import openproof.gateway.http;
 
 namespace openproof::storage::postgres {
 

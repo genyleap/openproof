@@ -66,7 +66,7 @@
 #include "../../src/storage/postgres/coroutine_session_repository.hpp"
 #include "../../src/storage/postgres/coroutine_session_service.hpp"
 #include "../../src/storage/postgres/coroutine_session_listener.hpp"
-#include "../../src/account/http/coroutine_session_http.hpp"
+import openproof.account.http.native_session;
 
 import openproof.authentication.http.native_passkey;
 import openproof.evidence.http.native_evidence;

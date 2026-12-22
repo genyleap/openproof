@@ -894,7 +894,7 @@ const checked = segments.map(([name, relative]) => {
       issues.push({line:0,kind:"native account session list can disclose cross-identity rows",
         expression:"validate all session identities before serializing any row"});
     const header = fs.readFileSync(
-      path.join(root,"src/account/http/coroutine_session_http.hpp"),"utf8");
+      path.join(root,"src/account/http/coroutine_session_http.cppm"),"utf8");
     if(!/nativeEnabled\s*\(\s*\)\s*const\s*noexcept\s*override\s*\{\s*return\s+false\s*;/.test(header)
        || !/nativeEnabledFor\s*\(/.test(header))
       issues.push({line:0,kind:"partial account session migration enabled for all routes",

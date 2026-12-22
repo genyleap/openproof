@@ -15,7 +15,7 @@ const sql = read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
 const sqlNative = cppExecutableText(sql);
 
 test("connection reads are mandatory for enabled account API and strict-path scoped", () => {
-  const header = read("src/account/http/coroutine_session_http.hpp");
+  const header = read("src/account/http/coroutine_session_http.cppm");
   assert.match(header, /ReadConnections readConnections = \{\}/);
   assert.match(main, /OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_CONNECTIONS/);
   assert.match(main, /nativeAccountConnectionsFlag && \*nativeAccountConnectionsFlag == "1"/);
