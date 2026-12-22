@@ -119,23 +119,17 @@ if(OPENPROOF_EXPERIMENTAL_ASYNC_RECOVERY_HTTP)
 # Native recovery-code issuance route. This separate, provider-neutral
 # coroutine adapter does not import synchronous local-account/storage SPIs
 # or alter the production AuthenticationHttpApi until complete integration.
-add_library(openproof_authentication_async_recovery_http STATIC
-    coroutine_recovery_code_http.cpp)
-target_compile_features(openproof_authentication_async_recovery_http PUBLIC cxx_std_26)
+openproof_add_module(openproof_authentication_async_recovery_http
+    MODULES coroutine_recovery_code_http.cppm
+    SOURCES coroutine_recovery_code_http.cpp
+    LINK_PUBLIC openproof_credentials_async openproof_gateway_http openproof_gateway
+        openproof_session openproof_foundation openproof_identity_core
+        openproof_identity_provider Boost::headers
+)
 target_include_directories(openproof_authentication_async_recovery_http PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${PROJECT_SOURCE_DIR}/src/credentials")
-set_target_properties(openproof_authentication_async_recovery_http PROPERTIES
-    CXX_SCAN_FOR_MODULES ON CXX_EXTENSIONS OFF
-    POSITION_INDEPENDENT_CODE ON)
-target_compile_definitions(openproof_authentication_async_recovery_http PRIVATE
-    BOOST_HAS_LONG_LONG=1)
-target_link_libraries(openproof_authentication_async_recovery_http
-    PUBLIC openproof_credentials_async openproof_gateway_http
-        openproof_gateway openproof_session openproof_foundation
-        openproof_identity_core openproof_identity_provider
-        Boost::headers
-    PRIVATE openproof_compile_options)
+target_compile_definitions(openproof_authentication_async_recovery_http PRIVATE BOOST_HAS_LONG_LONG=1)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(coroutine_recovery_code_http.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-inline")

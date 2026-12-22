@@ -8,7 +8,7 @@ import { cppExecutableText } from "./cpp-lexical-scan.mjs";
 
 const root=path.resolve(import.meta.dirname,"..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
-const iface=read("src/credentials/coroutine_recovery_codes.hpp");
+const iface=read("src/credentials/coroutine_recovery_codes.cppm");
 const service=cppExecutableText(read("src/credentials/coroutine_recovery_codes.cpp"));
 const bridge=cppExecutableText(read("src/storage/postgres/coroutine_recovery_code_repository.cpp"));
 const tests=read("tests/credentials/coroutine_recovery_code_service_test.cpp");

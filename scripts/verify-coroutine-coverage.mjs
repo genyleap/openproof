@@ -920,7 +920,7 @@ const checked = segments.map(([name, relative]) => {
   }
   if(relative==="src/authentication/http/coroutine_recovery_code_http.cpp"){
     const header=fs.readFileSync(
-      path.join(root,"src/authentication/http/coroutine_recovery_code_http.hpp"),"utf8");
+      path.join(root,"src/authentication/http/coroutine_recovery_code_http.cppm"),"utf8");
     const handle=executable.slice(
       executable.indexOf("CoroutineRecoveryCodeHttpAdapter::handle("),
       executable.indexOf("CoroutineRecoveryCodeHttpAdapter::handleAsync("));

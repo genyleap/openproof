@@ -1,5 +1,5 @@
 /*!
- * @file        src/credentials/coroutine_recovery_codes.hpp
+ * @file        src/credentials/coroutine_recovery_codes.cppm
  * @brief       Native recovery-code service.
  *
  * @details
@@ -12,11 +12,14 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 // Protocol-neutral coroutine SPI for recovery codes. A repository may use
 // PostgreSQL, another database or an in-memory test implementation: the
 // credential domain has no dependency on the storage vendor.
+#include "../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <cstddef>
@@ -25,11 +28,13 @@
 #include <utility>
 #include <vector>
 
+export module openproof.credentials.recovery_async;
+
 import openproof.credentials;
 import openproof.foundation;
 import openproof.identity.core;
 
-namespace openproof::credentials {
+export namespace openproof::credentials {
 
 // Non-secret snapshot of the exact local credential/factor generation.
 
