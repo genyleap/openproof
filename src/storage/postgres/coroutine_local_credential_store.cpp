@@ -11,7 +11,6 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "async_pool.hpp"
 #include <charconv>
 #include <chrono>
 #include <cstdint>
@@ -24,6 +23,8 @@
 #include <utility>
 #include "coroutine_local_credential_store.hpp"
 #include "bounded_password_executor.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 namespace openproof::storage::postgres {
 

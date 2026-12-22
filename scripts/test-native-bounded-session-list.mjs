@@ -8,7 +8,7 @@ import test from "node:test";
 const root = path.resolve(import.meta.dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const sql = read("src/storage/postgres/async_session.cpp");
-const header = read("src/storage/postgres/async_session.hpp");
+const header = read("src/storage/postgres/async_session.cppm");
 const regression = read("tests/storage/postgres_async_session_test.cpp");
 const list = sql.slice(
   sql.indexOf("AsyncSessionSql::list("),

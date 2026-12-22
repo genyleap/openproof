@@ -1,8 +1,6 @@
 #include <gtest/gtest.h>
 
 #include <boost/asio.hpp>
-#include "async_auth_transaction.hpp"
-#include "async_connection.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -11,6 +9,8 @@
 #include <optional>
 #include <string>
 #include <utility>
+
+import openproof.storage.postgres.async_detail;
 
 namespace {
 

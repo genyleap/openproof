@@ -544,12 +544,12 @@ target_link_libraries(openproof_postgres_async_dns_tests PRIVATE
     openproof_postgres_async_io GTest::gtest_main
     openproof_test_compile_options)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    # Boost.Asio coroutine-heavy GoogleTest bodies cause GCC16 -O2/-g
-    # to spend minutes optimizing a test-only translation unit. Keep all
-    # production libraries optimized and warnings-as-errors intact; only
-    # this loopback test fixture uses unoptimized, debug-info-free code.
+    # GCC16 at -O0 emits duplicate Boost.Asio execution CPO symbols after
+    # importing named modules, while -O2/-g is costly in coroutine fixtures.
+    # Match the isolated account HTTP module test workaround; warnings-as-
+    # errors and all production compilation options remain unchanged.
     set_source_files_properties(storage/postgres_async_dns_test.cpp
-        PROPERTIES COMPILE_OPTIONS "-fno-inline;-O0;-g0")
+        PROPERTIES COMPILE_OPTIONS "-fno-inline;-O1;-g0")
 endif()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
     target_link_options(openproof_postgres_async_dns_tests PRIVATE
@@ -563,7 +563,8 @@ gtest_discover_tests(openproof_postgres_async_dns_tests
 # Lightweight, isolated loopback concurrency benchmark for the native libpq
 # coroutine transport. The control and concurrent cases use identical
 # non-responding TCP servers, no database or production credentials. Keep
-# only this test source unoptimized: production libpq remains Release/-Werror.
+# only this test source at modest optimization: production libpq remains
+# Release/-Werror. GCC16 named-module imports require -O1 to coalesce Asio CPOs.
 add_executable(openproof_postgres_async_benchmark_tests
     storage/postgres_native_benchmark_test.cpp)
 target_compile_features(openproof_postgres_async_benchmark_tests PRIVATE cxx_std_26)
@@ -576,7 +577,7 @@ target_link_libraries(openproof_postgres_async_benchmark_tests PRIVATE
     openproof_postgres_async_io GTest::gtest_main openproof_test_compile_options)
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(storage/postgres_native_benchmark_test.cpp
-        PROPERTIES COMPILE_OPTIONS "-fno-inline;-O0;-g0")
+        PROPERTIES COMPILE_OPTIONS "-fno-inline;-O1;-g0")
 endif()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
     target_link_options(openproof_postgres_async_benchmark_tests PRIVATE

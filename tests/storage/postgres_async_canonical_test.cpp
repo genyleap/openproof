@@ -24,7 +24,6 @@
 #include <utility>
 #include <unistd.h>
 
-#include "async_pool.hpp"
 #include "coroutine_auth_transaction_store.hpp"
 #include "coroutine_canonical_finalizer.hpp"
 #include "coroutine_consent_store.hpp"
@@ -34,6 +33,8 @@
 #include "coroutine_local_credential_store.hpp"
 #include "coroutine_recovery_code_repository.hpp"
 #include "coroutine_local_proof_verifier.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.account;
 import openproof.authentication;

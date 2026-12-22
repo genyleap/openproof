@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/async_connection.hpp
+ * @file        src/storage/postgres/async_connection.cppm
  * @brief       Asynchronous libpq connection.
  *
  * @details
@@ -12,10 +12,14 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/any_io_executor.hpp>
+#include <libpq-fe.h>
 
 #include <chrono>
 #include <cstddef>
@@ -27,9 +31,11 @@
 // Internal storage adapter, not a public OpenProof protocol or API.
 // Its libpq session is single-owner and must be used from one Asio execution
 // strand at a time. No operation is allowed to overlap another operation.
-struct pg_conn;
 
-namespace openproof::storage::postgres::async_detail {
+
+export module openproof.storage.postgres.async_detail:connection;
+
+export namespace openproof::storage::postgres::async_detail {
 
 /** @brief Closed set of operations permitted on a fixed-mode connection.
  * @warning Request-derived SQL, session commands and migration scripts are excluded.
@@ -47,6 +53,8 @@ struct QueryRows final {
  * @pre No two operations may overlap on the same session.
  * @note Retain the connection until the pending awaitable completes.
  */
+class AsyncConnectionPool;
+
 class AsyncConnection final {
 public:
     AsyncConnection(const AsyncConnection&) = delete;

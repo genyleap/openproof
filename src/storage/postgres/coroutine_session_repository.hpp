@@ -29,9 +29,9 @@ import openproof.identity.core;
 import openproof.identity.provider;
 import openproof.session;
 
-namespace openproof::storage::postgres {
+import openproof.storage.postgres.async_detail;
 
-namespace async_detail { class AsyncConnectionPool; }
+namespace openproof::storage::postgres {
 
 class CoroutinePostgresCanonicalFinalizer;
 

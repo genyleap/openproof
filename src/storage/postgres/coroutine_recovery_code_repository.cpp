@@ -11,8 +11,6 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "async_pool.hpp"
-#include "async_recovery_code.hpp"
 
 #include <boost/asio/awaitable.hpp>
 
@@ -28,6 +26,8 @@
 #include <vector>
 
 #include "coroutine_recovery_code_repository.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.foundation;
 

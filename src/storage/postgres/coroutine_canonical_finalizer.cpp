@@ -12,7 +12,6 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "async_pool.hpp"
 
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/any_io_executor.hpp>
@@ -36,6 +35,8 @@
 // Include every textual Boost/STL dependency before GCC16 module imports.
 #include "coroutine_canonical_finalizer.hpp"
 #include "coroutine_session_authenticator.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.authentication;
 import openproof.foundation;

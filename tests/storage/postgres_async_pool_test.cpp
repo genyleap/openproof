@@ -2,7 +2,6 @@
 
 #include <boost/asio.hpp>
 
-#include "async_pool.hpp"
 
 #include <atomic>
 #include <chrono>
@@ -16,6 +15,8 @@
 #include <utility>
 #include <thread>
 #include <vector>
+
+import openproof.storage.postgres.async_detail;
 
 namespace {
 

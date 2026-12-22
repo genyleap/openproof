@@ -11,7 +11,6 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#include "async_pool.hpp"
 
 #include <charconv>
 #include <chrono>
@@ -26,6 +25,8 @@
 #include <vector>
 
 #include "coroutine_consent_store.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.client;
 

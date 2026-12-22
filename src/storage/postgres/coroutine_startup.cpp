@@ -13,7 +13,6 @@
  */
 
 #include "../../gateway/asio_service_ids_extern.hpp"
-#include "async_connection.hpp"
 #include <boost/asio/co_spawn.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/use_future.hpp>
@@ -29,6 +28,8 @@
 #include <utility>
 #include <vector>
 #include "coroutine_startup.hpp"
+
+import openproof.storage.postgres.async_detail;
 
 import openproof.storage.migration_package;
 

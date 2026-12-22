@@ -146,8 +146,11 @@ test("delegated account authorization uses one native SQL snapshot and preserves
   const sql=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
   const body=sql.slice(sql.indexOf("CoroutinePostgresCanonicalFinalizer::authorizeDelegatedAccountAsync("),
     sql.indexOf("CoroutinePostgresCanonicalFinalizer::consumeSenderReplayAsync("));
-  const catalog=read("src/storage/postgres/async_fixed_catalog.hpp");
-  const accessSql=catalog.slice(catalog.indexOf("inline std::string accessSql("),catalog.indexOf("struct FixedSpec"));
+  const catalog=read("src/storage/postgres/async_fixed_catalog.cpp");
+  const sqlStart=catalog.indexOf("std::string accessSql(");
+  const sqlEnd=catalog.indexOf("const FixedSpec& fixedSpec(",sqlStart);
+  assert.ok(sqlStart>=0 && sqlEnd>sqlStart,"access SQL definition must remain bounded");
+  const accessSql=catalog.slice(sqlStart,sqlEnd);
   for (const required of ["t.state=0","t.expires_at_ms>$2","f.revoked_at_ms IS NULL",
     "f.sender_constraint_kind,f.sender_constraint_value",
     "c.status=0","a.status=0","i.status=0","o.state=0","i.organization_id=$3",
@@ -166,8 +169,11 @@ test("native delegated context is snapshot-consistent, bounded and preserves sen
   const source=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
   const start=source.indexOf("CoroutinePostgresCanonicalFinalizer::readDelegatedAccessAsync(");
   const body=source.slice(start,source.indexOf("CoroutinePostgresCanonicalFinalizer::consumeSenderReplayAsync(",start));
-  const catalog=read("src/storage/postgres/async_fixed_catalog.hpp");
-  const accessSql=catalog.slice(catalog.indexOf("inline std::string accessSql("),catalog.indexOf("struct FixedSpec"));
+  const catalog=read("src/storage/postgres/async_fixed_catalog.cpp");
+  const sqlStart=catalog.indexOf("std::string accessSql(");
+  const sqlEnd=catalog.indexOf("const FixedSpec& fixedSpec(",sqlStart);
+  assert.ok(sqlStart>=0 && sqlEnd>sqlStart,"access SQL definition must remain bounded");
+  const accessSql=catalog.slice(sqlStart,sqlEnd);
   assert.equal([...body.matchAll(/co_await connection\.queryFixed\(/g)].length,1);
   assert.match(body,/selectedProfile\?async_detail::FixedOperation::UserInfo:async_detail::FixedOperation::Access/);
   assert.match(body,/co_return co_await readDelegatedAccessOnLease\(lease.connection\(\),std::move\(digestHex\),\s*now,issuedAt,deadline\)/);

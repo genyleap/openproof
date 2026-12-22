@@ -21,9 +21,9 @@
 #include <chrono>
 #include "coroutine_session_repository.hpp"
 
-namespace openproof::storage::postgres {
+import openproof.storage.postgres.async_detail;
 
-namespace async_detail { class AsyncConnection; }
+namespace openproof::storage::postgres {
 
 class CoroutinePostgresCanonicalFinalizer;
 

@@ -1,23 +1,28 @@
-# Native socket-driven libpq implementation, independent of the legacy
-# synchronous repository SPI until transaction and lease lifetimes are migrated.
-# Build it as a normal translation unit to avoid leaking Boost.Asio types
-# through the OpenProof C++ module interfaces.
-add_library(openproof_postgres_async_io STATIC
-    async_connection.cpp
-    async_pool.cpp
-    async_session.cpp
-    async_auth_transaction.cpp
-    async_recovery_code.cpp)
-target_compile_features(openproof_postgres_async_io PUBLIC cxx_std_26)
+# Private native libpq module: keep database-specific and Boost.Asio ABI
+# types separate from OpenProof's public protocol/domain module graph.
+openproof_add_module(openproof_postgres_async_io
+    MODULES
+        async_io.cppm
+        async_connection.cppm
+        async_pool.cppm
+        async_session.cppm
+        async_auth_transaction.cppm
+        async_recovery_code.cppm
+    PRIVATE_MODULES async_fixed_catalog.cppm
+    SOURCES
+        async_connection.cpp
+        async_pool.cpp
+        async_session.cpp
+        async_auth_transaction.cpp
+        async_recovery_code.cpp
+        async_fixed_catalog.cpp
+        ${PROJECT_SOURCE_DIR}/src/gateway/asio_thread_context.cpp
+    LINK_PUBLIC Boost::headers OpenProof::libpq
+)
 target_include_directories(openproof_postgres_async_io PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(openproof_postgres_async_io
-    PUBLIC Boost::headers OpenProof::libpq
-    PRIVATE openproof_compile_options)
 target_compile_definitions(openproof_postgres_async_io PRIVATE
     BOOST_HAS_LONG_LONG=1)
-set_target_properties(openproof_postgres_async_io PROPERTIES
-    POSITION_INDEPENDENT_CODE ON)
 # GCC 16.2 incorrectly diagnoses Boost.Asio's aligned awaitable allocation
 # when the new replacement coroutine is inlined into the surrounding SQL
 # adapter. Preserve -Werror (including mismatched-new-delete) instead of
