@@ -11,15 +11,18 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
 #include <optional>
 #include <string>
 #include <utility>
 #include <boost/json.hpp>
-#include "account_pages.hpp"
+
+module openproof.account.http.pages;
 
 import openproof.security;
 
-namespace openproof::account::http {
+namespace openproof::account::http::pages {
 
 namespace json=boost::json;
 
