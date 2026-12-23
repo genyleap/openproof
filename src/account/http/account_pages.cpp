@@ -13,6 +13,7 @@
 
 module;
 
+#include <string_view>
 #include <optional>
 #include <string>
 #include <utility>

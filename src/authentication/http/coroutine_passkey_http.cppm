@@ -13,6 +13,7 @@
  */
 
 module;
+#include <string>
 #include "../../gateway/asio_service_ids_extern.hpp"
 #include <functional>
 #include <optional>

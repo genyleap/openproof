@@ -115,7 +115,8 @@ endif()
 openproof_add_module(openproof_postgres_async_recovery_repository
     MODULES coroutine_recovery_code_repository.cppm
     SOURCES coroutine_recovery_code_repository.cpp
-    LINK_PUBLIC openproof_credentials_async openproof_postgres_async_io
+    LINK_PUBLIC openproof_credentials openproof_credentials_async openproof_postgres_async_io
+        openproof_identity_provider
         openproof_foundation openproof_identity_core Boost::headers
 )
 target_include_directories(openproof_postgres_async_recovery_repository PUBLIC
@@ -222,7 +223,7 @@ openproof_add_module(openproof_postgres_async_canonical
     SOURCES coroutine_canonical_finalizer.cpp
     coroutine_authorization_audit.cpp
     coroutine_admin_store.cpp
-    LINK_PUBLIC openproof_postgres_async_io openproof_authentication
+    LINK_PUBLIC openproof_postgres_async_io openproof_authentication openproof_credentials
     openproof_postgres_async_repository
     openproof_identity_core openproof_identity_provider
     openproof_identity_profile openproof_organization openproof_policy openproof_session
@@ -256,7 +257,7 @@ endif()
 openproof_add_module(openproof_postgres_async_verification
     MODULES coroutine_verification_challenge_store.cppm
     SOURCES coroutine_verification_challenge_store.cpp
-    LINK_PUBLIC openproof_postgres_async_io openproof_account openproof_identity_core
+    LINK_PUBLIC openproof_postgres_async_io openproof_account openproof_identity_core openproof_identity_provider
     openproof_credentials openproof_security openproof_foundation Boost::headers
 )
 target_include_directories(openproof_postgres_async_verification PUBLIC
@@ -272,6 +273,7 @@ openproof_add_module(openproof_postgres_async_local_credentials
     MODULES coroutine_local_credential_store.cppm coroutine_local_proof_verifier.cppm
     SOURCES coroutine_local_credential_store.cpp coroutine_local_proof_verifier.cpp
     LINK_PUBLIC openproof_postgres_async_io openproof_identity_core openproof_identity_provider
+        openproof_provider_local
         openproof_credentials openproof_security openproof_credentials_async openproof_provider_local_async
         openproof_foundation Boost::headers
 )

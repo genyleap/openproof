@@ -25,6 +25,7 @@ openproof_add_module(openproof_identity_provider
         # belongs with the invariant rather than duplicated in every provider.
         openproof_security
 )
+target_compile_definitions(openproof_identity_provider PRIVATE BOOST_HAS_LONG_LONG=1)
 
 # GCC 16 reports a false-positive mismatched allocator for Boost.Asio
 # coroutine frames when inlining the in-memory transaction capability.

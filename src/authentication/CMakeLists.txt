@@ -15,6 +15,7 @@ openproof_add_module(openproof_authentication
         openproof_identity_core
         openproof_identity_profile
 )
+target_compile_definitions(openproof_authentication PRIVATE BOOST_HAS_LONG_LONG=1)
 
 # GCC 16.2's inliner misdiagnoses Boost.Asio's aligned coroutine-frame
 # allocator as mismatched new/delete. Preserve -Werror globally and scope

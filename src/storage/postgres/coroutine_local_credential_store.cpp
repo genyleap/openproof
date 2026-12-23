@@ -13,6 +13,9 @@
 
 module;
 
+#include <optional>
+#include <string>
+#include <vector>
 #include "../../gateway/asio_service_ids_extern.hpp"
 #include <boost/asio/detail/call_stack.hpp>
 #include "../../gateway/asio_thread_context_extern.hpp"

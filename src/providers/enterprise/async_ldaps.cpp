@@ -16,6 +16,7 @@ module;
 
 #include "../../gateway/asio_service_ids_extern.hpp"
 #include <boost/asio/detail/call_stack.hpp>
+#include <memory>
 #include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 

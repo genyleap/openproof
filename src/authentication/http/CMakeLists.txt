@@ -121,7 +121,7 @@ if(OPENPROOF_EXPERIMENTAL_ASYNC_RECOVERY_HTTP)
 openproof_add_module(openproof_authentication_async_recovery_http
     MODULES coroutine_recovery_code_http.cppm
     SOURCES coroutine_recovery_code_http.cpp
-    LINK_PUBLIC openproof_credentials_async openproof_gateway_http openproof_gateway
+    LINK_PUBLIC openproof_credentials openproof_credentials_async openproof_gateway_http openproof_gateway
         openproof_session openproof_foundation openproof_identity_core
         openproof_identity_provider Boost::headers
 )

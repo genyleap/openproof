@@ -5,6 +5,7 @@ openproof_add_module(openproof_account_delivery
     PRIVATE_MODULES
         delivery_impl.cppm
     LINK_PUBLIC
+        openproof_identity_core openproof_identity_provider
         openproof_account
         openproof_foundation
         openproof_gateway

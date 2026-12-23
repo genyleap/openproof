@@ -184,6 +184,11 @@ constexpr std::string_view kSamlSuccess{"urn:oasis:names:tc:SAML:2.0:status:Succ
     return validLdapHost(host);
 }
 
+// macOS exposes this DN parser through the deprecated LDAP framework.
+#if OPENPROOF_PLATFORM_APPLE
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
 [[nodiscard]] bool validLdapDn(std::string_view value) noexcept
 {
     if (!safeLdapText(value, 2048U)) return false;
@@ -193,6 +198,10 @@ constexpr std::string_view kSamlSuccess{"urn:oasis:names:tc:SAML:2.0:status:Succ
     if (parsed != nullptr) ldap_dnfree(parsed);
     return result == LDAP_SUCCESS;
 }
+
+#if OPENPROOF_PLATFORM_APPLE
+#pragma GCC diagnostic pop
+#endif
 
 [[nodiscard]] bool validHttpsEndpoint(std::string_view value) noexcept
 {

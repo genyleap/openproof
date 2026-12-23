@@ -29,6 +29,7 @@ openproof_add_module(openproof_gateway_http
         http_coroutine.cpp
         asio_thread_context.cpp
     LINK_PUBLIC
+        openproof_policy openproof_session
         openproof_foundation
         openproof_gateway
     LINK_PRIVATE
