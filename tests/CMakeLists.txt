@@ -1007,6 +1007,15 @@ target_link_libraries(openproof_passkey_evidence_boundary_tests PRIVATE
     openproof_authentication_async_passkey_http openproof_evidence_async_http
     openproof_foundation openproof_gateway openproof_gateway_http
     Boost::headers GTest::gtest_main openproof_test_compile_options)
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+   AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "16"
+   AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS "17")
+    # GCC 16 falsely diagnoses Boost.Asio's paired awaitable frame allocator
+    # when the malformed-assertion coroutine is inlined into its test body.
+    # Retain optimized builds and -Werror; constrain only this test source.
+    set_source_files_properties(authentication/passkey_evidence_boundary_test.cpp
+        PROPERTIES COMPILE_OPTIONS "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-fno-inline>")
+endif()
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND UNIX AND NOT APPLE)
     target_link_options(openproof_passkey_evidence_boundary_tests PRIVATE -static-libstdc++ -static-libgcc)
 endif()

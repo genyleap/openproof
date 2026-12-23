@@ -3,9 +3,15 @@ name: CI
 on:
   # Explicit operator invocation only; ordinary commits must not launch CI.
   workflow_dispatch:
+    inputs:
+      resume_release_704:
+        description: "Resume failed Release job after verified CI #704 (test-only correction)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -18,6 +24,7 @@ concurrency:
 jobs:
   static:
     name: Static checks
+    if: ${{ !inputs.resume_release_704 }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -133,6 +140,7 @@ jobs:
 
   schema-baseline:
     name: Disposable schema baseline round-trip
+    if: ${{ !inputs.resume_release_704 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -148,6 +156,7 @@ jobs:
 
   ldap-fixture:
     name: Real LDAPS fixture preflight
+    if: ${{ !inputs.resume_release_704 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -164,9 +173,74 @@ jobs:
           OPENPROOF_E2E_NATIVE_LDAP_FIXTURE: "1"
         run: node scripts/ci/test-native-ldap-fixture.mjs
 
+  continuation-proof:
+    name: Verify CI 704 continuation provenance
+    if: ${{ inputs.resume_release_704 }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify previous successful jobs and exact test-only correction
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = genyleap/openproof
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          base=6dfadad47454ef33511283e48691f6d3d95b8235
+          git merge-base --is-ancestor "$base" "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:tests/CMakeLists.txt)" = 7db9f5dcf666e6b78b499451ec4c4cc591afcb11
+          git diff --check "$base" "$GITHUB_SHA"
+          git diff --name-only --no-renames "$base" "$GITHUB_SHA" | sort > "$RUNNER_TEMP/openproof-continuation-changes"
+          printf '%s\n' .github/workflows/ci.yml tests/CMakeLists.txt | sort > "$RUNNER_TEMP/openproof-continuation-expected"
+          cmp "$RUNNER_TEMP/openproof-continuation-changes" "$RUNNER_TEMP/openproof-continuation-expected"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51441253258" > "$RUNNER_TEMP/openproof-continuation-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51441253258/attempts/1/jobs?per_page=100" > "$RUNNER_TEMP/openproof-continuation-jobs.json"
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          def require(condition, message):
+              if not condition:
+                  raise SystemExit(message)
+
+          root = Path(os.environ["RUNNER_TEMP"])
+          run = json.loads((root / "openproof-continuation-run.json").read_text())
+          receipt = json.loads((root / "openproof-continuation-jobs.json").read_text())
+          require((run["id"], run["workflow_id"], run["head_sha"], run["head_branch"],
+                   run["event"], run["status"], run["conclusion"], run["run_attempt"]) == (
+              51441253258, 327930461, "6dfadad47454ef33511283e48691f6d3d95b8235",
+              "main", "workflow_dispatch", "completed", "failure", 1),
+              "CI 704 identity or terminal result does not match")
+          expected = {"Static checks", "Disposable schema baseline round-trip",
+                      "Real LDAPS fixture preflight", "Development hardening (gcc-debug)",
+                      "Development hardening (gcc-asan)", "Build and test"}
+          jobs = receipt["jobs"]
+          require(receipt["total_count"] == len(jobs) == len(expected), "Unexpected prior job count")
+          require({job["name"] for job in jobs} == expected, "Unexpected prior jobs")
+          for job in jobs:
+              require(job["run_id"] == run["id"] and job["head_sha"] == run["head_sha"],
+                      "Previous job identity does not match")
+              require(job["status"] == "completed", "Previous job is not terminal")
+              if job["name"] == "Build and test":
+                  require(job["conclusion"] == "failure" and
+                          [step["name"] for step in job["steps"] if step["conclusion"] == "failure"] == ["Build"],
+                          "Failed Release step does not match")
+              else:
+                  require(job["conclusion"] == "success", "Previous required job did not succeed")
+          print("CI 704: five prior jobs verified; Release continuation authorized for the exact test-only correction")
+          PY
+
   build:
     name: Build and test
-    needs: [static, ldap-fixture]
+    needs: [static, ldap-fixture, continuation-proof]
+    if: >-
+      ${{ always() && !cancelled() &&
+      ((inputs.resume_release_704 && needs['continuation-proof'].result == 'success' && needs.static.result == 'skipped' && needs.ldap-fixture.result == 'skipped') ||
+      (!inputs.resume_release_704 && needs['continuation-proof'].result == 'skipped' && needs.static.result == 'success' && needs.ldap-fixture.result == 'success')) }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -596,7 +670,7 @@ jobs:
 
   dev-hardening:
     name: Development hardening (${{ matrix.preset }})
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.head_ref == 'perf/integrated-native-candidate-20261128' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
+    if: ${{ !inputs.resume_release_704 && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.head_ref == 'perf/integrated-native-candidate-20261128' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
