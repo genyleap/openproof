@@ -26,9 +26,9 @@ module;
 #include <string>
 #include <vector>
 
-#include "coroutine_session_authenticator.hpp"
-
 export module openproof.storage.postgres.session_service;
+
+import openproof.storage.postgres.session_authority;
 
 import openproof.authentication;
 import openproof.foundation;

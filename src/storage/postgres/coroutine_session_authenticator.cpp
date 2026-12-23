@@ -13,14 +13,20 @@
  */
 
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
+#include <chrono>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 // Keep transitive standard/Asio includes before C++ module imports.
-#include "coroutine_session_authenticator.hpp"
+module openproof.storage.postgres.session_authority;
 
 import openproof.storage.postgres.async_detail;
 

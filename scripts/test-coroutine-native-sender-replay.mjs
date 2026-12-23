@@ -57,20 +57,21 @@ test("native delegated proxy verifies sender and route grants before policy and 
 
 test("combined gateway verification retains first-party precedence and one reset lease",()=>{
   const app=read("apps/opp/main.cpp");
-  const store=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
+  const canonical=read("src/storage/postgres/coroutine_canonical_finalizer.cpp");
+  const store=read("src/storage/postgres/coroutine_gateway_session_authority.cpp");
   const verifier=read("src/storage/postgres/coroutine_session_authenticator.cpp");
   const adapter=read("src/gateway/http_coroutine.cpp");
-  const prepare=store.slice(store.indexOf("CoroutinePostgresCanonicalFinalizer::verifyProtectedAccessAsync("),
-    store.indexOf("CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync("));
+  const prepare=store.slice(store.indexOf("GatewaySessionAuthority::verifyProtectedAccessAsync("),
+    store.indexOf("GatewaySessionAuthority::verifyProtectedDigestsAsync("));
   assert.match(prepare,/verifier.fingerprintForGateway\(credential\)/);
   assert.match(prepare,/security::hmacSha256\(delegatedKey,credential.expose\(\)\)/);
   assert.doesNotMatch(prepare,/co_await|co_return/);
-  const body=store.slice(store.indexOf("CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync("),
-    store.indexOf("CoroutinePostgresCanonicalFinalizer::readDelegatedAccessAsync("));
+  const body=store.slice(store.indexOf("GatewaySessionAuthority::verifyProtectedDigestsAsync("),
+    store.length);
   assert.equal([...body.matchAll(/pool.acquireFixed\(deadline\)/g)].length,1);
-  const compatibility=body.indexOf("verifier.m_repository->permitsSharedLease(m_impl->pool,m_impl->queryTimeout)");
+  const compatibility=body.indexOf("verifier.m_repository->permitsSharedLease(pool,queryTimeout)");
   assert.ok(compatibility>=0 && compatibility<body.indexOf("pool.acquireFixed(deadline)"));
-  assert.match(body,/if \(!verifier.m_repository->permitsSharedLease\(m_impl->pool,m_impl->queryTimeout\)\)\s*co_return foundation::fail\(E::Unavailable\)/);
+  assert.match(body,/if \(!verifier.m_repository->permitsSharedLease\(pool,queryTimeout\)\)\s*co_return foundation::fail\(E::Unavailable\)/);
   const pool=read("src/storage/postgres/async_pool.cpp");
   assert.match(pool,/m_state->connectionString==other.m_state->connectionString/);
   assert.match(pool,/m_state->acquireTimeout==other.m_state->acquireTimeout/);
@@ -79,9 +80,12 @@ test("combined gateway verification retains first-party precedence and one reset
   const first=body.indexOf("co_await verifier.verifyOnLease(lease.connection()");
   const accepted=body.indexOf("if (first) co_return ProtectedCredential");
   const denied=body.indexOf("if (first.error().code()!=E::AuthenticationFailed)");
-  const delegated=body.indexOf("co_await readDelegatedAccessOnLease(lease.connection()");
+  const delegated=body.indexOf("co_await lease.connection().queryFixed(");
   assert.ok(first>=0 && accepted>first && denied>accepted && delegated>denied);
-  assert.match(body,/clock.now\(\),nullptr,deadline/);
+  assert.match(body,/const auto delegatedNow=clock.now\(\)/);
+  assert.match(body,/FixedOperation::Access,std::move\(params\),remaining\(deadline\)/);
+  assert.match(body,/decodeDelegatedAccessRow\(result.rows.front\(\),delegatedNow\)/);
+  assert.match(canonical,/GatewaySessionAuthority::verifyProtectedAccessAsync\(verifier,m_impl->pool,\s*m_impl->organization,m_impl->queryTimeout,std::move\(credential\),delegatedKey,clock\)/);
   const verify=verifier.slice(verifier.indexOf("CoroutineSessionAuthenticator::verifyOnLease("),
     verifier.indexOf("CoroutineSessionAuthenticator::verifyAsync("));
   assert.match(verify,/co_await sql.useToken\(connection/);

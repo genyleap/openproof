@@ -13,6 +13,11 @@
  */
 
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <boost/asio/any_io_executor.hpp>
 
@@ -25,6 +30,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -33,8 +39,10 @@
 #include <vector>
 
 // Include every textual Boost/STL dependency before GCC16 module imports.
-#include "coroutine_canonical_finalizer.hpp"
-#include "coroutine_session_authenticator.hpp"
+module openproof.storage.postgres.canonical;
+
+import openproof.storage.postgres.session_authority;
+import openproof.storage.postgres.delegated_access_row;
 
 import openproof.storage.postgres.async_detail;
 
@@ -865,48 +873,8 @@ CoroutinePostgresCanonicalFinalizer::verifyProtectedAccessAsync(
     const CoroutineSessionAuthenticator& verifier,foundation::SecretString credential,
     const foundation::SecretString& delegatedKey,const foundation::ClockSource& clock)
 {
-    auto first=verifier.fingerprintForGateway(credential);
-    const auto now=clock.now();
-    foundation::Result<std::string> delegated=foundation::fail(foundation::ErrorCode::AuthenticationFailed);
-    if (first && !credential.empty() && credential.expose().size()<=256U) {
-        auto digest=security::hmacSha256(delegatedKey,credential.expose());
-        if (digest) delegated=foundation::toHex(digest.value());
-        else delegated=foundation::fail(digest.error());
-    }
-    // Non-coroutine wrapper: only digests survive suspension. A delegated
-    // fingerprint failure is observed only after first-party rejection.
-    return verifyProtectedDigestsAsync(verifier,std::move(first),std::move(delegated),now,clock);
-}
-
-asio::awaitable<foundation::Result<CoroutinePostgresCanonicalFinalizer::ProtectedCredential>>
-CoroutinePostgresCanonicalFinalizer::verifyProtectedDigestsAsync(
-    const CoroutineSessionAuthenticator& verifier,foundation::Result<session::TokenDigest> sessionDigest,
-    foundation::Result<std::string> delegatedDigest,foundation::Instant now,
-    const foundation::ClockSource& clock)
-{
-    using E=foundation::ErrorCode;
-    if (!sessionDigest) co_return foundation::fail(sessionDigest.error());
-    // Require the same immutable connection and deadline policy before
-    // borrowing the canonical pool for first-party authentication.
-    if (!verifier.m_repository->permitsSharedLease(m_impl->pool,m_impl->queryTimeout))
-        co_return foundation::fail(E::Unavailable);
-    try {
-        const Deadline deadline=Clock::now()+m_impl->queryTimeout;
-        auto lease=co_await m_impl->pool.acquireFixed(deadline);
-        auto first=co_await verifier.verifyOnLease(lease.connection(),
-            std::move(sessionDigest).value(),now,remaining(deadline));
-        if (first) co_return ProtectedCredential{std::move(first).value(),std::nullopt};
-        if (first.error().code()!=E::AuthenticationFailed)
-            co_return foundation::fail(first.error());
-        if (!delegatedDigest) co_return foundation::fail(delegatedDigest.error());
-        auto access=co_await readDelegatedAccessOnLease(lease.connection(),
-            std::move(delegatedDigest).value(),clock.now(),nullptr,deadline);
-        if (!access) co_return foundation::fail(access.error());
-        auto authenticated=access->authenticated();
-        co_return ProtectedCredential{std::move(authenticated),std::move(access).value()};
-    } catch (const std::exception&) {
-        co_return foundation::fail(E::Unavailable);
-    }
+    return GatewaySessionAuthority::verifyProtectedAccessAsync(verifier,m_impl->pool,
+        m_impl->organization,m_impl->queryTimeout,std::move(credential),delegatedKey,clock);
 }
 
 asio::awaitable<foundation::Result<session::DelegatedAccess>>
@@ -932,7 +900,6 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
     foundation::Instant now,foundation::Instant* issuedAt,Deadline deadline,
     std::optional<profile::IdentityProfile>* selectedProfile)
 {
-    constexpr std::size_t maximumGrants=256U;
     if (digestHex.size()!=64U || !std::ranges::all_of(digestHex,[](char ch){
         return (ch>='0' && ch<='9') || (ch>='a' && ch<='f');
     })) co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
@@ -954,50 +921,14 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
         if (result.rows.size()!=1U || result.rows.front().size()!=expectedFields)
             co_return foundation::fail(foundation::ErrorCode::Unavailable);
         const auto& row=result.rows.front();
-        const auto assurance=milliseconds(row[2]);
-        const auto factors=milliseconds(row[3]);
-        if (assurance>4 || factors>7 || row[8].has_value()!=row[9].has_value())
-            co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
-        std::optional<session::DelegatedSenderConstraint> sender;
-        if (row[8]) {
-            const auto kind=milliseconds(row[8]);
-            if (kind>1 || row[9]->empty() || row[9]->size()>256U)
-                co_return foundation::fail(foundation::ErrorCode::AuthenticationFailed);
-            sender.emplace(kind==0?session::DelegatedSenderConstraintKind::Dpop
-                :session::DelegatedSenderConstraintKind::Mtls,*row[9]);
-        }
-        std::vector<std::string> scopes,audiences;
-        std::size_t grantCount=0;
-        const auto decodeGrants=[&](const std::optional<std::string>& field,
-            std::vector<std::string>& output,bool scope) {
-            if (!field) return true;
-            std::string_view remainingGrants{*field};
-            for (;;) {
-                const auto separator=remainingGrants.find('\x1f');
-                const auto value=remainingGrants.substr(0,separator);
-                if (++grantCount>maximumGrants || value.empty()
-                    || value.size()>(scope?128U:2048U)) return false;
-                const bool valid=std::ranges::all_of(value,[scope](char ch){
-                    const auto byte=static_cast<unsigned char>(ch);
-                    if (scope) return byte==0x21U || (byte>=0x23U && byte<=0x5BU)
-                        || (byte>=0x5DU && byte<=0x7EU);
-                    return byte>=0x20U && byte!=0x7fU;
-                });
-                if (!valid) return false;
-                output.emplace_back(value);
-                if (separator==std::string_view::npos) return true;
-                remainingGrants.remove_prefix(separator+1U);
-            }
-        };
-        // SQL bounds each input to 257 rows; the shared counter rejects
-        // either overflow or a combined scope/audience count above 256.
-        // Domain construction sorts and deduplicates the validated values.
-        if (!decodeGrants(row[10],scopes,true) || !decodeGrants(row[11],audiences,false))
-            co_return foundation::fail(foundation::ErrorCode::Unavailable);
+        auto decoded=decodeDelegatedAccessRow(
+            std::span<const std::optional<std::string>>{row}.first(13U),now);
+        if (!decoded) co_return foundation::fail(decoded.error());
+        auto& access=decoded->access;
         const Row* profileRow=nullptr;
         if (selectedProfile) {
             if (row[13]) {
-                if (sender || row[13]!=row[0])
+                if (access.senderConstraint() || row[13]!=row[0])
                     co_return foundation::fail(foundation::ErrorCode::Unavailable);
                 profileRow=&row;
             } else if (std::any_of(row.begin()+14,row.end(),
@@ -1005,18 +936,6 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
                 co_return foundation::fail(foundation::ErrorCode::Unavailable);
             }
         }
-        auto authorized=session::AuthenticatedSession::fromDelegatedAccess(
-            core::IdentityId{required(row[0])},idp::ProviderId{required(row[1])},
-            static_cast<idp::AssuranceLevel>(assurance),
-            idp::AuthenticationStrength{static_cast<idp::AuthenticationFactor>(factors),boolean(row[4])},
-            foundation::Instant{foundation::Duration{milliseconds(row[5])}},now,
-            foundation::Instant{foundation::Duration{milliseconds(row[6])}});
-        if (!authorized) co_return foundation::fail(authorized.error());
-        const auto issued=foundation::Instant{foundation::Duration{milliseconds(row[12])}};
-        if (issued>now || issued>=foundation::Instant{foundation::Duration{milliseconds(row[6])}})
-            co_return foundation::fail(foundation::ErrorCode::Unavailable);
-        auto access=session::DelegatedAccess{std::move(authorized).value(),required(row[7]),
-            std::move(scopes),std::move(audiences),std::move(sender)};
         if (profileRow) {
             // Do not restore or expose a profile unless the fully decoded
             // live access grant independently authorizes those claims.
@@ -1034,8 +953,8 @@ CoroutinePostgresCanonicalFinalizer::readDelegatedAccessOnLease(
             if (!value) co_return foundation::fail(foundation::ErrorCode::Unavailable);
             selectedProfile->emplace(std::move(value).value());
         }
-        if (issuedAt) *issuedAt=issued;
-        co_return access;
+        if (issuedAt) *issuedAt=decoded->issuedAt;
+        co_return std::move(access);
     } catch (const std::exception&) {
         co_return foundation::fail(foundation::ErrorCode::Unavailable);
     }

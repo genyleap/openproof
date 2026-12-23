@@ -59,11 +59,11 @@
 // Keep Asio's TLS instantiation in its existing non-module translation unit.
 #include <boost/asio/detail/call_stack.hpp>
 #include "../../src/gateway/asio_thread_context_extern.hpp"
+#include <boost/asio/awaitable.hpp>
 #include <boost/asio/thread_pool.hpp>
 #include <boost/json.hpp>
-#include "../../src/storage/postgres/coroutine_canonical_finalizer.hpp"
-#include "../../src/storage/postgres/coroutine_session_authenticator.hpp"
-#include "../../src/storage/postgres/coroutine_session_repository.hpp"
+import openproof.storage.postgres.session_authority;
+import openproof.storage.postgres.canonical;
 import openproof.storage.postgres.session_service;
 import openproof.storage.postgres.session_listener;
 import openproof.account.http.native_session;

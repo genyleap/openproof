@@ -12,6 +12,11 @@
  */
 
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 
 #include <chrono>
@@ -20,11 +25,12 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 // Import modules only after all transitive textual standard/Asio headers.
-#include "coroutine_session_repository.hpp"
+module openproof.storage.postgres.session_authority;
 
 import openproof.storage.postgres.async_detail;
 

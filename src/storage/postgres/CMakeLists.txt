@@ -78,9 +78,12 @@ add_library(openproof_postgres_async_repository STATIC
     session_domain.cpp
     coroutine_session_repository.cpp
     coroutine_session_authenticator.cpp
-    coroutine_session_service.cpp)
+    coroutine_session_service.cpp
+    coroutine_gateway_session_authority.cpp
+    coroutine_delegated_access_row.cpp)
 target_sources(openproof_postgres_async_repository PUBLIC
-    FILE_SET CXX_MODULES FILES coroutine_session_service.cppm)
+    FILE_SET CXX_MODULES FILES coroutine_session_service.cppm
+        coroutine_session_authority.cppm coroutine_delegated_access_row.cppm)
 target_compile_features(openproof_postgres_async_repository PUBLIC cxx_std_26)
 target_include_directories(openproof_postgres_async_repository PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -103,6 +106,7 @@ target_link_libraries(openproof_postgres_async_repository
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set_source_files_properties(
         coroutine_session_repository.cpp coroutine_session_service.cpp
+        coroutine_gateway_session_authority.cpp
         PROPERTIES COMPILE_OPTIONS "-fno-inline")
 endif()
 
@@ -214,6 +218,7 @@ endif()
 # HTTP composition is unchanged until integration acceptance passes.
 openproof_add_module(openproof_postgres_async_canonical
     MODULES coroutine_authorization_audit.cppm coroutine_admin_store.cppm
+        coroutine_canonical_finalizer.cppm
     SOURCES coroutine_canonical_finalizer.cpp
     coroutine_authorization_audit.cpp
     coroutine_admin_store.cpp

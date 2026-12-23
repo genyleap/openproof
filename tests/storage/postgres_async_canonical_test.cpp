@@ -24,9 +24,15 @@
 #include <utility>
 #include <unistd.h>
 
-#include "coroutine_canonical_finalizer.hpp"
-#include "coroutine_session_authenticator.hpp"
 
+import openproof.storage.postgres.session_authority;
+import openproof.storage.postgres.canonical;
+import openproof.application;
+import openproof.resource;
+import openproof.enterprise.scim;
+import openproof.evidence;
+import openproof.evidence.verifiers;
+import openproof.provider.passkey;
 import openproof.storage.postgres.local_credential_store;
 import openproof.storage.postgres.local_proof_verifier;
 import openproof.storage.postgres.administration_store;

@@ -19,7 +19,7 @@
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
 
-#include "coroutine_session_repository.hpp"
+import openproof.storage.postgres.session_authority;
 import openproof.storage.postgres.session_service;
 import openproof.storage.postgres.session_listener;
 import openproof.storage.postgres.account_session_bridge;
