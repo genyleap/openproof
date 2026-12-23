@@ -64,8 +64,8 @@
 #include "../../src/storage/postgres/coroutine_canonical_finalizer.hpp"
 #include "../../src/storage/postgres/coroutine_session_authenticator.hpp"
 #include "../../src/storage/postgres/coroutine_session_repository.hpp"
-#include "../../src/storage/postgres/coroutine_session_service.hpp"
-#include "../../src/storage/postgres/coroutine_session_listener.hpp"
+import openproof.storage.postgres.session_service;
+import openproof.storage.postgres.session_listener;
 import openproof.account.http.native_session;
 
 import openproof.authentication.http.native_passkey;

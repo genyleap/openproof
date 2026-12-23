@@ -4,8 +4,6 @@
 #include <libpq-fe.h>
 
 #include "coroutine_session_authenticator.hpp"
-#include "coroutine_session_service.hpp"
-#include "coroutine_session_http.hpp"
 
 #include <array>
 #include <chrono>
@@ -21,6 +19,8 @@
 #include <utility>
 
 #include "coroutine_session_repository.hpp"
+import openproof.storage.postgres.session_service;
+import openproof.storage.postgres.session_http;
 
 import openproof.storage.postgres.startup;
 import openproof.authentication;

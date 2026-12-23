@@ -98,8 +98,8 @@ test("combined gateway verification retains first-party precedence and one reset
 
 test("canonical verification declares its repository link dependency",()=>{
   const cmake=read("src/storage/postgres/CMakeLists.txt");
-  const start=cmake.indexOf("target_link_libraries(openproof_postgres_async_canonical PUBLIC");
-  const end=cmake.indexOf("PRIVATE openproof_compile_options)",start);
+  const start=cmake.indexOf("openproof_add_module(openproof_postgres_async_canonical");
+  const end=cmake.indexOf("target_include_directories(openproof_postgres_async_canonical",start);
   assert.ok(start>=0 && end>start);
-  assert.match(cmake.slice(start,end),/\bopenproof_postgres_async_repository\b/);
+  assert.match(cmake.slice(start,end),/\bLINK_PUBLIC\b[\s\S]*\bopenproof_postgres_async_repository\b/);
 });

@@ -657,6 +657,7 @@ set_target_properties(openproof_postgres_network_tests PROPERTIES
 target_include_directories(openproof_postgres_network_tests BEFORE PRIVATE
     "${googletest_SOURCE_DIR}/googletest/include")
 target_link_libraries(openproof_postgres_network_tests PRIVATE
+    openproof_postgres_async_account_bridge
     openproof_postgres_async_listener
     openproof_postgres_async_http openproof_postgres_async_repository
     openproof_gateway_http openproof_gateway

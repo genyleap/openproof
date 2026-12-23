@@ -8,7 +8,7 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const gateway = read("src/gateway/http.cppm");
-const listener = read("src/storage/postgres/coroutine_session_listener.hpp");
+const listener = read("src/storage/postgres/coroutine_session_listener.cppm");
 const web3 = read("src/authentication/http/web3.cppm");
 const gatewayTests = read("tests/gateway/http_integration_test.cpp");
 

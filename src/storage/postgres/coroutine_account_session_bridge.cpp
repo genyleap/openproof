@@ -12,10 +12,19 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
 #include <memory>
 #include <utility>
 
-#include "coroutine_account_session_bridge.hpp"
+module openproof.storage.postgres.account_session_bridge;
+import openproof.storage.postgres.session_service;
+import openproof.account.http.native_session;
+import openproof.gateway;
+import openproof.gateway.http;
+import openproof.foundation;
+import openproof.identity.core;
+import openproof.session;
 
 namespace openproof::storage::postgres {
 

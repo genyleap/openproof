@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_account_session_bridge.hpp
+ * @file        src/storage/postgres/coroutine_account_session_bridge.cppm
  * @brief       Native account session composition adapter.
  *
  * @details
@@ -12,16 +12,17 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
 
 #include <memory>
 
-#include "coroutine_session_service.hpp"
+export module openproof.storage.postgres.account_session_bridge;
+import openproof.storage.postgres.session_service;
 import openproof.account.http.native_session;
 import openproof.gateway;
 import openproof.gateway.http;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 /** Explicit dependency-injection boundary for native account session routes.
  * The Account HTTP package never imports libpq or names PostgreSQL.

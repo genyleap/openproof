@@ -11,6 +11,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+
 #include <boost/asio/awaitable.hpp>
 #include <algorithm>
 #include <functional>
@@ -19,7 +24,8 @@
 #include <string_view>
 #include <utility>
 
-#include "coroutine_session_http.hpp"
+module openproof.storage.postgres.session_http;
+import openproof.storage.postgres.session_service;
 
 import openproof.foundation;
 import openproof.gateway;

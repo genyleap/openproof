@@ -79,6 +79,8 @@ add_library(openproof_postgres_async_repository STATIC
     coroutine_session_repository.cpp
     coroutine_session_authenticator.cpp
     coroutine_session_service.cpp)
+target_sources(openproof_postgres_async_repository PUBLIC
+    FILE_SET CXX_MODULES FILES coroutine_session_service.cppm)
 target_compile_features(openproof_postgres_async_repository PUBLIC cxx_std_26)
 target_include_directories(openproof_postgres_async_repository PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -124,6 +126,8 @@ endif()
 # Authentication/session HTTP routes are a separate, opt-in coroutine
 # transport facade; production's synchronous auth handler is not rewired.
 add_library(openproof_postgres_async_http STATIC coroutine_session_http.cpp)
+target_sources(openproof_postgres_async_http PUBLIC
+    FILE_SET CXX_MODULES FILES coroutine_session_http.cppm)
 target_compile_features(openproof_postgres_async_http PUBLIC cxx_std_26)
 target_include_directories(openproof_postgres_async_http PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -148,6 +152,8 @@ endif()
 # session HTTP facade. No PostgreSQL symbols appear in the Account package.
 add_library(openproof_postgres_async_account_bridge STATIC
     coroutine_account_session_bridge.cpp)
+target_sources(openproof_postgres_async_account_bridge PUBLIC
+    FILE_SET CXX_MODULES FILES coroutine_account_session_bridge.cppm)
 target_compile_features(openproof_postgres_async_account_bridge PUBLIC cxx_std_26)
 target_include_directories(openproof_postgres_async_account_bridge PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")
@@ -165,6 +171,8 @@ target_link_libraries(openproof_postgres_async_account_bridge
 # Explicit opt-in network listener bridge. Production does not link this
 # target until the authenticated request chain is fully coroutine-driven.
 add_library(openproof_postgres_async_listener STATIC coroutine_session_listener.cpp)
+target_sources(openproof_postgres_async_listener PUBLIC
+    FILE_SET CXX_MODULES FILES coroutine_session_listener.cppm)
 target_compile_features(openproof_postgres_async_listener PUBLIC cxx_std_26)
 target_include_directories(openproof_postgres_async_listener PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}")

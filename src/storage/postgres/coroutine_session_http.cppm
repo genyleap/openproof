@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_session_http.hpp
+ * @file        src/storage/postgres/coroutine_session_http.cppm
  * @brief       Native session HTTP handler.
  *
  * @details
@@ -11,17 +11,21 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <boost/asio/awaitable.hpp>
 #include <functional>
 #include <string_view>
 #include <utility>
 
-#include "coroutine_session_service.hpp"
+export module openproof.storage.postgres.session_http;
+import openproof.storage.postgres.session_service;
 
 import openproof.gateway;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 /**
  * Transport-independent async HTTP session routes. The full network listener

@@ -656,7 +656,7 @@ const checked = segments.map(([name, relative]) => {
     // Once a durable bearer exists, the native HTTP grant must receive
     // ownership, not clone a second sensitive allocation inside the frame.
     const serviceHeader = fs.readFileSync(
-      path.join(root,"src/storage/postgres/coroutine_session_service.hpp"),"utf8");
+      path.join(root,"src/storage/postgres/coroutine_session_service.cppm"),"utf8");
     if (!serviceHeader.includes("foundation::SecretString takeToken() && noexcept")
         || !source.includes("CoroutineSessionGrant::takeToken() && noexcept")
         || (source.match(/std::move\(\*issued\)\.takeToken\(\)/g) || []).length !== 2
@@ -749,7 +749,7 @@ const checked = segments.map(([name, relative]) => {
       issues.push({line:0,kind:"listener fallback may not call synchronous handler",
         expression:"fallback.handle("});
     const listenerInterface = fs.readFileSync(
-      path.join(root,"src/storage/postgres/coroutine_session_listener.hpp"),"utf8");
+      path.join(root,"src/storage/postgres/coroutine_session_listener.cppm"),"utf8");
     if(!/class\s+CoroutineSessionListenerAdapter[\s\S]*?nativeEnabled\s*\(\)\s*const\s*noexcept\s*override\s*\{\s*return\s+true;\s*\}/.test(listenerInterface))
       issues.push({line:0,kind:"native PostgreSQL listener lacks explicit opt-in",
         expression:"CoroutineSessionListenerAdapter::nativeEnabled() true"});
