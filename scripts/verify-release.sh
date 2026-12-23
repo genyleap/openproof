@@ -112,7 +112,17 @@ python3 "${ROOT_DIR}/scripts/verify-header-boundaries.py"
 
 # GCC 16.1 production qualification deliberately avoids the experimental
 # Contracts front-end. Internal fail-closed invariants use foundation::requireInvariant.
-if grep -RInE '\bcontract_assert\b|\bpre[[:space:]]*\(|\bpost[[:space:]]*\(' \
+# A qualified asynchronous function call (for example asio::post) is not
+# an unqualified contract annotation. Still reject all three contract forms.
+CONTRACT_SYNTAX='\bcontract_assert\b|(^|[^[:alnum:]_:])(pre|post)[[:space:]]*\('
+for contract in 'contract_assert(x);' 'pre (x)' 'post (r: x)'; do
+    printf '%s\n' "$contract" | grep -Eq "$CONTRACT_SYNTAX" \
+        || fail "contract syntax detector misses a contract form"
+done
+if printf '%s\n' 'co_await asio::post(executor);' | grep -Eq "$CONTRACT_SYNTAX"; then
+    fail "contract syntax detector rejects qualified asynchronous calls"
+fi
+if grep -RInE "$CONTRACT_SYNTAX" \
         "${ROOT_DIR}/src" "${ROOT_DIR}/apps" "${ROOT_DIR}/sdk" \
         --include='*.cpp' --include='*.cppm' >/tmp/openproof-contract-syntax.$$; then
     cat /tmp/openproof-contract-syntax.$$ >&2
@@ -245,6 +255,11 @@ import sys
 
 root = Path(sys.argv[1])
 failed = False
+def has_long_long(text, target):
+    return re.search(rf'target_compile_definitions\(\s*{re.escape(target)}\s+PRIVATE\s+BOOST_HAS_LONG_LONG=1\s*\)', text) is not None
+assert has_long_long("target_compile_definitions(example PRIVATE\n  BOOST_HAS_LONG_LONG=1)", "example")
+assert not has_long_long("target_compile_definitions(other PRIVATE BOOST_HAS_LONG_LONG=1)", "example")
+assert not has_long_long("target_compile_definitions(example PRIVATE BOOST_HAS_LONG_LONG=0)", "example")
 for cmake in (root / 'src').rglob('CMakeLists.txt'):
     text = cmake.read_text(encoding='utf-8')
     if 'Boost::headers' not in text:
@@ -257,7 +272,7 @@ for cmake in (root / 'src').rglob('CMakeLists.txt'):
             continue
         next_target = text.find('openproof_add_module(', start + 1)
         block = text[start:] if next_target < 0 else text[start:next_target]
-        if 'Boost::headers' in block and f'target_compile_definitions({target} PRIVATE BOOST_HAS_LONG_LONG=1)' not in text:
+        if 'Boost::headers' in block and not has_long_long(text, target):
             print(f'release gate: missing BOOST_HAS_LONG_LONG workaround for {cmake.relative_to(root)}:{target}', file=sys.stderr)
             failed = True
 if failed:
@@ -436,36 +451,69 @@ module_target = {}
 target_dependencies = {}
 file_target = {}
 
+# Keep direct edges, but delimit helper calls independently of closing-line
+# formatting and treat module interfaces as distinct from implementation units.
+fields = {'MODULES', 'PRIVATE_MODULES', 'SOURCES', 'LINK_PUBLIC', 'LINK_PRIVATE'}
+def module_calls(text):
+    text = re.sub(r'#[^\n]*', '', text)
+    starts = list(re.finditer(r'^\s*openproof_add_module\s*\(', text, re.M))
+    calls = list(re.finditer(r'^\s*openproof_add_module\s*\(\s*(\w+)\s+([^()]*)\)', text, re.M))
+    if len(starts) != len(calls):
+        raise ValueError('unparsed openproof_add_module invocation')
+    for call in calls:
+        groups = {field: [] for field in fields}
+        field = None
+        for argument in call.group(2).split():
+            if argument in fields:
+                field = argument
+            elif field is None:
+                raise ValueError(f'unexpected argument {argument} for {call.group(1)}')
+            else:
+                groups[field].append(argument)
+        yield call.group(1), groups
+
+fixture = """
+openproof_add_module(openproof_one
+    MODULES one.cppm SOURCES one.cpp
+    LINK_PUBLIC openproof_dependency) # same-line end
+# openproof_add_module(disabled MODULES disabled.cppm)
+openproof_add_module(openproof_two
+    MODULES two.cppm PRIVATE_MODULES two_impl.cppm
+    SOURCES two.cpp
+    LINK_PRIVATE openproof_other # openproof_dependency
+)
+"""
+first, second = list(module_calls(fixture))
+assert first[0] == 'openproof_one' and second[0] == 'openproof_two'
+assert first[1]['SOURCES'] == ['one.cpp'] and second[1]['SOURCES'] == ['two.cpp']
+assert second[1]['PRIVATE_MODULES'] == ['two_impl.cppm']
+assert first[1]['LINK_PUBLIC'] == ['openproof_dependency']
+assert second[1]['LINK_PRIVATE'] == ['openproof_other']
+assert 'openproof_dependency' not in second[1]['LINK_PUBLIC'] + second[1]['LINK_PRIVATE']
+try:
+    list(module_calls('openproof_add_module(openproof_bad MODULES bad.cppm'))
+except ValueError:
+    pass
+else:
+    raise AssertionError('malformed helper call was silently accepted')
+
 for cmake in root.glob('src/**/CMakeLists.txt'):
     text = cmake.read_text(encoding='utf-8')
-    for match in re.finditer(r'openproof_add_module\((\w+)\s+(.*?)\n\)', text, re.S):
-        target, body = match.group(1), match.group(2)
-        dependencies = set()
-        for key in ('LINK_PUBLIC', 'LINK_PRIVATE'):
-            dep = re.search(key + r'\s+(.*?)(?=\n\s*(?:MODULES|PRIVATE_MODULES|SOURCES|LINK_PUBLIC|LINK_PRIVATE)|\Z)', body, re.S)
-            if dep:
-                dependencies.update(re.findall(r'\bopenproof_[A-Za-z0-9_]+\b', dep.group(1)))
-        target_dependencies[target] = dependencies
-        module_groups = []
-        for key in ('MODULES', 'PRIVATE_MODULES'):
-            modules = re.search(
-                key + r'\s+(.*?)(?=\n\s*(?:MODULES|PRIVATE_MODULES|SOURCES|LINK_PUBLIC|LINK_PRIVATE)|\Z)',
-                body, re.S)
-            if modules:
-                module_groups.append(modules.group(1))
-        for group in module_groups:
-            for relative in re.findall(r'([\w./-]+\.cppm)', group):
-                interface = cmake.parent / relative
-                if not interface.exists():
-                    continue
-                interface_text = interface.read_text(encoding='utf-8')
-                provided = re.search(r'export\s+module\s+([\w.]+(?::[\w.]+)?)\s*;', interface_text)
-                if provided:
-                    module_target[provided.group(1)] = target
-                file_target[interface.resolve()] = target
-        for source in re.findall(r'([\w./-]+\.cpp)', body):
-            file_target[(cmake.parent / source).resolve()] = target
-
+    for target, groups in module_calls(text):
+        target_dependencies[target] = set(groups['LINK_PUBLIC'] + groups['LINK_PRIVATE'])
+        for relative in groups['MODULES'] + groups['PRIVATE_MODULES']:
+            interface = cmake.parent / relative
+            if not interface.exists():
+                continue
+            interface_text = interface.read_text(encoding='utf-8')
+            provided = re.search(r'export\s+module\s+([\w.]+(?::[\w.]+)?)\s*;', interface_text)
+            if provided:
+                module_target[provided.group(1)] = target
+            file_target[interface.resolve()] = target
+        for relative in groups['SOURCES']:
+            if relative.endswith('.cpp'):
+                source = cmake.parent / relative.replace('${PROJECT_SOURCE_DIR}', str(root))
+                file_target[source.resolve()] = target
 
 failures = []
 for source, target in file_target.items():
@@ -674,18 +722,26 @@ root = Path(sys.argv[1])
 path = root / 'src/providers/enterprise/enterprise.cpp'
 text = path.read_text(encoding='utf-8')
 
-push = text.find('#pragma GCC diagnostic ignored "-Wdeprecated-declarations"')
+save = text.find('#pragma GCC diagnostic push')
+push = text.find('#pragma GCC diagnostic ignored "-Wdeprecated-declarations"', save + 1)
 pop = text.find('#pragma GCC diagnostic pop', push + 1)
-if push < 0 or pop < 0 or pop <= push:
+if save < 0 or push <= save or pop <= push:
     print('release gate: Apple LDAP deprecation boundary is missing or malformed', file=sys.stderr)
     raise SystemExit(1)
 
-ldap_calls = re.compile(r'\bldap_(?:unbind_ext_s|msgfree|value_free_len|memfree|initialize|set_option|sasl_bind_s|get_values_len|search_ext_s|count_entries|first_entry|get_dn)\s*\(')
-for match in ldap_calls.finditer(text):
-    if not (push < match.start() < pop):
-        line = text.count('\n', 0, match.start()) + 1
-        print(f'release gate: direct deprecated LDAP API escaped the compatibility boundary: {path.relative_to(root)}:{line}', file=sys.stderr)
-        raise SystemExit(1)
+ldap_calls = re.compile(r'\bldap_(?:unbind_ext_s|msgfree|value_free_len|memfree|initialize|set_option|sasl_bind_s|get_values_len|search_ext_s|count_entries|first_entry|get_dn|str2dn|dnfree)\s*\(')
+def escaped_ldap_calls(source, lower, upper):
+    return [match for match in ldap_calls.finditer(source) if not (lower < match.start() < upper)]
+
+# Both remaining DN parser C APIs, as well as historical LDAP IO APIs, must
+# be rejected outside the narrow diagnostic region.
+fixture = ' ldap_str2dn(x); ldap_dnfree(x); ldap_initialize(x); '
+assert not escaped_ldap_calls(fixture, 0, len(fixture))
+assert len(escaped_ldap_calls(fixture, len(fixture), len(fixture))) == 3
+for match in escaped_ldap_calls(text, push, pop):
+    line = text.count('\n', 0, match.start()) + 1
+    print(f'release gate: direct deprecated LDAP API escaped the compatibility boundary: {path.relative_to(root)}:{line}', file=sys.stderr)
+    raise SystemExit(1)
 
 for forbidden, message in (
     ('digest->bytes()', 'Enterprise SHA-256 digest incorrectly assumes a bytes() member'),

@@ -35,7 +35,7 @@ target_compile_definitions(openproof_account_http_pages PRIVATE BOOST_HAS_LONG_L
 openproof_add_module(openproof_account_async_http
     MODULES coroutine_session_http.cppm
     SOURCES coroutine_session_http.cpp
-    LINK_PUBLIC openproof_gateway_http openproof_gateway
+    LINK_PUBLIC openproof_gateway_http openproof_gateway openproof_identity_core
         openproof_session openproof_foundation openproof_identity_provider
         openproof_identity_profile openproof_account openproof_security Boost::headers
     LINK_PRIVATE openproof_account_http_pages

@@ -4,6 +4,7 @@ openproof_add_module(openproof_oauth_protected_header_validation
     MODULES protected_header_validation.cppm
     LINK_PUBLIC Boost::headers
 )
+target_compile_definitions(openproof_oauth_protected_header_validation PRIVATE BOOST_HAS_LONG_LONG=1)
 
 openproof_add_module(openproof_oauth_http
     MODULES
@@ -20,6 +21,7 @@ openproof_add_module(openproof_oauth_http
         coroutine_token_read_http.cpp
         boost_json.cpp
     LINK_PUBLIC
+        openproof_identity_core
         openproof_foundation
         openproof_security
         openproof_gateway

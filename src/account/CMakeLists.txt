@@ -9,6 +9,7 @@ openproof_add_module(openproof_account
         repository.cpp
         service.cpp
     LINK_PUBLIC
+        openproof_credentials
         openproof_foundation
         openproof_security
         openproof_identity_core
