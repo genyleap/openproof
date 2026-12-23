@@ -16,7 +16,7 @@ const port = read("src/session/coroutine.cppm");
 const repository = cppExecutableText(
   read("src/storage/postgres/coroutine_session_service.cpp"));
 const repositoryInterface =
-  read("src/storage/postgres/coroutine_session_service.hpp");
+  read("src/storage/postgres/coroutine_session_service.cppm");
 
 const method = (source, startToken, nextToken) => {
   const start = source.indexOf(startToken);

@@ -19,7 +19,11 @@
 #include <boost/asio.hpp>
 #include <boost/beast.hpp>
 
-#include "coroutine_session_listener.hpp"
+#include "coroutine_session_repository.hpp"
+import openproof.storage.postgres.session_service;
+import openproof.storage.postgres.session_listener;
+import openproof.storage.postgres.account_session_bridge;
+import openproof.account.http.native_session;
 
 import openproof.foundation;
 import openproof.gateway;
@@ -157,6 +161,28 @@ struct Fixture {
         databaseIo.stop();
     }
 };
+
+TEST(PostgresCoroutineNetworkTest, AccountBridgeRejectsUnverifiedAndUnavailableSessions)
+{
+    Fixture f;
+    auto adapter = pg::makeCoroutinePostgresAccountSessionAdapter(
+        f.service, f.fallback, f.fallback, f.limiter);
+    gwHttp::BeastHttpServer listener{
+        *adapter, gwHttp::ServerConfig::create(
+            "127.0.0.1", 0U, 8192U, 4096U, 2s, 2s, 16U, 2U).value()};
+    ASSERT_TRUE(listener.start());
+
+    const auto anonymous = send(listener.boundPort(), wire::verb::get,
+        "/account/sessions");
+    EXPECT_EQ(anonymous.result_int(), 401);
+    const auto unavailable = send(listener.boundPort(), wire::verb::get,
+        "/account/sessions", "Bearer token");
+    EXPECT_EQ(unavailable.result_int(), 503);
+    EXPECT_EQ(unavailable.base()[wire::field::cache_control], "no-store");
+    EXPECT_EQ(f.forwarded.load(), 0);
+    EXPECT_EQ(f.fallback.blockingCalls.load(), 0);
+    listener.stop();
+}
 
 TEST(PostgresCoroutineNetworkTest, DisabledFallbackIsRejectedAtComposition)
 {

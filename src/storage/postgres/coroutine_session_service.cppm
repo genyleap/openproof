@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_session_service.hpp
+ * @file        src/storage/postgres/coroutine_session_service.cppm
  * @brief       Native first-party session lifecycle.
  *
  * @details
@@ -12,7 +12,10 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 
 // Transitional coroutine application service, deliberately outside the
 // protocol's portable C++ modules. Never call legacy blocking PostgreSQL
@@ -25,13 +28,15 @@
 
 #include "coroutine_session_authenticator.hpp"
 
+export module openproof.storage.postgres.session_service;
+
 import openproof.authentication;
 import openproof.foundation;
 import openproof.identity.core;
 import openproof.identity.provider;
 import openproof.session;
 
-namespace openproof::storage::postgres {
+export namespace openproof::storage::postgres {
 
 /** @brief Move-only first-party session grant with an owned bearer secret. */
 class CoroutineSessionGrant final {

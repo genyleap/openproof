@@ -9,7 +9,9 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_session_http.hpp"
+#include "coroutine_session_repository.hpp"
+import openproof.storage.postgres.session_service;
+import openproof.storage.postgres.session_http;
 
 import openproof.foundation;
 import openproof.gateway;

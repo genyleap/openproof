@@ -10,7 +10,7 @@ const root = path.resolve(import.meta.dirname, "..");
 const read = file => fs.readFileSync(path.join(root,file), "utf8");
 const rawSource = read("src/storage/postgres/coroutine_session_listener.cpp");
 const source = cppExecutableText(rawSource);
-const header = read("src/storage/postgres/coroutine_session_listener.hpp");
+const header = read("src/storage/postgres/coroutine_session_listener.cppm");
 const tests = read("tests/storage/postgres_coroutine_network_test.cpp");
 
 test("disabled global native capability requires explicit partial-native opt-in", () => {

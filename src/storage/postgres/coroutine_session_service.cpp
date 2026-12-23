@@ -12,6 +12,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+
 #include <boost/asio/awaitable.hpp>
 
 #include <algorithm>
@@ -23,7 +28,9 @@
 #include <vector>
 
 // The complete standard/Asio include set must precede GCC 16 module imports.
-#include "coroutine_session_service.hpp"
+#include "coroutine_session_authenticator.hpp"
+
+module openproof.storage.postgres.session_service;
 
 import openproof.authentication;
 import openproof.foundation;

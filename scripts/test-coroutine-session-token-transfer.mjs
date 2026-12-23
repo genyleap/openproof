@@ -9,7 +9,7 @@ import path from "node:path";
 const root = path.resolve(import.meta.dirname, "..");
 const read = file => fs.readFileSync(path.join(root, file), "utf8");
 const service = read("src/storage/postgres/coroutine_session_service.cpp");
-const header = read("src/storage/postgres/coroutine_session_service.hpp");
+const header = read("src/storage/postgres/coroutine_session_service.cppm");
 const domain = read("tests/storage/postgres_coroutine_repository_integration_test.cpp");
 
 test("native session grant exposes explicit rvalue-only token transfer", () => {
