@@ -2,6 +2,18 @@
 
 Notable user-facing changes to OpenProof are recorded here.
 
+## 1.2.1 — Native runtime reliability
+
+- Continue migrating account, authentication, OAuth, evidence and PostgreSQL
+  request paths to native C++26 coroutine and module ownership.
+- Write pre-rendered console log records directly as bytes, preserving the
+  per-record flush and reporting output failures without a formatting step.
+- Bind the E2E process-start metric to the selected executable's version,
+  including pinned historical benchmark binaries; reject stale labels and
+  incorrect counters.
+- Tighten source ownership and focused regression coverage. Official release
+  qualification and native package publication remain separate gates.
+
 ## 1.2.0 — Post-quantum cryptography
 
 - Introduce opt-in Pure ML-DSA-65 (FIPS 204) OIDC ID-token signing, with
