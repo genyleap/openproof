@@ -19,11 +19,11 @@ module;
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <print>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <type_traits>
 #include <utility>
 #include <variant>
@@ -174,10 +174,13 @@ const std::optional<foundation::CorrelationId>& LogContext::correlationId() cons
 void ConsoleLogSink::write(std::string_view record)
 {
     const std::lock_guard<std::mutex> guard{m_mutex};
-    std::println("{}", record);
-    // stdout is fully buffered under service supervisors and pipes.
-    // Publish the complete record before releasing the sink lock.
-    static_cast<void>(std::fflush(stdout));
+    // The record is already rendered JSON. Write its bytes without passing
+    // them through the formatter again.
+    if ((!record.empty() && std::fwrite(record.data(), 1, record.size(), stdout) != record.size())
+        || std::fputc('\n', stdout) == EOF
+        || std::fflush(stdout) != 0) {
+        throw std::system_error{std::make_error_code(std::errc::io_error), "Console log write failed."};
+    }
 }
 
 void MemoryLogSink::write(std::string_view record)

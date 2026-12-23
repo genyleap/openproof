@@ -8,6 +8,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -60,7 +61,40 @@ TEST(ConsoleLogSinkDeathTest, FlushesFullyBufferedOutputBeforeExit)
         obs::ConsoleLogSink sink;
         sink.write("openproof-console-flush-probe");
         std::_Exit(0);
-    }, ::testing::ExitedWithCode(0), "openproof-console-flush-probe");
+    }, ::testing::ExitedWithCode(0), "^openproof-console-flush-probe\n$");
+}
+
+TEST(ConsoleLogSinkDeathTest, PreservesEmptyAndUnformattedUtf8Records)
+{
+    EXPECT_EXIT({
+        if (std::freopen("/dev/stderr", "w", stdout) == nullptr
+            || std::setvbuf(stdout, nullptr, _IOFBF, BUFSIZ) != 0) {
+            std::_Exit(2);
+        }
+        obs::ConsoleLogSink sink;
+        sink.write({});
+        sink.write("openproof-console-\xE2\x9C\x93 {} %");
+        std::_Exit(0);
+    }, ::testing::ExitedWithCode(0), "^\nopenproof-console-\xE2\x9C\x93 \\{\\} %\n$");
+}
+
+TEST(ConsoleLogSinkDeathTest, ReportsBufferedOutputFailure)
+{
+    // /dev/full accepts a fully buffered write in user space but rejects
+    // flushing that buffer. The sink must report the lost record.
+    EXPECT_EXIT({
+        if (std::freopen("/dev/full", "w", stdout) == nullptr
+            || std::setvbuf(stdout, nullptr, _IOFBF, BUFSIZ) != 0) {
+            std::_Exit(2);
+        }
+        try {
+            obs::ConsoleLogSink sink;
+            sink.write("openproof-console-flush-probe");
+        } catch (const std::system_error& error) {
+            std::_Exit(error.code() == std::make_error_code(std::errc::io_error) ? 0 : 3);
+        }
+        std::_Exit(4);
+    }, ::testing::ExitedWithCode(0), "");
 }
 #endif
 

@@ -71,7 +71,7 @@ jobs:
       - name: Development bundle provenance and isolation regressions
         run: python3 -B scripts/ci/test-development-bundle.py
       - name: Sanitized disposable E2E startup diagnostics
-        run: node --test scripts/test-e2e-startup-diagnostics.mjs
+        run: node --test scripts/test-e2e-startup-diagnostics.mjs scripts/test-e2e-version.mjs
       - name: Native account profile tenant and capability contract
         run: |
           node scripts/test-coroutine-native-capability-defaults.mjs

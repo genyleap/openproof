@@ -21,6 +21,7 @@ import { requestedExecutionProfile } from "./ci/executor-profiles.mjs";
 import {isDeepStrictEqual} from "node:util";
 import {createMixedReadValidator,mutationName,profileMutationPayload,validateProfileMutation} from "./ci/mixed-read-correctness.mjs";
 import {createConnectionAccounting} from "./ci/mixed-read-connections.mjs";
+import { parseOppReleaseVersion, assertProcessStartMetric } from "./ci/e2e-version.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const databaseUrl = process.env.OPENPROOF_E2E_POSTGRES ?? "";
@@ -255,6 +256,11 @@ async function main() {
     fail("E2E load requests/concurrency are outside the safe supported bounds");
   }
   if (!fs.existsSync(binary)) fail(`opp binary is missing at ${binary}`);
+  const binaryVersion = parseOppReleaseVersion(command(binary, ["--version"]));
+  if (process.env.OPENPROOF_E2E_OPP === undefined) {
+    assert.equal(binaryVersion, fs.readFileSync(path.join(root, "VERSION"), "utf8").trim(),
+      "the default candidate executable must match VERSION");
+  }
 
   if (nativeLdapFixtureEnabled) {
     let url;
@@ -1036,11 +1042,7 @@ async function main() {
     });
     expectStatus(metrics, 200);
     assert.match(metrics.headers["content-type"], /^text\/plain; version=0\.0\.4/);
-    // The production protocol version and a release-candidate suffix both
-    // represent a valid 1.1.0 build. Keep the Prometheus metric and counter
-    // assertion strict without hard-coding release-only version labels.
-    assert.match(metrics.body,
-      /^openproof_process_starts_total\{version="1\.1\.0(?:-rc[1-9][0-9]*)?"\} 1$/m);
+    assertProcessStartMetric(metrics.body, binaryVersion);
     assert.match(metrics.body, /openproof_http_requests_total\{method="GET",status_class="2xx"\}/);
     assert.ok(!metrics.body.includes("/health/ready"));
     assert.ok(!metrics.body.includes("e2e-owner"));
