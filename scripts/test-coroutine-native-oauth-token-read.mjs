@@ -67,7 +67,7 @@ test("introspection requires confidential client and erases raw form credentials
   assert.match(catalog,/string_agg\(replace\(b.audience,chr\(31\),chr\(30\)\),chr\(31\)\)/);
   assert.match(catalog,/"f.issued_at_ms";/);
   assert.match(catalog,/WITH eligible_token AS MATERIALIZED/);
-  assert.match(sql,/if \(issuedAt\) \*issuedAt=issued/);
+  assert.match(sql,/if \(issuedAt\) \*issuedAt=decoded->issuedAt/);
   assert.match(read("tests/oauth_native_consent_test.cpp"),/ScopedUserInfoAndAuthenticatedIntrospectionNeverUseLegacy/);
   assert.match(read("tests/storage/postgres_async_canonical_test.cpp"),/authenticateClient\(foreign,clientProof\)/);
   assert.match(read("scripts/e2e-identity-platform.mjs"),/claims.exp>claims.iat/);

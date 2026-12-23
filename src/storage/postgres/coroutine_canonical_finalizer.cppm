@@ -1,5 +1,5 @@
 /*!
- * @file        src/storage/postgres/coroutine_canonical_finalizer.hpp
+ * @file        src/storage/postgres/coroutine_canonical_finalizer.cppm
  * @brief       Native canonical identity finalization.
  *
  * @details
@@ -12,7 +12,12 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
-#pragma once
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
+
 
 #include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/awaitable.hpp>
@@ -21,11 +26,15 @@
 #include <cstddef>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
+export module openproof.storage.postgres.canonical;
+
+import openproof.storage.postgres.session_authority;
 import openproof.administration;
 import openproof.application;
 import openproof.client;
@@ -46,9 +55,7 @@ import openproof.evidence.verifiers;
 
 import openproof.storage.postgres.async_detail;
 
-namespace openproof::storage::postgres {
-
-class CoroutineSessionAuthenticator;
+export namespace openproof::storage::postgres {
 
 /**
  * @brief Native PostgreSQL canonical identity finalizer.
@@ -206,8 +213,7 @@ public:
     // Both repositories must have identical configured connection parameters
     // and timeout policy; mismatches fail closed before pool acquisition.
     // The raw bearer is fingerprinted before any coroutine suspension.
-    using ProtectedCredential=std::pair<session::AuthenticatedSession,
-        std::optional<session::DelegatedAccess>>;
+    using ProtectedCredential=GatewaySessionAuthority::ProtectedCredential;
     [[nodiscard]] boost::asio::awaitable<foundation::Result<ProtectedCredential>>
     verifyProtectedAccessAsync(const CoroutineSessionAuthenticator& verifier,
         foundation::SecretString credential,const foundation::SecretString& delegatedKey,
@@ -354,11 +360,6 @@ private:
     [[nodiscard]] boost::asio::awaitable<foundation::Result<identity::profile::IdentityProfile>>
     readProfileOnLease(async_detail::AsyncConnection& connection,identity::core::IdentityId owner,
         std::chrono::steady_clock::time_point deadline);
-    [[nodiscard]] boost::asio::awaitable<foundation::Result<ProtectedCredential>>
-    verifyProtectedDigestsAsync(const CoroutineSessionAuthenticator& verifier,
-        foundation::Result<session::TokenDigest> sessionDigest,
-        foundation::Result<std::string> delegatedDigest,foundation::Instant now,
-        const foundation::ClockSource& clock);
     [[nodiscard]] boost::asio::awaitable<foundation::Result<session::DelegatedAccess>>
     readDelegatedAccessOnLease(async_detail::AsyncConnection& connection,
         std::string digestHex,foundation::Instant now,foundation::Instant* issuedAt,

@@ -10,9 +10,10 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_session_repository.hpp"
-#include "coroutine_session_authenticator.hpp"
 
+import openproof.storage.postgres.session_authority;
+import openproof.storage.postgres.async_detail;
+import openproof.storage.postgres.delegated_access_row;
 import openproof.foundation;
 import openproof.identity.core;
 import openproof.session;
@@ -25,6 +26,36 @@ namespace pg = openproof::storage::postgres;
 namespace sess = openproof::session;
 
 using Fields = std::vector<std::optional<std::string>>;
+
+namespace fnd = openproof::foundation;
+namespace detail = pg::async_detail;
+
+template<class T>
+concept ExposesGatewayFingerprint = requires(const T& verifier,const fnd::SecretString& bearer) {
+    verifier.fingerprintForGateway(bearer);
+};
+template<class T>
+concept ExposesVerificationOnLease = requires(const T& verifier,detail::AsyncConnection& connection,
+    sess::TokenDigest digest,fnd::Instant now,fnd::Duration timeout) {
+    verifier.verifyOnLease(connection,digest,now,timeout);
+};
+template<class T>
+concept ExposesPoolPolicy = requires(const T& repository,const detail::AsyncConnectionPool& pool,
+    fnd::Duration timeout) {
+    repository.permitsSharedLease(pool,timeout);
+};
+template<class T>
+concept ExposesDigestVerification = requires(const pg::CoroutineSessionAuthenticator& verifier,
+    detail::AsyncConnectionPool& pool,openproof::identity::core::OrganizationId tenant,
+    fnd::Duration timeout,fnd::Result<sess::TokenDigest> digest,
+    fnd::Result<std::string> delegated,fnd::Instant now,const fnd::ClockSource& clock) {
+    T::verifyProtectedDigestsAsync(verifier,pool,tenant,timeout,digest,delegated,now,clock);
+};
+static_assert(!ExposesGatewayFingerprint<pg::CoroutineSessionAuthenticator>);
+static_assert(!ExposesVerificationOnLease<pg::CoroutineSessionAuthenticator>);
+static_assert(!ExposesPoolPolicy<pg::CoroutinePostgresSessionRepository>);
+static_assert(!ExposesDigestVerification<pg::GatewaySessionAuthority>);
+
 
 [[nodiscard]] Fields activeRow()
 {
@@ -199,6 +230,93 @@ TEST(PostgresCoroutineDomainTest, BearerHmacAuthenticationUsesAsyncRepository)
     ASSERT_NO_THROW(future.get());
     EXPECT_TRUE(emptyRejected);
     EXPECT_TRUE(dbFailedClosed);
+}
+
+
+TEST(PostgresCoroutineDomainTest, GatewayAuthorityLinksAndDeniesInvalidOrUnavailableCredential)
+{
+    boost::asio::io_context io;
+    const std::string connection="openproof_invalid_connection_keyword=invalid";
+    const fnd::Duration timeout{100};
+    const fnd::ManualClockSource clock{fnd::Instant{fnd::Duration{1800}}};
+    pg::CoroutinePostgresSessionRepository repository{io.get_executor(),
+        fnd::SecretString{connection},1U,timeout,timeout,timeout};
+    pg::CoroutineSessionAuthenticator verifier{repository,clock,
+        fnd::SecretString{std::string(32,'k')}};
+    const fnd::SecretString delegatedKey{std::string(32,'d')};
+    detail::AsyncConnectionPool pool{io.get_executor(),connection,1U,timeout,timeout};
+    detail::AsyncConnectionPool otherPool{io.get_executor(),connection+"-other",1U,timeout,timeout};
+    const openproof::identity::core::OrganizationId tenant{"authority-test"};
+    const auto operation=[&](detail::AsyncConnectionPool& selected,fnd::Duration budget,
+        std::string credential) {
+        std::optional<fnd::Result<pg::GatewaySessionAuthority::ProtectedCredential>> result;
+        auto pending=boost::asio::co_spawn(io,[&]() -> boost::asio::awaitable<void> {
+            result.emplace(co_await pg::GatewaySessionAuthority::verifyProtectedAccessAsync(
+                verifier,selected,tenant,budget,fnd::SecretString{std::move(credential)},delegatedKey,clock));
+        },boost::asio::use_future);
+        io.restart();
+        io.run();
+        pending.get();
+        return std::move(result).value();
+    };
+    const auto empty=operation(pool,timeout,"");
+    ASSERT_FALSE(empty);
+    EXPECT_EQ(empty.error().code(),fnd::ErrorCode::AuthenticationFailed);
+    const auto wrongPool=operation(otherPool,timeout,"test-bearer");
+    ASSERT_FALSE(wrongPool);
+    EXPECT_EQ(wrongPool.error().code(),fnd::ErrorCode::Unavailable);
+    const auto wrongBudget=operation(pool,fnd::Duration{50},"test-bearer");
+    ASSERT_FALSE(wrongBudget);
+    EXPECT_EQ(wrongBudget.error().code(),fnd::ErrorCode::Unavailable);
+    const auto outage=operation(pool,timeout,"test-bearer");
+    ASSERT_FALSE(outage);
+    EXPECT_EQ(outage.error().code(),fnd::ErrorCode::Unavailable);
+}
+
+TEST(PostgresCoroutineDomainTest, DelegatedAccessRowPreservesSenderGrantsAndIssueTime)
+{
+    namespace fnd = openproof::foundation;
+    const Fields row{"identity-1", "provider-1", "1", "3", "t", "1000",
+        "10000", "client-1", "0", "test-proof", "openid\x1f" "account",
+        "resource-a", "1200"};
+    const auto now=fnd::Instant{fnd::Duration{1500}};
+    const auto decoded=pg::decodeDelegatedAccessRow(row,now);
+    ASSERT_TRUE(decoded);
+    EXPECT_TRUE(decoded->access.permits("openid"));
+    EXPECT_TRUE(decoded->access.permits("account"));
+    EXPECT_TRUE(decoded->access.permitsAudience("resource-a"));
+    ASSERT_TRUE(decoded->access.senderConstraint());
+    EXPECT_EQ(decoded->access.senderConstraint()->value(),"test-proof");
+    EXPECT_EQ(decoded->issuedAt.time_since_epoch().count(),1200);
+}
+
+TEST(PostgresCoroutineDomainTest, DelegatedAccessRowDeniesMalformedOrExcessGrantState)
+{
+    namespace fnd = openproof::foundation;
+    const Fields valid{"identity-1", "provider-1", "1", "3", "t", "1000",
+        "10000", "client-1", std::nullopt, std::nullopt, "openid",
+        "resource-a", "1200"};
+    const auto now=fnd::Instant{fnd::Duration{1500}};
+    ASSERT_TRUE(pg::decodeDelegatedAccessRow(valid,now));
+    auto row=valid;
+    row.pop_back();
+    EXPECT_FALSE(pg::decodeDelegatedAccessRow(row,now));
+    row=valid;
+    row[8]="0";
+    EXPECT_FALSE(pg::decodeDelegatedAccessRow(row,now));
+    row=valid;
+    row[10]="openid\x1f";
+    EXPECT_FALSE(pg::decodeDelegatedAccessRow(row,now));
+    row=valid;
+    row[10]=std::string{};
+    for (std::size_t i=0;i<257U;++i) {
+        if (i) row[10]->push_back('\x1f');
+        row[10]->append("scope");
+    }
+    EXPECT_FALSE(pg::decodeDelegatedAccessRow(row,now));
+    row=valid;
+    row[12]="1600";
+    EXPECT_FALSE(pg::decodeDelegatedAccessRow(row,now));
 }
 
 } // namespace

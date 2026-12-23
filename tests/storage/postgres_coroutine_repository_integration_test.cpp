@@ -3,7 +3,6 @@
 #include <boost/asio.hpp>
 #include <libpq-fe.h>
 
-#include "coroutine_session_authenticator.hpp"
 
 #include <array>
 #include <chrono>
@@ -18,7 +17,7 @@
 #include <string_view>
 #include <utility>
 
-#include "coroutine_session_repository.hpp"
+import openproof.storage.postgres.session_authority;
 import openproof.storage.postgres.session_service;
 import openproof.storage.postgres.session_http;
 

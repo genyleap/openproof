@@ -156,9 +156,10 @@ test("delegated account authorization uses one native SQL snapshot and preserves
     "c.status=0","a.status=0","i.status=0","o.state=0","i.organization_id=$3",
     "a.organization_id=$3"])
     assert.ok(accessSql.includes(required),required);
-  for (const required of ['access->permits("account")',"access->senderConstraint()",
-    "AuthenticatedSession::fromDelegatedAccess","FixedOperation::Access"])
+  for (const required of ['access->permits("account")',"access->senderConstraint()","FixedOperation::Access"])
     assert.ok(body.includes(required),required);
+  assert.match(body,/decodeDelegatedAccessRow/);
+  assert.match(read("src/storage/postgres/coroutine_delegated_access_row.cpp"),/AuthenticatedSession::fromDelegatedAccess/);
   assert.doesNotMatch(accessSql,/\b(?:INSERT|UPDATE|DELETE)\b/);
   assert.match(app,/security::hmacSha256\(\*nativeWeb3DelegatedKey,credential.expose\(\)\)/);
   assert.match(app,/nativeCanonical->authorizeDelegatedAccountAsync\(/);
@@ -180,14 +181,16 @@ test("native delegated context is snapshot-consistent, bounded and preserves sen
   assert.doesNotMatch(accessSql,/LEFT JOIN LATERAL|UNION ALL/);
   assert.match(accessSql,/oauth_token_family_audiences/);
   assert.equal([...accessSql.matchAll(/LIMIT 257/g)].length,2);
-  assert.match(body,/maximumGrants=256U/);
+  const decoder=read("src/storage/postgres/coroutine_delegated_access_row.cpp");
+  assert.match(body,/decodeDelegatedAccessRow/);
+  assert.match(decoder,/maximumGrants=256U/);
   assert.match(body,/result.rows.size\(\)!=1U/);
-  assert.match(body,/\+\+grantCount>maximumGrants/);
-  assert.match(body,/decodeGrants\(row\[10\],scopes,true\) \|\| !decodeGrants\(row\[11\],audiences,false\)/);
+  assert.match(decoder,/\+\+grantCount>maximumGrants/);
+  assert.match(decoder,/decodeGrants\(row\[10\],scopes,true\) \|\| !decodeGrants\(row\[11\],audiences,false\)/);
   assert.match(accessSql,/replace\(b.scope,chr\(31\),chr\(30\)\)/);
   assert.match(accessSql,/replace\(b.audience,chr\(31\),chr\(30\)\)/);
   assert.match(accessSql,/os.scope='openid'/);
-  assert.match(body,/std::move\(scopes\),std::move\(audiences\),std::move\(sender\)/);
+  assert.match(decoder,/std::move\(scopes\),std::move\(audiences\),std::move\(sender\)/);
   const account=source.slice(source.indexOf("CoroutinePostgresCanonicalFinalizer::authorizeDelegatedAccountAsync("),start);
   assert.match(account,/if \(access->senderConstraint\(\)\)/);
   assert.match(account,/if \(!access->permits\("account"\)\)/);

@@ -28,9 +28,9 @@ module;
 #include <vector>
 
 // The complete standard/Asio include set must precede GCC 16 module imports.
-#include "coroutine_session_authenticator.hpp"
-
 module openproof.storage.postgres.session_service;
+
+import openproof.storage.postgres.session_authority;
 
 import openproof.authentication;
 import openproof.foundation;

@@ -11,6 +11,11 @@
  * @license     See LICENSE in repository root (MIT).
  */
 
+module;
+
+#include "../../gateway/asio_service_ids_extern.hpp"
+#include <boost/asio/detail/call_stack.hpp>
+#include "../../gateway/asio_thread_context_extern.hpp"
 #include <algorithm>
 #include <chrono>
 #include <exception>
@@ -20,7 +25,7 @@
 #include <utility>
 #include <vector>
 
-#include "coroutine_session_repository.hpp"
+module openproof.storage.postgres.session_authority;
 
 import openproof.storage.postgres.async_detail;
 
