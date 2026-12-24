@@ -61,6 +61,9 @@ namespace beastHttp = beast::http;
 
 using Tcp = asio::ip::tcp;
 
+// Bound persistent sessions independently of the per-request read/write deadlines.
+constexpr std::size_t maximumRequestsPerConnection = 100U;
+
 [[nodiscard]] foundation::Error networkError(std::string_view operation,
                                              const boost::system::error_code& error)
 {
@@ -79,7 +82,6 @@ wireResponse(HttpResponse response, unsigned int version, bool headRequest)
     beastHttp::response<beastHttp::string_body> output{status, version};
     for (const auto& [name, value] : response.headers()) output.set(name, value);
     for (const auto& [name, value] : response.repeatedHeaders()) output.insert(name, value);
-    output.keep_alive(false);
     if (headRequest) {
         // HEAD carries representation metadata, not an actual message body.
         // prepare_payload() on an empty string_body would overwrite a valid
@@ -204,11 +206,31 @@ public:
         Connection(Tcp::socket socket, Implementation& owner)
             : m_stream(std::move(socket)), m_owner(&owner)
         {
+            std::lock_guard lock{m_owner->m_connectionMutex};
+            m_nextLive = m_owner->m_liveConnections;
+            if (m_nextLive) m_nextLive->m_previousLive = this;
+            m_owner->m_liveConnections = this;
         }
 
         ~Connection()
         {
+            {
+                std::lock_guard lock{m_owner->m_connectionMutex};
+                if (m_previousLive) m_previousLive->m_nextLive = m_nextLive;
+                else m_owner->m_liveConnections = m_nextLive;
+                if (m_nextLive) m_nextLive->m_previousLive = m_previousLive;
+            }
             m_owner->m_connections.fetch_sub(1U, std::memory_order_relaxed);
+        }
+
+        [[nodiscard]] Connection* nextLive() const noexcept { return m_nextLive; }
+
+        // Called only after both execution contexts' workers have stopped.
+        void closeAfterStop() noexcept
+        {
+            boost::system::error_code ignored;
+            m_stream.socket().shutdown(Tcp::socket::shutdown_both, ignored);
+            m_stream.socket().close(ignored);
         }
 
         void start()
@@ -216,7 +238,7 @@ public:
             // Socket operations now have a native C++ coroutine lifetime.
             // The transport-neutral handler is still dispatched to the bounded
             // compatibility pool until repository/provider SPIs are async.
-            asio::co_spawn(m_stream.get_executor(), readRequest(),
+            asio::co_spawn(m_stream.get_executor(), serve(),
                 [self = shared_from_this()](std::exception_ptr error) {
                     // An unexpected exception during request parsing or
                     // dispatch must not silently tear down a client socket.
@@ -227,6 +249,19 @@ public:
         }
 
     private:
+        asio::awaitable<void> serve()
+        {
+            do {
+                m_response.reset();
+                m_parser.reset();
+                m_continueReading = false;
+                // A fresh parser enforces the original per-request limits;
+                // retain the connection buffer for already received bytes.
+                co_await readRequest();
+            } while (m_continueReading
+                     && m_owner->m_running.load(std::memory_order_acquire));
+        }
+
         void sendReadFailureIfUnanswered() noexcept
         {
             if (m_response.has_value()
@@ -261,7 +296,9 @@ public:
                 asio::redirect_error(asio::use_awaitable, error)));
             if (error) {
                 if (error != beastHttp::error::end_of_stream
-                    && error != asio::error::operation_aborted) {
+                    && error != asio::error::operation_aborted
+                    && error != beast::error::timeout
+                    && error != asio::error::timed_out) {
                     write(parserFailure(error, 11U));
                 }
                 co_return;
@@ -269,6 +306,7 @@ public:
             std::optional<HttpRequest> operation;
             unsigned int version = 11U;
             bool headRequest = false;
+            bool reuseRequested = false;
             {
                 auto incoming = m_parser->release();
                 auto method = parseHttpMethod(incoming.method_string());
@@ -327,6 +365,9 @@ public:
                 }
                 version = incoming.version();
                 headRequest = incoming.method() == beastHttp::verb::head;
+                reuseRequested = version == 11U && incoming.keep_alive()
+                    && incoming[beastHttp::field::upgrade].empty()
+                    && ++m_requestCount < maximumRequestsPerConnection;
                 operation.emplace(std::move(request).value());
             }
             // Guard the executor queue: a slow provider/database must not turn
@@ -384,6 +425,11 @@ public:
                 }
                 operation.reset();
                 if (!m_owner->m_running.load(std::memory_order_acquire)) co_return;
+                // Framing and persistence belong to the downstream transport,
+                // not to the upstream service. Honor explicit terminal replies,
+                // and never keep unsupported informational/upgrade replies alive.
+                wire.keep_alive(reuseRequested && wire.keep_alive()
+                    && wire.result_int() >= 200U && (headRequest || !wire.need_eof()));
                 m_response.emplace(std::move(wire));
             }
             // Completion is associated with this coroutine's executor, the
@@ -478,6 +524,11 @@ public:
                     m_stream, *m_response,
                     asio::redirect_error(asio::use_awaitable, error)));
             }
+            if (!error && m_response->keep_alive()
+                && m_owner->m_running.load(std::memory_order_acquire)) {
+                m_continueReading = true;
+                co_return;
+            }
             boost::system::error_code ignored;
             m_stream.socket().shutdown(Tcp::socket::shutdown_send, ignored);
         }
@@ -487,6 +538,10 @@ public:
         beast::flat_buffer m_buffer;
         std::optional<beastHttp::request_parser<beastHttp::string_body>> m_parser;
         std::optional<beastHttp::response<beastHttp::string_body>> m_response;
+        std::size_t m_requestCount{0U};
+        bool m_continueReading{false};
+        Connection* m_previousLive{nullptr};
+        Connection* m_nextLive{nullptr};
     };
 
     foundation::Status start()
@@ -534,6 +589,13 @@ public:
         // Running handlers can finish before the handler object is destroyed.
         m_handlerPool.stop();
         m_handlerPool.join();
+        {
+            std::lock_guard lock{m_connectionMutex};
+            for (auto* connection = m_liveConnections; connection;
+                 connection = connection->nextLive()) {
+                connection->closeAfterStop();
+            }
+        }
         m_boundPort.store(0U, std::memory_order_relaxed);
     }
 
@@ -594,6 +656,9 @@ private:
     std::atomic<std::uint16_t> m_boundPort{0U};
     std::atomic<std::size_t> m_connections{0U};
     std::atomic<std::size_t> m_pendingHandlers{0U};
+    // Outlive the execution contexts, whose queued completions own connections.
+    std::mutex m_connectionMutex;
+    Connection* m_liveConnections{nullptr};
     asio::io_context m_context;
     Tcp::acceptor m_acceptor;
     asio::thread_pool m_handlerPool;

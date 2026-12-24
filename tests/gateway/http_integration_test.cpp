@@ -536,6 +536,233 @@ TEST(BeastHttpIntegrationTest, NativeHeadPreservesRepresentationLengthAndOmitsBo
     server.stop();
 }
 
+[[nodiscard]] beastHttp::response<beastHttp::string_body>
+readPersistentResponse(beast::tcp_stream& stream, beast::flat_buffer& buffer,
+                       beastHttp::verb method)
+{
+    beastHttp::response_parser<beastHttp::string_body> parser;
+    parser.skip(method == beastHttp::verb::head);
+    beastHttp::read(stream, buffer, parser);
+    return parser.release();
+}
+
+void writePersistentRequest(beast::tcp_stream& stream, beastHttp::verb method, std::string target,
+                            bool keepAlive = true, std::string authorization = {},
+                            std::string body = {})
+{
+    beastHttp::request<beastHttp::string_body> request{method, std::move(target), 11U};
+    request.set(beastHttp::field::host, "localhost");
+    if (!authorization.empty()) request.set(beastHttp::field::authorization, authorization);
+    request.keep_alive(keepAlive);
+    request.body() = std::move(body);
+    request.prepare_payload();
+    beastHttp::write(stream, request);
+}
+
+[[nodiscard]] bool awaitSocketClosure(Tcp::socket& socket)
+{
+    boost::system::error_code error;
+    socket.non_blocking(true, error);
+    if (error) return false;
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+    while (std::chrono::steady_clock::now() < deadline) {
+        char byte{};
+        const auto received = socket.read_some(asio::buffer(&byte, 1U), error);
+        if (error == asio::error::eof || error == asio::error::connection_reset) return true;
+        if (received != 0U || (error != asio::error::would_block
+                             && error != asio::error::try_again)) return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds{10});
+    }
+    return false;
+}
+
+TEST(BeastHttpIntegrationTest, PersistentRequestsRecheckAuthorizationAndHonorClose)
+{
+    class AuthHandler final : public gw::HttpHandler {
+    public:
+        [[nodiscard]] gw::HttpResponse handle(gw::HttpRequest request) override
+        {
+            ++calls;
+            const auto credential = request.header("authorization");
+            if (!credential || *credential != "Bearer valid") {
+                return gw::HttpResponse{401, {}, "denied"};
+            }
+            return gw::HttpResponse{200, {}, "allowed"};
+        }
+        std::atomic<int> calls{0};
+    } handler;
+    httpAdapter::BeastHttpServer server{handler, serverConfig()};
+    ASSERT_TRUE(server.start());
+    asio::io_context context;
+    beast::tcp_stream stream{context};
+    stream.connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+    beast::flat_buffer buffer;
+    const auto request = [&](std::string credential, bool keepAlive) {
+        writePersistentRequest(stream, beastHttp::verb::get, "/", keepAlive,
+                                                 std::move(credential));
+        return readPersistentResponse(stream, buffer, beastHttp::verb::get);
+    };
+    const auto allowed = request("Bearer valid", true);
+    EXPECT_EQ(allowed.result_int(), 200U);
+    EXPECT_TRUE(allowed.keep_alive());
+    const auto denied = request("", true);
+    EXPECT_EQ(denied.result_int(), 401U);
+    EXPECT_TRUE(denied.keep_alive());
+    const auto last = request("Bearer valid", false);
+    EXPECT_EQ(last.result_int(), 200U);
+    EXPECT_FALSE(last.keep_alive());
+    EXPECT_EQ(handler.calls.load(), 3);
+    EXPECT_TRUE(awaitSocketClosure(stream.socket()));
+    server.stop();
+}
+
+TEST(BeastHttpIntegrationTest, PersistentHeadAndNoContentPreserveFramingAndBufferedRequests)
+{
+    NativeHeadMetadataHandler handler;
+    httpAdapter::BeastHttpServer server{handler, serverConfig()};
+    ASSERT_TRUE(server.start());
+    asio::io_context context;
+    beast::tcp_stream stream{context};
+    stream.connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+    beast::flat_buffer buffer;
+    // Send both before reading either; the listener must process sequentially
+    // and retain bytes already read beyond the first request.
+    writePersistentRequest(stream, beastHttp::verb::head, "/metadata");
+    writePersistentRequest(stream, beastHttp::verb::get, "/empty");
+    const auto metadata = readPersistentResponse(stream, buffer, beastHttp::verb::head);
+    EXPECT_EQ(metadata.result_int(), 200U);
+    EXPECT_EQ(metadata[beastHttp::field::content_length], "1024");
+    EXPECT_TRUE(metadata.body().empty());
+    EXPECT_TRUE(metadata.keep_alive());
+    const auto empty = readPersistentResponse(stream, buffer, beastHttp::verb::get);
+    EXPECT_EQ(empty.result_int(), 204U);
+    EXPECT_TRUE(empty.body().empty());
+    EXPECT_TRUE(empty.keep_alive());
+    writePersistentRequest(stream, beastHttp::verb::get, "/generated", false);
+    const auto last = readPersistentResponse(stream, buffer, beastHttp::verb::get);
+    EXPECT_EQ(last.body(), "hello");
+    EXPECT_FALSE(last.keep_alive());
+    EXPECT_TRUE(awaitSocketClosure(stream.socket()));
+    server.stop();
+}
+
+TEST(BeastHttpIntegrationTest, PersistentConnectionRetainsParserLimitsAndClosesOnFailure)
+{
+    NativeHeadMetadataHandler handler;
+    httpAdapter::BeastHttpServer server{handler, serverConfig(32U)};
+    ASSERT_TRUE(server.start());
+    asio::io_context context;
+    beast::tcp_stream stream{context};
+    stream.connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+    beast::flat_buffer buffer;
+    writePersistentRequest(stream, beastHttp::verb::get, "/generated");
+    ASSERT_TRUE(readPersistentResponse(stream, buffer, beastHttp::verb::get).keep_alive());
+    writePersistentRequest(stream, beastHttp::verb::post, "/generated",
+                                              true, {}, std::string(64U, 'x'));
+    const auto rejected = readPersistentResponse(stream, buffer, beastHttp::verb::post);
+    EXPECT_EQ(rejected.result(), beastHttp::status::payload_too_large);
+    EXPECT_FALSE(rejected.keep_alive());
+    EXPECT_TRUE(awaitSocketClosure(stream.socket()));
+    server.stop();
+}
+
+TEST(BeastHttpIntegrationTest, PersistentConnectionRejectsAmbiguousFraming)
+{
+    NativeHeadMetadataHandler handler;
+    httpAdapter::BeastHttpServer server{handler, serverConfig()};
+    ASSERT_TRUE(server.start());
+    asio::io_context context;
+    beast::tcp_stream stream{context};
+    stream.connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+    beast::flat_buffer buffer;
+    writePersistentRequest(stream, beastHttp::verb::get, "/generated");
+    ASSERT_TRUE(readPersistentResponse(stream, buffer, beastHttp::verb::get).keep_alive());
+    const std::string malformed = "POST /generated HTTP/1.1\r\n"
+        "Host: localhost\r\nContent-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n";
+    asio::write(stream.socket(), asio::buffer(malformed));
+    const auto rejected = readPersistentResponse(stream, buffer, beastHttp::verb::post);
+    EXPECT_EQ(rejected.result(), beastHttp::status::bad_request);
+    EXPECT_FALSE(rejected.keep_alive());
+    EXPECT_TRUE(awaitSocketClosure(stream.socket()));
+    server.stop();
+}
+
+TEST(BeastHttpIntegrationTest, PersistentConnectionHonorsExplicitResponseClose)
+{
+    class TerminalHandler final : public gw::HttpHandler {
+    public:
+        [[nodiscard]] gw::HttpResponse handle(gw::HttpRequest) override
+        {
+            return gw::HttpResponse{200, gw::Headers{{"connection", "close"}}, "terminal"};
+        }
+    } handler;
+    httpAdapter::BeastHttpServer server{handler, serverConfig()};
+    ASSERT_TRUE(server.start());
+    asio::io_context context;
+    beast::tcp_stream stream{context};
+    stream.connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+    beast::flat_buffer buffer;
+    writePersistentRequest(stream, beastHttp::verb::get, "/");
+    const auto terminal = readPersistentResponse(stream, buffer, beastHttp::verb::get);
+    EXPECT_EQ(terminal.body(), "terminal");
+    EXPECT_FALSE(terminal.keep_alive());
+    EXPECT_TRUE(awaitSocketClosure(stream.socket()));
+    server.stop();
+}
+
+TEST(BeastHttpIntegrationTest, PersistentConnectionEnforcesRequestBudget)
+{
+    NativeHeadMetadataHandler handler;
+    httpAdapter::BeastHttpServer server{handler, serverConfig()};
+    ASSERT_TRUE(server.start());
+    asio::io_context context;
+    beast::tcp_stream stream{context};
+    stream.connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+    beast::flat_buffer buffer;
+    for (std::size_t index = 1U; index <= 100U; ++index) {
+        writePersistentRequest(stream, beastHttp::verb::get, "/generated");
+        const auto response = readPersistentResponse(stream, buffer, beastHttp::verb::get);
+        ASSERT_EQ(response.body(), "hello");
+        ASSERT_EQ(response.keep_alive(), index < 100U);
+    }
+    EXPECT_TRUE(awaitSocketClosure(stream.socket()));
+    server.stop();
+}
+
+TEST(BeastHttpIntegrationTest, PersistentConnectionExpiresWhenIdle)
+{
+    NativeHeadMetadataHandler handler;
+    const auto config = httpAdapter::ServerConfig::create(
+        "127.0.0.1", 0U, 8192U, 1024U, std::chrono::milliseconds{250},
+        std::chrono::seconds{2}, 64U, 2U).value();
+    httpAdapter::BeastHttpServer server{handler, config};
+    ASSERT_TRUE(server.start());
+    asio::io_context context;
+    beast::tcp_stream stream{context};
+    stream.connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+    beast::flat_buffer buffer;
+    writePersistentRequest(stream, beastHttp::verb::get, "/generated");
+    ASSERT_TRUE(readPersistentResponse(stream, buffer, beastHttp::verb::get).keep_alive());
+    EXPECT_TRUE(awaitSocketClosure(stream.socket()));
+    server.stop();
+}
+
+TEST(BeastHttpIntegrationTest, StopClosesIdlePersistentSocketBeforeDestruction)
+{
+    NativeHeadMetadataHandler handler;
+    httpAdapter::BeastHttpServer server{handler, serverConfig()};
+    ASSERT_TRUE(server.start());
+    asio::io_context context;
+    beast::tcp_stream stream{context};
+    stream.connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+    beast::flat_buffer buffer;
+    writePersistentRequest(stream, beastHttp::verb::get, "/generated");
+    ASSERT_TRUE(readPersistentResponse(stream, buffer, beastHttp::verb::get).keep_alive());
+    server.stop();
+    EXPECT_FALSE(server.running());
+    EXPECT_TRUE(awaitSocketClosure(stream.socket()));
+}
+
 TEST(BeastHttpIntegrationTest, BlockingHandlersDoNotOccupySocketEventLoop)
 {
     WaitingHandler handler;
