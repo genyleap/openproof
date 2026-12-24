@@ -1,6 +1,7 @@
 #include "../../src/gateway/asio_service_ids_extern.hpp"
 #include <gtest/gtest.h>
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <latch>
@@ -1151,6 +1152,148 @@ TEST(BeastHttpIntegrationTest, IndependentPendingBudgetRejectsExcessAndRecovers)
     EXPECT_EQ(second.get().result_int(), 200U);
     EXPECT_EQ(call().result_int(), 200U);
     EXPECT_EQ(handler.entered.load(), 3);
+    server.stop();
+}
+
+// Diagnostic reproduction of actual C128 transport concurrency, at the
+// unchanged single-reactor/single-handler default admission policy.
+// Hold the existing 64 in-flight handler permits, then exercise all six
+// mixed-route shapes over persistent sockets. Explicit reactor-safe work
+// progresses independently while the worker overload response is unchanged.
+TEST(BeastHttpIntegrationTest, PersistentMixedClientsIsolateWorkerAdmissionAtC128)
+{
+    class MixedHandler final : public httpAdapter::CoroutineHttpHandler {
+    public:
+        bool nativeEnabled() const noexcept override { return true; }
+        bool reactorSafeFor(const gw::HttpRequest& request) const noexcept override
+        {
+            return request.path() == "/.well-known/openid-configuration"
+                || request.path() == "/.well-known/jwks.json";
+        }
+        gw::HttpResponse handle(gw::HttpRequest) override
+        { throw std::runtime_error{"unexpected synchronous path"}; }
+        asio::awaitable<gw::HttpResponse> handleAsync(gw::HttpRequest request) override
+        {
+            if (reactorSafeFor(request))
+                co_return gw::HttpResponse{200, {}, "reactor"};
+            entered.fetch_add(1);
+            asio::steady_timer timer{co_await asio::this_coro::executor};
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds{12};
+            while (!release.load() && std::chrono::steady_clock::now() < deadline) {
+                timer.expires_after(std::chrono::milliseconds{5});
+                co_await timer.async_wait(asio::use_awaitable);
+            }
+            co_return gw::HttpResponse{200, {}, "admitted"};
+        }
+        std::atomic<std::size_t> entered{0U};
+        std::atomic<bool> release{false};
+    } handler;
+    constexpr std::size_t clientCount = 128U;
+    constexpr std::size_t admissionLimit = 64U;
+    const auto config = httpAdapter::ServerConfig::create(
+        "127.0.0.1", 0U, 64U * 1024U, 8U * 1024U * 1024U,
+        std::chrono::seconds{15}, std::chrono::seconds{15},
+        4096U, 1U, false, 1U, true);
+    ASSERT_TRUE(config);
+    ASSERT_EQ(config->pendingHandlers(), admissionLimit);
+    httpAdapter::BeastHttpServer server{handler, config.value()};
+    ASSERT_TRUE(server.start());
+    struct ReleaseGuard final {
+        std::atomic<bool>& release;
+        ~ReleaseGuard() { release.store(true); }
+    } guard{handler.release};
+
+    const std::array<std::string_view, 6U> routes{
+        "/health/ready", "/.well-known/openid-configuration",
+        "/.well-known/jwks.json", "/oauth/userinfo",
+        "/api/ping", "/oauth/introspect"};
+    const std::array<std::string_view, 4U> workerRoutes{
+        "/health/ready", "/oauth/userinfo", "/api/ping", "/oauth/introspect"};
+    const auto methodFor = [](std::string_view path) {
+        return path == "/oauth/introspect" ? beastHttp::verb::post : beastHttp::verb::get;
+    };
+    asio::io_context context;
+    std::vector<std::unique_ptr<beast::tcp_stream>> clients;
+    std::vector<beast::flat_buffer> buffers;
+    clients.reserve(clientCount);
+    buffers.reserve(clientCount);
+    const auto send = [&](std::size_t index, std::string_view route) {
+        writePersistentRequest(*clients[index], methodFor(route), std::string{route},
+                              true, {}, route == "/oauth/introspect" ? "token=fixture" : "");
+    };
+    const auto read = [&](std::size_t index, std::string_view route) {
+        return readPersistentResponse(*clients[index], buffers[index], methodFor(route));
+    };
+
+    // Warm each distinct connection, then reuse all sockets for a burst.
+    for (std::size_t index = 0U; index < clientCount; ++index) {
+        clients.emplace_back(std::make_unique<beast::tcp_stream>(context));
+        buffers.emplace_back();
+        clients.back()->connect(Tcp::endpoint{asio::ip::make_address("127.0.0.1"), server.boundPort()});
+        send(index, routes[2U]);
+        const auto warm = read(index, routes[2U]);
+        ASSERT_EQ(warm.result_int(), 200U);
+        ASSERT_TRUE(warm.keep_alive());
+    }
+    for (std::size_t index = 0U; index < admissionLimit; ++index)
+        send(index, workerRoutes[index % workerRoutes.size()]);
+    const auto reached = std::chrono::steady_clock::now() + std::chrono::seconds{3};
+    while (handler.entered.load() != admissionLimit && std::chrono::steady_clock::now() < reached)
+        std::this_thread::sleep_for(std::chrono::milliseconds{5});
+    ASSERT_EQ(handler.entered.load(), admissionLimit);
+
+    // At saturation, the 65th worker receives the same hard terminal
+    // overload response. Explicit reactor-safe requests bypass only that
+    // worker budget, retain framing and can reuse their own connections.
+    std::size_t reactorResponses = 0U;
+    std::size_t workerRejections = 0U;
+    for (std::size_t index = admissionLimit; index < clientCount; ++index) {
+        const auto route = routes[index % routes.size()];
+        send(index, route);
+        const auto response = read(index, route);
+        if (route == routes[1U] || route == routes[2U]) {
+            ASSERT_EQ(response.result_int(), 200U);
+            EXPECT_EQ(response.body(), "reactor");
+            EXPECT_TRUE(response.keep_alive());
+            EXPECT_TRUE(response[beastHttp::field::retry_after].empty());
+            ++reactorResponses;
+        } else {
+            ASSERT_EQ(response.result_int(), 503U);
+            EXPECT_EQ(response[beastHttp::field::retry_after], "1");
+            EXPECT_EQ(response.body(),
+                      "{\"error\":{\"code\":\"UNAVAILABLE\",\"message\":\"The server is busy.\"}}");
+            EXPECT_FALSE(response.keep_alive());
+            ++workerRejections;
+        }
+    }
+    EXPECT_EQ(reactorResponses + workerRejections, clientCount - admissionLimit);
+    EXPECT_GT(reactorResponses, 0U);
+    EXPECT_GT(workerRejections, 0U);
+    EXPECT_TRUE(awaitSocketClosure(clients[admissionLimit]->socket()));
+    // A reactor-safe path carrying a body must still consume the worker budget.
+    const std::size_t publicClient = admissionLimit + 3U;
+    ASSERT_EQ(routes[publicClient % routes.size()], routes[1U]);
+    writePersistentRequest(*clients[publicClient], beastHttp::verb::get,
+                           std::string{routes[1U]}, true, {}, "unexpected-body");
+    const auto bodyOverload = read(publicClient, routes[1U]);
+    EXPECT_EQ(bodyOverload.result_int(), 503U);
+    EXPECT_EQ(bodyOverload[beastHttp::field::retry_after], "1");
+    EXPECT_FALSE(bodyOverload.keep_alive());
+    EXPECT_TRUE(awaitSocketClosure(clients[publicClient]->socket()));
+    EXPECT_EQ(handler.entered.load(), admissionLimit);
+    handler.release.store(true);
+    for (std::size_t index = 0U; index < admissionLimit; ++index) {
+        const auto response = read(index, workerRoutes[index % workerRoutes.size()]);
+        ASSERT_EQ(response.result_int(), 200U);
+        EXPECT_TRUE(response.keep_alive());
+    }
+    // Admission has recovered; the previously successful socket now
+    // accepts another protected-handler-shaped request.
+    send(0U, workerRoutes[0U]);
+    EXPECT_EQ(read(0U, workerRoutes[0U]).result_int(), 200U);
+    EXPECT_EQ(handler.entered.load(), admissionLimit + 1U);
+    send(clientCount - 1U, routes[1U]);
+    EXPECT_EQ(read(clientCount - 1U, routes[1U]).result_int(), 200U);
     server.stop();
 }
 

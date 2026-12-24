@@ -99,6 +99,15 @@ test("normal HTTP completion awaits the bounded pool and writes on the connectio
     server.indexOf("void write(beastHttp::response"));
   assert.ok(read.length>0 && dispatch.length>0);
   assert.match(read,/m_pendingHandlers\.fetch_add\(/);
+  const reactorBranch=read.indexOf("if (reactorOnly) {");
+  const workerBranch=read.indexOf("} else {",reactorBranch);
+  const reservation=read.indexOf("m_pendingHandlers.fetch_add(",workerBranch);
+  const directDispatch=read.indexOf("co_await dispatchHandler(",reactorBranch);
+  assert.ok(reactorBranch>=0 && directDispatch>reactorBranch && directDispatch<workerBranch);
+  assert.ok(workerBranch>reactorBranch && reservation>workerBranch);
+  assert.equal(read.indexOf("m_pendingHandlers.fetch_add("),reservation);
+  assert.match(read,/const bool reactorOnly = asyncHandler && operation->body\(\)\.empty\(\)\s*&& asyncHandler->reactorSafeFor\(\*operation\)/);
+  assert.match(server,/count > m_config.maximumConnections\(\)/);
   assert.match(read,/struct PendingHandlerGuard final[\s\S]*?pending\.fetch_sub\(1U, std::memory_order_acq_rel\)/);
   assert.doesNotMatch(read,/asio::make_strand\(|requestStrand/);
   assert.match(read,/co_await asio::co_spawn\(m_owner->m_handlerPool\.get_executor\(\),\s*dispatchOnWorker\(std::move\(\*operation\), version, headRequest\),\s*asio::use_awaitable\)/);
