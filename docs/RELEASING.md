@@ -74,7 +74,10 @@ The consolidated candidate in PR #187 retains a bounded, startup-only
 experimental pending-handler override
 (`OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS`, 1–256 and no greater than the
 configured connection limit). Without it the historical admission formula
-is unchanged. The measured single-handler/admission-128 profile is not a
+is unchanged. The budget covers worker-bound work; explicitly reactor-safe,
+empty-body requests remain bounded by the existing connection ceiling and
+sequential request lifetime, without occupying a worker reservation.
+The measured single-handler/admission-128 profile is not a
 production recommendation or a new default.
 
 The checked-in GCC 16 release preset selects the same limited-inlining

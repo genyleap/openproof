@@ -370,33 +370,45 @@ public:
                     && ++m_requestCount < maximumRequestsPerConnection;
                 operation.emplace(std::move(request).value());
             }
-            // Guard the executor queue: a slow provider/database must not turn
-            // the maximum HTTP connection count into an unbounded work backlog.
-            const std::size_t pendingLimit = m_owner->m_config.pendingHandlers();
-            const std::size_t outstanding = m_owner->m_pendingHandlers.fetch_add(
-                1U, std::memory_order_acq_rel);
-            if (outstanding >= pendingLimit) {
-                m_owner->m_pendingHandlers.fetch_sub(1U, std::memory_order_acq_rel);
-                beastHttp::response<beastHttp::string_body> overload{
-                    beastHttp::status::service_unavailable, version};
-                overload.set(beastHttp::field::content_type, "application/json");
-                overload.set(beastHttp::field::cache_control, "no-store");
-                overload.set(beastHttp::field::retry_after, "1");
-                overload.set("x-content-type-options", "nosniff");
-                if (!headRequest) {
-                    overload.body() = "{\"error\":{\"code\":\"UNAVAILABLE\","
-                                      "\"message\":\"The server is busy.\"}}";
+            // An explicitly reactor-safe, empty-body request cannot enqueue
+            // provider/database work. It is already bounded by the connection
+            // ceiling and the one-request-per-connection serve coroutine.
+            // Classify before reserving a worker slot so saturated provider
+            // I/O cannot deny discovery and other independent public reads.
+            auto* asyncHandler = m_owner->m_config.reactorPublicReads()
+                ? dynamic_cast<CoroutineHttpHandler*>(m_owner->m_handler) : nullptr;
+            const bool reactorOnly = asyncHandler && operation->body().empty()
+                && asyncHandler->reactorSafeFor(*operation);
+            beastHttp::response<beastHttp::string_body> wire;
+            if (reactorOnly) {
+                // dispatchHandler revalidates native capability and never
+                // falls back to synchronous execution on the reactor.
+                wire = co_await dispatchHandler(
+                    std::move(*operation), version, headRequest, true);
+            } else {
+                // Guard only the executor queue: a slow provider/database
+                // must not turn the connection ceiling into an unbounded
+                // backlog. Admission limit and terminal overload are unchanged.
+                const std::size_t pendingLimit = m_owner->m_config.pendingHandlers();
+                const std::size_t outstanding = m_owner->m_pendingHandlers.fetch_add(
+                    1U, std::memory_order_acq_rel);
+                if (outstanding >= pendingLimit) {
+                    m_owner->m_pendingHandlers.fetch_sub(1U, std::memory_order_acq_rel);
+                    beastHttp::response<beastHttp::string_body> overload{
+                        beastHttp::status::service_unavailable, version};
+                    overload.set(beastHttp::field::content_type, "application/json");
+                    overload.set(beastHttp::field::cache_control, "no-store");
+                    overload.set(beastHttp::field::retry_after, "1");
+                    overload.set("x-content-type-options", "nosniff");
+                    if (!headRequest) {
+                        overload.body() = "{\"error\":{\"code\":\"UNAVAILABLE\","
+                                          "\"message\":\"The server is busy.\"}}";
+                    }
+                    overload.keep_alive(false);
+                    overload.prepare_payload();
+                    write(std::move(overload));
+                    co_return;
                 }
-                overload.keep_alive(false);
-                overload.prepare_payload();
-                write(std::move(overload));
-                co_return;
-            }
-            // Keep the bounded worker pool, but await its result on the
-            // connection strand. A successful request now has one listener
-            // coroutine for both read and write, not a second posted write
-            // coroutine. The outer co_spawn completion pins the connection.
-            {
                 // Own exactly one admission slot until the handler finishes,
                 // including exceptions during initiation or shutdown.
                 struct PendingHandlerGuard final {
@@ -405,33 +417,21 @@ public:
                         pending.fetch_sub(1U, std::memory_order_acq_rel);
                     }
                 } guard{m_owner->m_pendingHandlers};
-                beastHttp::response<beastHttp::string_body> wire;
-                auto* asyncHandler = m_owner->m_config.reactorPublicReads()
-                    ? dynamic_cast<CoroutineHttpHandler*>(m_owner->m_handler) : nullptr;
-                // Never move large request-body scrubbing or arbitrary native
-                // providers onto the connection strand. An explicit capability
-                // is required in addition to native dispatch readiness.
-                if (asyncHandler && operation->body().empty()
-                    && asyncHandler->reactorSafeFor(*operation)) {
-                    wire = co_await dispatchHandler(
-                        std::move(*operation), version, headRequest, true);
-                } else {
-                    // The reactor frame must never retain a strand owned by
-                    // the worker context: shutdown destroys that context
-                    // before the reactor discards suspended readRequest frames.
-                    wire = co_await asio::co_spawn(m_owner->m_handlerPool.get_executor(),
-                        dispatchOnWorker(std::move(*operation), version, headRequest),
-                        asio::use_awaitable);
-                }
-                operation.reset();
-                if (!m_owner->m_running.load(std::memory_order_acquire)) co_return;
-                // Framing and persistence belong to the downstream transport,
-                // not to the upstream service. Honor explicit terminal replies,
-                // and never keep unsupported informational/upgrade replies alive.
-                wire.keep_alive(reuseRequested && wire.keep_alive()
-                    && wire.result_int() >= 200U && (headRequest || !wire.need_eof()));
-                m_response.emplace(std::move(wire));
+                // The reactor frame must never retain a strand owned by
+                // the worker context: shutdown destroys that context
+                // before the reactor discards suspended readRequest frames.
+                wire = co_await asio::co_spawn(m_owner->m_handlerPool.get_executor(),
+                    dispatchOnWorker(std::move(*operation), version, headRequest),
+                    asio::use_awaitable);
             }
+            operation.reset();
+            if (!m_owner->m_running.load(std::memory_order_acquire)) co_return;
+            // Framing and persistence belong to the downstream transport,
+            // not to the upstream service. Honor explicit terminal replies,
+            // and never keep unsupported informational/upgrade replies alive.
+            wire.keep_alive(reuseRequested && wire.keep_alive()
+                && wire.result_int() >= 200U && (headRequest || !wire.need_eof()));
+            m_response.emplace(std::move(wire));
             // Completion is associated with this coroutine's executor, the
             // connection strand. No handler worker touches the Beast stream.
             co_await writeResponse(headRequest);
