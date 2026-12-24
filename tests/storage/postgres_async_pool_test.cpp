@@ -258,7 +258,151 @@ asio::awaitable<void> waitAfterHolderStarts(pg::AsyncConnectionPool& pool)
     auto lease=co_await pool.acquire();
     EXPECT_TRUE(lease.connection().reusable());
 }
+// The original wake-only policy lets the releasing coroutine acquire again
+// before an already-due notification executes. Reserve the slot for the
+// registered waiter before waking it. This does not change SQL privileges
+// or the configured deadline/capacity.
+struct HandoffOrder final {
+    bool holderReady = false;
+    bool earlierStarted = false;
+    std::vector<unsigned int> acquired;
+};
+
+asio::awaitable<void> earlierContender(pg::AsyncConnectionPool& pool, HandoffOrder& state)
+{
+    asio::steady_timer tick{co_await asio::this_coro::executor};
+    const auto startDeadline = std::chrono::steady_clock::now() + 2s;
+    while (!state.holderReady) {
+        if (std::chrono::steady_clock::now() >= startDeadline)
+            throw std::runtime_error{"Holder did not acquire the test permit"};
+        tick.expires_after(1ms);
+        co_await tick.async_wait(asio::use_awaitable);
+    }
+    state.earlierStarted = true;
+    auto lease = co_await pool.acquire();
+    state.acquired.push_back(1U);
+    EXPECT_TRUE(lease.connection().reusable());
+}
+
+asio::awaitable<void> holderThenNewcomer(pg::AsyncConnectionPool& pool, HandoffOrder& state)
+{
+    asio::steady_timer tick{co_await asio::this_coro::executor};
+    {
+        auto holder = co_await pool.acquire();
+        state.holderReady = true;
+        const auto startDeadline = std::chrono::steady_clock::now() + 2s;
+        while (!state.earlierStarted) {
+            if (std::chrono::steady_clock::now() >= startDeadline)
+                throw std::runtime_error{"Earlier waiter did not start"};
+            tick.expires_after(1ms);
+            co_await tick.async_wait(asio::use_awaitable);
+        }
+        // Let the earlier coroutine enter the pool's wait queue while the
+        // only permit is still held, using a single io_context runner.
+        tick.expires_after(20ms);
+        co_await tick.async_wait(asio::use_awaitable);
+    }
+    // No intervening yield: the returned slot must already be reserved for
+    // the earlier waiter when this acquire begins.
+    auto late = co_await pool.acquire();
+    state.acquired.push_back(2U);
+    EXPECT_TRUE(late.connection().reusable());
+}
+
+struct CancelledHandoff final {
+    bool holderReady = false;
+    bool firstStarted = false;
+    bool followingStarted = false;
+    bool followingAcquired = false;
+};
+
+asio::awaitable<void> cancellationContender(pg::AsyncConnectionPool& pool,
+    CancelledHandoff& state, bool first)
+{
+    asio::steady_timer tick{co_await asio::this_coro::executor};
+    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    while (!state.holderReady || (!first && !state.firstStarted)) {
+        if (std::chrono::steady_clock::now() >= deadline)
+            throw std::runtime_error{"Handoff test predecessor did not start"};
+        tick.expires_after(1ms);
+        co_await tick.async_wait(asio::use_awaitable);
+    }
+    if (first) state.firstStarted = true;
+    else state.followingStarted = true;
+    auto lease = co_await pool.acquire();
+    if (!first) state.followingAcquired = true;
+    EXPECT_TRUE(lease.connection().reusable());
+}
+
+asio::awaitable<void> releaseThenCancelSelected(pg::AsyncConnectionPool& pool,
+    CancelledHandoff& state, asio::cancellation_signal& signal)
+{
+    asio::steady_timer tick{co_await asio::this_coro::executor};
+    {
+        auto holder = co_await pool.acquire();
+        state.holderReady = true;
+        const auto deadline = std::chrono::steady_clock::now() + 2s;
+        while (!state.firstStarted || !state.followingStarted) {
+            if (std::chrono::steady_clock::now() >= deadline)
+                throw std::runtime_error{"Handoff test waiters did not start"};
+            tick.expires_after(1ms);
+            co_await tick.async_wait(asio::use_awaitable);
+        }
+        tick.expires_after(20ms);
+        co_await tick.async_wait(asio::use_awaitable);
+    }
+    // Release has reserved the oldest waiter's permit and posted its wakeup.
+    // In this single-threaded io_context the wake cannot yet execute.
+    signal.emit(asio::cancellation_type::terminal);
+}
+
 } // namespace
+
+TEST(PostgresAsyncPoolTest, ReturnedSlotIsReservedForEarlierWaiter)
+{
+    const char* connectionString = disposableDatabase();
+    if (!connectionString || !*connectionString) {
+        requireDisposableDatabase();
+        GTEST_SKIP() << "No disposable PostgreSQL integration database configured";
+    }
+    asio::io_context io;
+    pg::AsyncConnectionPool pool{io.get_executor(), connectionString, 1U, 2s, 2s};
+    HandoffOrder state;
+    auto holder = asio::co_spawn(io, holderThenNewcomer(pool, state), asio::use_future);
+    auto earlier = asio::co_spawn(io, earlierContender(pool, state), asio::use_future);
+    io.run();
+    ASSERT_NO_THROW(holder.get());
+    ASSERT_NO_THROW(earlier.get());
+    EXPECT_EQ(state.acquired, (std::vector<unsigned int>{1U, 2U}));
+}
+
+TEST(PostgresAsyncPoolTest, CancelledReservedSlotReachesFollowingWaiter)
+{
+    const char* connectionString = disposableDatabase();
+    if (!connectionString || !*connectionString) {
+        requireDisposableDatabase();
+        GTEST_SKIP() << "No disposable PostgreSQL integration database configured";
+    }
+    asio::io_context io;
+    pg::AsyncConnectionPool pool{io.get_executor(), connectionString, 1U, 2s, 2s};
+    CancelledHandoff state;
+    asio::cancellation_signal signal;
+    auto holder = asio::co_spawn(io, releaseThenCancelSelected(pool, state, signal),
+        asio::use_future);
+    auto first = asio::co_spawn(io, cancellationContender(pool, state, true),
+        asio::bind_cancellation_slot(signal.slot(), asio::use_future));
+    auto following = asio::co_spawn(io, cancellationContender(pool, state, false),
+        asio::use_future);
+    io.run();
+    ASSERT_NO_THROW(holder.get());
+    EXPECT_ANY_THROW(first.get());
+    ASSERT_NO_THROW(following.get());
+    EXPECT_TRUE(state.followingAcquired);
+    io.restart();
+    auto final = asio::co_spawn(io, waitAfterHolderStarts(pool), asio::use_future);
+    io.run();
+    EXPECT_NO_THROW(final.get());
+}
 
 TEST(PostgresAsyncPoolTest, EventDrivenContentionPreservesExclusiveSlots)
 {
