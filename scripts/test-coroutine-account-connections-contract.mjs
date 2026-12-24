@@ -173,7 +173,7 @@ test("canonical integration exercises pool contention across executor threads", 
   assert.match(read(".github/workflows/ci.yml"), /bash scripts\/run-disposable-postgres-canonical-tests\.sh/);
 });
 
-test("disposable reverse proxy does not reuse one-request Beast TCP sockets", () => {
+test("disposable reverse proxy preserves the isolated fresh-socket experiment", () => {
   const e2e = read("scripts/e2e-identity-platform.mjs");
   const start = e2e.indexOf("const forwarded = http.request({");
   const end = e2e.indexOf("}, (upstream) => {", start);
@@ -184,8 +184,47 @@ test("disposable reverse proxy does not reuse one-request Beast TCP sockets", ()
   assert.match(options, /agent: false/);
   assert.match(options, /process\.env\.OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_CONNECTIONS === "1"/);
   assert.match(options, /\? \{ agent: false \} : \{\}/);
+});
+
+test("Beast persistence retains explicit close, framing and bounded lifetime", () => {
   const gateway = read("src/gateway/http.cpp");
-  assert.match(gateway, /output\.keep_alive\(false\)/);
+  assert.match(gateway, /constexpr std::size_t maximumRequestsPerConnection = 100U;/);
+  assert.match(gateway, /reuseRequested = version == 11U && incoming\.keep_alive\(\)\s*&& incoming\[beastHttp::field::upgrade\]\.empty\(\)\s*&& \+\+m_requestCount < maximumRequestsPerConnection;/);
+  assert.match(gateway, /wire\.keep_alive\(reuseRequested && wire\.keep_alive\(\)\s*&& wire\.result_int\(\) >= 200U && \(headRequest \|\| !wire\.need_eof\(\)\)\);/);
+  const failureStart = gateway.indexOf("parserFailure(const boost::system::error_code& error");
+  const failureEnd = gateway.indexOf("ServerConfig::ServerConfig(", failureStart);
+  assert.ok(failureStart >= 0 && failureEnd > failureStart);
+  assert.match(gateway.slice(failureStart, failureEnd), /response\.keep_alive\(false\)/);
+  assert.match(gateway, /overload\.keep_alive\(false\);\s*overload\.prepare_payload\(\);\s*write\(std::move\(overload\)\);\s*co_return;/);
+
+  const writeStart = gateway.indexOf("asio::awaitable<void> writeResponse(bool headRequest)");
+  const writeEnd = gateway.indexOf("beast::tcp_stream m_stream;", writeStart);
+  assert.ok(writeStart >= 0 && writeEnd > writeStart);
+  const writer = gateway.slice(writeStart, writeEnd);
+  assert.match(writer, /m_stream\.expires_after\(m_owner->m_config\.writeTimeout\(\)\)/);
+  assert.match(writer, /if \(!error && m_response->keep_alive\(\)\s*&& m_owner->m_running\.load\(std::memory_order_acquire\)\) \{\s*m_continueReading = true;\s*co_return;\s*\}/);
+  assert.equal([...gateway.matchAll(/m_continueReading = true;/g)].length, 1);
+  assert.ok(writer.indexOf("m_stream.socket().shutdown(Tcp::socket::shutdown_send, ignored)") >
+    writer.indexOf("m_continueReading = true;"));
+  assert.match(gateway, /m_context\.stop\(\);\s*m_workers\.clear\(\);[\s\S]*?m_handlerPool\.join\(\);[\s\S]*?connection->closeAfterStop\(\)/);
+
+  const integration = read("tests/gateway/http_integration_test.cpp");
+  const persistentCases = [
+    ["PersistentRequestsRecheckAuthorizationAndHonorClose", /EXPECT_EQ\(denied\.result_int\(\), 401U\)[\s\S]*?EXPECT_FALSE\(last\.keep_alive\(\)\)/],
+    ["PersistentHeadAndNoContentPreserveFramingAndBufferedRequests", /EXPECT_EQ\(metadata\[beastHttp::field::content_length\], "1024"\)[\s\S]*?EXPECT_EQ\(empty\.result_int\(\), 204U\)/],
+    ["PersistentConnectionRetainsParserLimitsAndClosesOnFailure", /payload_too_large[\s\S]*?EXPECT_FALSE\(rejected\.keep_alive\(\)\)/],
+    ["PersistentConnectionRejectsAmbiguousFraming", /bad_request[\s\S]*?EXPECT_FALSE\(rejected\.keep_alive\(\)\)/],
+    ["PersistentConnectionHonorsExplicitResponseClose", /EXPECT_FALSE\(terminal\.keep_alive\(\)\)/],
+    ["PersistentConnectionEnforcesRequestBudget", /index <= 100U[\s\S]*?ASSERT_EQ\(response\.keep_alive\(\), index < 100U\)/],
+    ["PersistentConnectionExpiresWhenIdle", /milliseconds\{250\}[\s\S]*?EXPECT_TRUE\(awaitSocketClosure\(stream\.socket\(\)\)\)/],
+    ["StopClosesIdlePersistentSocketBeforeDestruction", /server\.stop\(\);\s*EXPECT_FALSE\(server\.running\(\)\);\s*EXPECT_TRUE\(awaitSocketClosure\(stream\.socket\(\)\)\)/],
+  ];
+  for (const [name, evidence] of persistentCases) {
+    const start = integration.indexOf("TEST(BeastHttpIntegrationTest, " + name + ")");
+    const end = integration.indexOf("TEST(", start + 5);
+    assert.ok(start >= 0 && end > start, name);
+    assert.match(integration.slice(start, end), evidence, name);
+  }
 });
 
 test("native reset probe returns only safe status or transport categories", () => {
@@ -223,15 +262,23 @@ test("Beast sockets and post-dispatch responses stay on the same strand", () => 
   const gateway = read("src/gateway/http.cpp");
   assert.match(gateway,
     /m_acceptor\.async_accept\(\s*asio::make_strand\(m_context\)/);
-  // The read coroutine is started on the socket strand and awaits the
-  // bounded handler pool. Its associated executor resumes the write.
-  assert.match(gateway, /asio::co_spawn\(m_stream\.get_executor\(\),\s*readRequest\(\)/);
+  // One socket-strand coroutine serves each request sequentially. It awaits
+  // dispatch and the completed response before resetting per-request state.
+  assert.match(gateway, /asio::co_spawn\(m_stream\.get_executor\(\),\s*serve\(\)/);
+  const serveStart = gateway.indexOf("asio::awaitable<void> serve()");
+  const serveEnd = gateway.indexOf("void sendReadFailureIfUnanswered() noexcept", serveStart);
+  assert.ok(serveStart >= 0 && serveEnd > serveStart);
+  const serveBody = gateway.slice(serveStart, serveEnd);
+  assert.match(serveBody, /do \{\s*m_response\.reset\(\);\s*m_parser\.reset\(\);\s*m_continueReading = false;[\s\S]*?co_await readRequest\(\);\s*\} while \(m_continueReading\s*&& m_owner->m_running\.load\(std::memory_order_acquire\)\);/);
+  assert.equal([...serveBody.matchAll(/co_await readRequest\(\);/g)].length, 1);
+  assert.doesNotMatch(serveBody, /co_spawn|asio::post\(|m_buffer\.|dispatchHandler\(/);
   const readerBody = gateway.slice(gateway.indexOf("asio::awaitable<void> readRequest()"),
     gateway.indexOf("asio::awaitable<beastHttp::response<beastHttp::string_body>> dispatchOnWorker("));
   const workerBody = gateway.slice(
     gateway.indexOf("asio::awaitable<beastHttp::response<beastHttp::string_body>> dispatchOnWorker("),
     gateway.indexOf("asio::awaitable<beastHttp::response<beastHttp::string_body>> dispatchHandler("));
   assert.ok(readerBody.length > 0 && workerBody.length > 0);
+  assert.match(readerBody, /m_parser\.emplace\(\);[\s\S]*?m_parser->header_limit\([\s\S]*?m_parser->body_limit\(m_owner->m_config\.bodyLimitBytes\(\)\);\s*m_stream\.expires_after\(m_owner->m_config\.readTimeout\(\)\);[\s\S]*?co_await beastHttp::async_read\(\s*m_stream, m_buffer, \*m_parser,/);
   assert.doesNotMatch(readerBody, /asio::make_strand\(|requestStrand/);
   assert.match(readerBody, /co_await asio::co_spawn\(m_owner->m_handlerPool\.get_executor\(\),\s*dispatchOnWorker\(std::move\(\*operation\), version, headRequest\),\s*asio::use_awaitable\)/);
   assert.match(workerBody, /auto executor = co_await asio::this_coro::executor;/);
