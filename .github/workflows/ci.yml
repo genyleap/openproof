@@ -4,6 +4,12 @@ on:
   # Explicit operator invocation only; ordinary commits must not launch CI.
   workflow_dispatch:
     inputs:
+      qualification:
+        description: "Full release qualification (default) or explicit development checks"
+        type: choice
+        options: [full-release, development]
+        default: full-release
+        required: true
       resume_release_704:
         description: "Resume failed Release job after verified CI #704 (test-only correction)"
         type: boolean
@@ -27,6 +33,12 @@ jobs:
     if: ${{ !inputs.resume_release_704 }}
     runs-on: ubuntu-24.04
     steps:
+      - name: Mark full release requested
+        if: inputs.qualification == 'full-release'
+        run: echo "Full release qualification requested"
+      - name: Mark development requested
+        if: inputs.qualification == 'development'
+        run: echo "Development qualification requested"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -137,6 +149,8 @@ jobs:
         run: git diff --check
       - name: End-to-end coroutine coverage gate
         run: node scripts/verify-coroutine-coverage.mjs
+      - name: Release admission and qualification modes
+        run: python3 -B scripts/ci/test-release-qualification.py
 
   schema-baseline:
     name: Disposable schema baseline round-trip
@@ -242,6 +256,8 @@ jobs:
       ((inputs.resume_release_704 && needs['continuation-proof'].result == 'success' && needs.static.result == 'skipped' && needs.ldap-fixture.result == 'skipped') ||
       (!inputs.resume_release_704 && needs['continuation-proof'].result == 'skipped' && needs.static.result == 'success' && needs.ldap-fixture.result == 'success')) }}
     runs-on: ubuntu-24.04
+    outputs:
+      full_performance: ${{ steps.full_performance.outputs.passed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -268,13 +284,13 @@ jobs:
       # workload. A failed probe never weakens warnings, sanitizers or the
       # required native executable and integration gates below.
       - name: Asio coroutine inlining diagnostic
-        if: github.ref == 'refs/heads/dev'
+        if: inputs.qualification == 'full-release' && (github.ref == 'refs/heads/dev')
         timeout-minutes: 10
         continue-on-error: true
         run: python3 scripts/ci/probe-asio-inline.py
 
       - name: Preserve Asio inlining diagnostic
-        if: always() && github.ref == 'refs/heads/dev'
+        if: always() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
         uses: actions/upload-artifact@v4
         with:
           name: openproof-asio-inline-probe
@@ -449,11 +465,12 @@ jobs:
       # The candidate and pinned mainline baseline run on the same runner,
       # with distinct disposable databases and the same E2E workload.
       - name: Paired baseline E2E benchmark
+        if: inputs.qualification == 'full-release'
         timeout-minutes: 35
         run: bash scripts/ci/run-paired-e2e-baseline.sh
 
       - name: Preserve pinned baseline benchmark metrics
-        if: always()
+        if: always() && inputs.qualification == 'full-release'
         uses: actions/upload-artifact@v4
         with:
           name: openproof-e2e-baseline-metrics
@@ -465,6 +482,7 @@ jobs:
       # Unlike the identity E2E sample, this exposes whether upstream network
       # waiting has stopped monopolizing the bounded handler workers.
       - name: Matched Gateway TCP delayed-upstream benchmark
+        if: inputs.qualification == 'full-release'
         timeout-minutes: 10
         env:
           OPENPROOF_GATEWAY_BENCH_REQUESTS: "600"
@@ -497,7 +515,7 @@ jobs:
           node scripts/summarize-gateway-bench.mjs gateway-bench
 
       - name: Preserve actual Gateway TCP measurements
-        if: always()
+        if: always() && inputs.qualification == 'full-release'
         uses: actions/upload-artifact@v4
         with:
           name: openproof-gateway-tcp-benchmark
@@ -508,12 +526,12 @@ jobs:
       # Repeated matched HTTP measurements remain exploratory, not release
       # approval. Preserve original point and Gateway measurements.
       - name: Repeated paired mixed-read E2E benchmark
-        if: github.ref == 'refs/heads/dev'
+        if: inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
         timeout-minutes: 30
         run: bash scripts/ci/run-repeated-mixed-read.sh
 
       - name: Preserve repeated mixed-read measurements
-        if: always() && github.ref == 'refs/heads/dev'
+        if: always() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
         uses: actions/upload-artifact@v4
         with:
           name: openproof-mixed-read-paired-benchmark
@@ -563,14 +581,14 @@ jobs:
       # Compile alternate real implementation objects only after primary evidence
       # is published; these diagnostic results never confer release approval.
       - name: Qualify real Gateway translation unit inlining
-        if: success() && github.ref == 'refs/heads/dev'
+        if: success() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
         timeout-minutes: 32
         continue-on-error: true
         run: |
           python3 scripts/ci/qualify-gateway-inline.py \
             --build cmake-build-gcc-release --output gateway-inline-qualification.json
       - name: Preserve real Gateway inlining qualification
-        if: always() && github.ref == 'refs/heads/dev'
+        if: always() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
         uses: actions/upload-artifact@v4
         with:
           name: openproof-gateway-inline-qualification
@@ -579,12 +597,12 @@ jobs:
           retention-days: 14
 
       - name: Probe handler pool, reactor public reads and CPU budget on the tested binary
-        if: success() && github.ref == 'refs/heads/dev'
+        if: success() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
         timeout-minutes: 30
         continue-on-error: true
         run: bash scripts/ci/run-handler-pool-probe.sh
       - name: Preserve handler pool measurements
-        if: always() && github.ref == 'refs/heads/dev'
+        if: always() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
         uses: actions/upload-artifact@v4
         with:
           name: openproof-handler-pool-probe
@@ -594,11 +612,11 @@ jobs:
 
       # Isolated experiment after publishing the untouched control artifacts.
       - name: Link and qualify limited-inlining Gateway against same-source control
-        if: github.head_ref == 'perf/gateway-limited-inlining-20261127'
+        if: inputs.qualification == 'full-release' && (github.head_ref == 'perf/gateway-limited-inlining-20261127')
         timeout-minutes: 30
         run: bash scripts/ci/run-gateway-inline-pairs.sh
       - name: Preserve limited-inlining runtime qualification
-        if: always() && github.head_ref == 'perf/gateway-limited-inlining-20261127'
+        if: always() && inputs.qualification == 'full-release' && github.head_ref == 'perf/gateway-limited-inlining-20261127'
         uses: actions/upload-artifact@v4
         with:
           name: openproof-gateway-inline-runtime
@@ -607,11 +625,11 @@ jobs:
           retention-days: 14
 
       - name: Compare integrated native runtime against historical blocking across warmed matrix
-        if: github.head_ref == 'perf/integrated-native-candidate-20261128'
+        if: inputs.qualification == 'full-release' && github.head_ref == 'perf/integrated-native-candidate-20261128'
         timeout-minutes: 75
         run: bash scripts/ci/run-integrated-native-matrix.sh
       - name: Preserve integrated native matrix
-        if: always() && github.head_ref == 'perf/integrated-native-candidate-20261128'
+        if: always() && inputs.qualification == 'full-release' && github.head_ref == 'perf/integrated-native-candidate-20261128'
         uses: actions/upload-artifact@v4
         with:
           name: openproof-integrated-native-matrix
@@ -621,12 +639,12 @@ jobs:
 
       - name: Compare prepared operations against historical blocking with precision CPU accounting
         id: historical_matrix
-        if: github.ref == 'refs/heads/main' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129'
+        if: inputs.qualification == 'full-release' && (github.ref == 'refs/heads/main' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129')
         timeout-minutes: 100
         run: bash scripts/ci/run-integrated-native-matrix.sh postgres-cpu
       - name: Qualify single-handler delayed TCP proxy
         id: delayed_qualification
-        if: ${{ !cancelled() && steps.qualification_ready.outcome == 'success' && (github.ref == 'refs/heads/main' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
+        if: ${{ !cancelled() && steps.qualification_ready.outcome == 'success' && inputs.qualification == 'full-release' && (github.ref == 'refs/heads/main' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
         timeout-minutes: 15
         run: node scripts/ci/qualify-single-handler-gateway.mjs ./cmake-build-gcc-release/apps/opp/opp single-handler-delayed-gateway
       - name: Preserve single-handler delayed TCP measurements
@@ -639,10 +657,11 @@ jobs:
           retention-days: 14
       - name: Qualify combined mode-aware pool under authenticated mutations
         id: mutation_matrix
-        if: ${{ !cancelled() && steps.qualification_ready.outcome == 'success' && (github.ref == 'refs/heads/main' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
+        if: ${{ !cancelled() && steps.qualification_ready.outcome == 'success' && inputs.qualification == 'full-release' && (github.ref == 'refs/heads/main' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
         timeout-minutes: 80
         run: bash scripts/ci/run-integrated-native-matrix.sh native-mutation
       - name: Enforce combined mixed mutation non-regression
+        id: mutation_non_regression
         if: ${{ !cancelled() && steps.mutation_matrix.outcome == 'success' }}
         run: node scripts/ci/evaluate-consolidated-mutation.mjs consolidated-mixed-mutation-matrix "$GITHUB_SHA"
       - name: Preserve combined mixed mutation measurements
@@ -655,6 +674,7 @@ jobs:
           retention-days: 14
 
       - name: Enforce historical efficiency objectives
+        id: historical_efficiency
         if: ${{ !cancelled() && steps.historical_matrix.outcome == 'success' }}
         run: node scripts/ci/evaluate-historical-efficiency.mjs prepared-single-handler-historical-matrix "$GITHUB_SHA" single-handler-historical-precision
 
@@ -667,6 +687,39 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+
+      - name: Attest completed full release performance
+        id: full_performance
+        if: ${{ success() && inputs.qualification == 'full-release' && !inputs.resume_release_704 && github.ref == 'refs/heads/main' }}
+        env:
+          READY: ${{ steps.qualification_ready.outcome }}
+          HISTORICAL: ${{ steps.historical_matrix.outcome }}
+          HISTORICAL_GATE: ${{ steps.historical_efficiency.outcome }}
+          DELAYED: ${{ steps.delayed_qualification.outcome }}
+          MUTATION: ${{ steps.mutation_matrix.outcome }}
+          MUTATION_GATE: ${{ steps.mutation_non_regression.outcome }}
+        run: |
+          set -euo pipefail
+          for result in "$READY" "$HISTORICAL" "$HISTORICAL_GATE" "$DELAYED" "$MUTATION" "$MUTATION_GATE"; do
+            test "$result" = success
+          done
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+
+  release-qualification:
+    name: Full release qualification
+    if: ${{ inputs.qualification == 'full-release' && !inputs.resume_release_704 && github.ref == 'refs/heads/main' }}
+    needs: [static, schema-baseline, ldap-fixture, build, dev-hardening]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify exact full release qualification
+        env:
+          FULL_PERFORMANCE: ${{ needs.build.outputs.full_performance }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$FULL_PERFORMANCE" = true
 
   dev-hardening:
     name: Development hardening (${{ matrix.preset }})
