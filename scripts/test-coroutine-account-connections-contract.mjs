@@ -299,7 +299,7 @@ test("Beast sockets and post-dispatch responses stay on the same strand", () => 
   assert.match(testBody, /EXPECT_EQ\(completed\.load\(std::memory_order_relaxed\), 16\)/);
 });
 
-test("cancelled channel receives cannot silently consume native PostgreSQL pool capacity", () => {
+test("reserved PostgreSQL permits remain exclusive and cancellation-safe", () => {
   const header = read("src/storage/postgres/async_pool.cppm");
   const implementation = read("src/storage/postgres/async_pool.cpp");
   assert.match(header, /struct PoolPermitDeleter final/);
@@ -310,29 +310,34 @@ test("cancelled channel receives cannot silently consume native PostgreSQL pool 
   assert.match(implementation, /static void recoverSlot\(void\* raw\) noexcept/);
   assert.match(implementation, /SlotToken recovered\{raw, PoolPermitDeleter\{&State::recoverSlot\}\}/);
   assert.match(implementation, /state->returnSlot\(recovered\)/);
-  assert.match(implementation, /return queue\.try_send\(boost::system::error_code\{\},std::move\(token\)\)/);
+  assert.match(implementation, /return queue\.try_send\(boost::system::error_code\{\},\s*std::move\(token\)\)/);
   assert.match(implementation, /recovered\.release\(\)/);
   assert.match(implementation, /new Slot\{weak_from_this\(\), \{\}\}/);
   assert.match(implementation, /const bool received=queue\.try_receive\(/);
   assert.match(implementation, /auto permit=take\(fixed\?fixedSlots:slots\);/);
   assert.match(implementation, /if \(!permit\) permit=take\(fixed\?slots:fixedSlots\);/);
-  assert.match(implementation, /return slots\.ready\(\) \|\| fixedSlots\.ready\(\);/);
+  assert.match(implementation, /if \(!waiters\.empty\(\)\) return \{\};/);
   assert.match(implementation, /index < maximumConnections/);
   assert.equal([...implementation.matchAll(/new Slot\{/g)].length,1);
   assert.match(implementation, /m_state->returnSlot\(m_permit\)/);
   assert.match(implementation, /struct Waiter final/);
   assert.match(implementation, /std::list<std::shared_ptr<Waiter>> waiters/);
-  assert.match(implementation, /asio::post\(executor, \[selected = std::move\(selected\)\]/);
-  assert.match(implementation, /selected->timer\.cancel\(\)/);
-  assert.match(implementation, /if \(selected && state\.hasAvailableSlot\(\)\) state\.notifyWaiter\(\)/);
-  assert.match(implementation, /auto executor = selected->executor;/);
-  assert.match(implementation, /Registration registration\{\*state, waiter\}/);
-  assert.ok(implementation.indexOf("Registration registration{*state, waiter}") <
-    implementation.indexOf("auto permit = state->tryTake(fixed)",implementation.indexOf("Registration registration{*state, waiter}")));
+  assert.match(implementation, /SlotToken reserved;/);
+  assert.match(implementation, /if \(waiters\.empty\(\)\) \{[\s\S]*?return queue\.try_send/);
+  assert.match(implementation, /selected = std::move\(waiters\.front\(\)\);[\s\S]*?waiters\.pop_front\(\);[\s\S]*?selected->reserved = std::move\(token\);/);
+  assert.match(implementation, /selected->reserved = std::move\(token\);\s*\}\s*\/\/[^\n]*\n\s*wake\(std::move\(selected\)\);/);
+  assert.match(implementation, /asio::post\(executor, \[waiter = std::move\(waiter\)\]/);
+  assert.match(implementation, /waiter->timer\.cancel\(\)/);
+  assert.match(implementation, /auto executor = waiter->executor;/);
+  assert.match(implementation, /Registration registration\{\*state, waiter, fixed\}/);
+  assert.match(implementation, /if \(state\.waiters\.empty\(\)\) waiter->reserved = state\.tryTakeIdle\(fixed\);/);
+  assert.match(implementation, /if \(!waiter->reserved\)\s*waiter->position = state\.waiters\.insert/);
+  assert.match(implementation, /~Registration\(\) noexcept\s*\{\s*SlotToken unclaimed;\s*\{[\s\S]*?unclaimed = std::move\(waiter->reserved\);\s*\}/);
+  assert.match(implementation, /auto permit = registration\.takeReserved\(\);/);
   assert.match(implementation, /co_await waiter->timer\.async_wait/);
   assert.match(implementation, /cancellation\.cancelled\(\) != asio::cancellation_type::none/);
   assert.match(implementation, /if \(!permit\) \{[\s\S]*?State::waitForPermit\(state, admissionDeadline,fixed\)/);
-  assert.match(implementation, /m_state->notifyWaiter\(\)/);
+  assert.doesNotMatch(implementation, /notifyWaiter\(/);
   assert.doesNotMatch(implementation, /retryInterval|retryTimer/);
   assert.match(implementation, /"DISCARD ALL"/);
   assert.doesNotMatch(implementation, /slots\.async_receive\(/);

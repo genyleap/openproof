@@ -59,26 +59,57 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
     using SlotChannel = asio::experimental::concurrent_channel<
         void(boost::system::error_code, SlotToken)>;
 
-    // Return tokens to the queue corresponding to the actual physical
-    // connection. Empty slots remain in the general queue. Both queues
-    // share the same fixed number of RAII permits, not separate budgets.
+    // Each contended acquisition reserves a real RAII slot before its
+    // notification is posted. New acquisitions cannot steal that slot.
+    // Membership and the reserved token are protected by waitersMutex;
+    // the timer and notification flag remain on the waiter's strand.
+    struct Waiter final {
+        explicit Waiter(asio::any_io_executor executorValue)
+            : executor(std::move(executorValue)), timer(executor) {}
+        const asio::any_io_executor executor;
+        asio::steady_timer timer;
+        std::optional<std::list<std::shared_ptr<Waiter>>::iterator> position;
+        SlotToken reserved;
+        bool notified = false;
+    };
+
+    static void wake(std::shared_ptr<Waiter> waiter) noexcept
+    {
+        auto executor = waiter->executor;
+        asio::post(executor, [waiter = std::move(waiter)] {
+            waiter->notified = true;
+            waiter->timer.cancel();
+        });
+    }
+
+    // The two queues still share exactly the original number of permits.
+    // Publish a returned permit under the same lock as waiter registration;
+    // assign it directly to the oldest queued waiter if one exists.
     bool returnSlot(SlotToken& token) noexcept
     {
-        const auto* slot=static_cast<const Slot*>(token.get());
-        if (!slot) std::terminate();
-        auto& queue=slot->connection && slot->connection->fixedMode()?fixedSlots:slots;
-        return queue.try_send(boost::system::error_code{},std::move(token));
+        std::shared_ptr<Waiter> selected;
+        {
+            std::lock_guard guard{waitersMutex};
+            const auto* slot = static_cast<const Slot*>(token.get());
+            if (!slot) std::terminate();
+            if (waiters.empty()) {
+                auto& queue = slot->connection && slot->connection->fixedMode()
+                    ? fixedSlots : slots;
+                return queue.try_send(boost::system::error_code{}, std::move(token));
+            }
+            selected = std::move(waiters.front());
+            selected->position.reset();
+            waiters.pop_front();
+            if (selected->reserved) std::terminate();
+            selected->reserved = std::move(token);
+        }
+        // Never call a timer or the recovery deleter while holding the mutex.
+        wake(std::move(selected));
+        return true;
     }
 
-    [[nodiscard]] bool hasAvailableSlot() noexcept
-    {
-        return slots.ready() || fixedSlots.ready();
-    }
-
-    // This deleter is also installed on a slot while it is in the channel.
-    // Normal channel destruction occurs after the last State strong reference
-    // is gone, so weak_ptr::lock fails and frees the slot. If a cancelled
-    // receiver discards an already delivered token, it is put back once.
+    // Cancelled reservations return the exclusive slot through the very same
+    // ownership path; this may hand it to the next live waiter.
     static void recoverSlot(void* raw) noexcept
     {
         if (!raw) return;
@@ -90,78 +121,14 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
         }
         SlotToken recovered{raw, PoolPermitDeleter{&State::recoverSlot}};
         if (!state->returnSlot(recovered)) {
-            // A full channel here violates exclusive slot accounting.
-            // Do not recurse through this token's recovery deleter.
             delete static_cast<Slot*>(recovered.release());
             std::terminate();
         }
-        state->notifyWaiter();
     }
 
-    // The wait queue carries notifications only, never exclusive permits.
-    // Each timer is accessed on its own serialized executor. A release
-    // selects one waiter; cancellation hands an unused notification onward.
-    struct Waiter final {
-        explicit Waiter(asio::any_io_executor executorValue)
-            : executor(std::move(executorValue)), timer(executor) {}
-        const asio::any_io_executor executor;
-        asio::steady_timer timer;
-        // Only waitersMutex protects membership. Unlink before releasing the lock.
-        std::optional<std::list<std::shared_ptr<Waiter>>::iterator> position;
-        bool notified = false; // accessed only on the timer's strand
-    };
-
-    void notifyWaiter() noexcept
-    {
-        std::shared_ptr<Waiter> selected;
-        {
-            std::lock_guard guard{waitersMutex};
-            if (waiters.empty()) return;
-            selected = std::move(waiters.front());
-            selected->position.reset();
-            waiters.pop_front();
-        }
-        // Posting, not dispatching, also protects registration followed by
-        // the second try_receive and async_wait initiation from lost wakeups.
-        // Read immutable executor metadata, not the concurrently used timer.
-        auto executor = selected->executor;
-        asio::post(executor, [selected = std::move(selected)] {
-            selected->notified = true;
-            selected->timer.cancel();
-        });
-    }
-
-    struct Registration final {
-        State& state;
-        std::shared_ptr<Waiter> waiter;
-
-        Registration(State& owner, std::shared_ptr<Waiter> value)
-            : state(owner), waiter(std::move(value))
-        {
-            std::lock_guard guard{state.waitersMutex};
-            waiter->position = state.waiters.insert(state.waiters.end(), waiter);
-        }
-        ~Registration() noexcept
-        {
-            bool selected = false;
-            {
-                std::lock_guard guard{state.waitersMutex};
-                selected = !waiter->position.has_value();
-                if (!selected) {
-                    state.waiters.erase(*waiter->position);
-                    waiter->position.reset();
-                }
-            }
-            // Pass a still-available permit onward, including when this
-            // waiter consumed a different permit just before selection.
-            // Never circulate wakeups while the channel is exhausted.
-            if (selected && state.hasAvailableSlot()) state.notifyWaiter();
-        }
-        Registration(const Registration&) = delete;
-        Registration& operator=(const Registration&) = delete;
-    };
-
-    SlotToken tryTake(bool fixed)
+    // Caller holds waitersMutex. Prefer a compatible physical connection.
+    // Mode mismatch still requires isolation-preserving replacement later.
+    SlotToken tryTakeIdle(bool fixed)
     {
         const auto take=[](SlotChannel& queue) {
             SlotToken permit;
@@ -171,37 +138,76 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
                     channelError=error;
                     permit=std::move(value);
                 });
-            if (received && (channelError || !permit))
+            if (received && (channelError || !permit)) {
+                // A channel error cannot legitimately carry a nonempty slot.
+                // Treat violation of the ownership invariant as fatal rather
+                // than destroying a recoverable permit under waitersMutex.
+                if (permit) std::terminate();
                 throw std::runtime_error{"Async PostgreSQL pool returned an invalid permit"};
+            }
             return permit;
         };
-        // Prefer an existing compatible physical connection. Fall back
-        // immediately to the other queue rather than reserving idle slots
-        // or waiting for a matching mode while capacity is available.
         auto permit=take(fixed?fixedSlots:slots);
         if (!permit) permit=take(fixed?slots:fixedSlots);
         return permit;
     }
 
+    SlotToken tryTake(bool fixed)
+    {
+        std::lock_guard guard{waitersMutex};
+        if (!waiters.empty()) return {};
+        return tryTakeIdle(fixed);
+    }
+
+    struct Registration final {
+        State& state;
+        std::shared_ptr<Waiter> waiter;
+
+        Registration(State& owner, std::shared_ptr<Waiter> value, bool fixed)
+            : state(owner), waiter(std::move(value))
+        {
+            std::lock_guard guard{state.waitersMutex};
+            if (state.waiters.empty()) waiter->reserved = state.tryTakeIdle(fixed);
+            if (!waiter->reserved)
+                waiter->position = state.waiters.insert(state.waiters.end(), waiter);
+        }
+
+        SlotToken takeReserved() noexcept
+        {
+            std::lock_guard guard{state.waitersMutex};
+            return std::move(waiter->reserved);
+        }
+
+        ~Registration() noexcept
+        {
+            SlotToken unclaimed;
+            {
+                std::lock_guard guard{state.waitersMutex};
+                if (waiter->position) {
+                    state.waiters.erase(*waiter->position);
+                    waiter->position.reset();
+                }
+                unclaimed = std::move(waiter->reserved);
+            }
+            // The token recovers only after the lock has been released.
+        }
+        Registration(const Registration&) = delete;
+        Registration& operator=(const Registration&) = delete;
+    };
+
     static asio::awaitable<SlotToken> waitForPermit(
         std::shared_ptr<State> state, std::chrono::steady_clock::time_point deadline,bool fixed)
     {
         auto executor = co_await asio::this_coro::executor;
-        for (;;) {
-            if (std::chrono::steady_clock::now() >= deadline)
-                throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
-            auto waiter = std::make_shared<Waiter>(executor);
-            waiter->timer.expires_at(deadline);
-            Registration registration{*state, waiter};
-            // Register BEFORE checking availability a second time. A return
-            // before registration is observed here; a later return posts a
-            // wakeup on this same strand, after async_wait is initiated.
-            auto permit = state->tryTake(fixed);
-            if (permit) {
-                if (std::chrono::steady_clock::now() >= deadline)
-                    throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
-                co_return std::move(permit);
-            }
+        if (std::chrono::steady_clock::now() >= deadline)
+            throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
+        auto waiter = std::make_shared<Waiter>(executor);
+        waiter->timer.expires_at(deadline);
+        Registration registration{*state, waiter, fixed};
+        // Registration atomically observes idle capacity or joins the FIFO.
+        // A posted notification on this strand cannot run before async_wait.
+        auto permit = registration.takeReserved();
+        if (!permit) {
             boost::system::error_code error;
             co_await waiter->timer.async_wait(
                 asio::redirect_error(asio::use_awaitable, error));
@@ -211,15 +217,16 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
             if (error != asio::error::operation_aborted || !waiter->notified
                 || cancellation.cancelled() != asio::cancellation_type::none)
                 throw std::runtime_error{"Async PostgreSQL pool acquisition cancelled"};
-            // The notification does not own a permit. Try the channel
-            // before deregistration; the guard forwards spare capacity.
-            permit = state->tryTake(fixed);
-            if (permit) {
-                if (std::chrono::steady_clock::now() >= deadline)
-                    throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
-                co_return std::move(permit);
-            }
+            permit = registration.takeReserved();
+            if (!permit)
+                throw std::runtime_error{"Async PostgreSQL pool returned an invalid permit"};
         }
+        const auto cancellation = co_await asio::this_coro::cancellation_state;
+        if (cancellation.cancelled() != asio::cancellation_type::none)
+            throw std::runtime_error{"Async PostgreSQL pool acquisition cancelled"};
+        if (std::chrono::steady_clock::now() >= deadline)
+            throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
+        co_return std::move(permit);
     }
 
     State(asio::any_io_executor executor, std::string connectionStringValue,
@@ -289,7 +296,6 @@ AsyncConnectionPool::Lease::~Lease() noexcept
     // If channel lifetime/slot accounting breaks, fail closed rather than
     // accidentally sharing the same physical connection with another lease.
     if (!returned) std::terminate();
-    m_state->notifyWaiter();
 }
 
 AsyncConnection& AsyncConnectionPool::Lease::connection() const noexcept
