@@ -164,6 +164,11 @@ class ReleaseAdmissionTests(unittest.TestCase):
         self.assertIn("options: [full-release, development]", ci)
         self.assertIn("default: full-release", ci)
         self.assertIn("needs: [static, schema-baseline, ldap-fixture, build, dev-hardening]", ci)
+        performance_branch = "github.ref == 'refs/heads/fix/v1.2.1-performance-qualification'"
+        self.assertGreaterEqual(ci.count(performance_branch), 4)
+        release_job = ci.split("  release-qualification:", 1)[1].split("\n  dev-hardening:", 1)[0]
+        self.assertIn("github.ref == 'refs/heads/main'", release_job)
+        self.assertNotIn("fix/v1.2.1-performance-qualification", release_job)
         self.assertIn("test \"$FULL_PERFORMANCE\" = true", ci)
         self.assertIn("full_performance: ${{ steps.full_performance.outputs.passed }}", ci)
         for name in ["Paired baseline E2E benchmark", "Matched Gateway TCP delayed-upstream benchmark",

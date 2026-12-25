@@ -324,7 +324,14 @@ test("reserved PostgreSQL permits remain exclusive and cancellation-safe", () =>
   assert.match(implementation, /std::list<std::shared_ptr<Waiter>> waiters/);
   assert.match(implementation, /SlotToken reserved;/);
   assert.match(implementation, /if \(waiters\.empty\(\)\) \{[\s\S]*?return queue\.try_send/);
-  assert.match(implementation, /selected = std::move\(waiters\.front\(\)\);[\s\S]*?waiters\.pop_front\(\);[\s\S]*?selected->reserved = std::move\(token\);/);
+  assert.match(implementation, /const bool fixed;/);
+  assert.match(implementation, /modeAffinityBypasses/);
+  assert.match(implementation, /maximumModeAffinitySkips = 8U/);
+  assert.match(implementation, /\(\*candidate\)->fixed == slot->connection->fixedMode\(\)/);
+  assert.match(implementation, /selected = std::move\(\*selectedPosition\);[\s\S]*?waiters\.erase\(selectedPosition\);[\s\S]*?selected->reserved = std::move\(token\);/);
+  const poolTests = read("tests/storage/postgres_async_pool_test.cpp");
+  assert.match(poolTests, /CompatibleModeWaiterRetainsPreparedLeaseUnderBoundedHandoff/);
+  assert.match(poolTests, /std::vector<unsigned int>\{2U, 1U\}/);
   assert.match(implementation, /selected->reserved = std::move\(token\);\s*\}\s*\/\/[^\n]*\n\s*wake\(std::move\(selected\)\);/);
   assert.match(implementation, /asio::post\(executor, \[waiter = std::move\(waiter\)\]/);
   assert.match(implementation, /waiter->timer\.cancel\(\)/);

@@ -90,7 +90,11 @@ run_trial() (
         ;;
       candidate)
         binary="$CAND"; sha="$GITHUB_SHA"; legacy=0
-        if [[ "$mode" == postgres-cpu || "$mode" == native-mutation ]]; then
+        if [[ "$mode" == postgres-cpu && "$concurrency" == 128 ]]; then
+          # Match the 128-way workload to the bounded single-handler admission
+          # ceiling; the default for one handler thread is only 64.
+          overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler-admission-128 OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1 OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS=128)
+        elif [[ "$mode" == postgres-cpu || "$mode" == native-mutation ]]; then
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
         else
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)

@@ -9,6 +9,7 @@ import { profiles,admissionProfile,requestedExecutionProfile } from "./ci/execut
 const commit="a".repeat(40);
 const routes=["readiness","discovery","jwks","userinfo","protected-proxy","introspection"];
 const script=path.resolve(import.meta.dirname,"summarize-executor-profiles.mjs");
+const integratedMatrix=fs.readFileSync(path.resolve(import.meta.dirname,"ci/run-integrated-native-matrix.sh"),"utf8");
 test("requested profile verifies exact overrides and default remains absent",()=>{
   assert.equal(requestedExecutionProfile({}),undefined);
   for(const [name,overrides] of Object.entries(profiles))
@@ -29,6 +30,10 @@ test("requested profile verifies exact overrides and default remains absent",()=
   assert.throws(()=>requestedExecutionProfile({OPENPROOF_E2E_EXECUTION_PROFILE:"single-handler-admission-128",
     ...admissionProfile,OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS:"64"}));
 });
+test("128-way historical prepared candidate uses matching bounded admission",()=>{
+  assert.match(integratedMatrix,/if \[\[ "\$mode" == postgres-cpu && "\$concurrency" == 128 \]\]; then[\s\S]*?OPENPROOF_E2E_EXECUTION_PROFILE=single-handler-admission-128[\s\S]*?OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS=128/);
+});
+
 test("paired profile summary rejects stale/mislabeled records and preserves percent semantics",()=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"opp-executor-profile-test-"));
   try{

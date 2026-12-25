@@ -309,6 +309,77 @@ asio::awaitable<void> holderThenNewcomer(pg::AsyncConnectionPool& pool, HandoffO
     EXPECT_TRUE(late.connection().reusable());
 }
 
+struct ModeHandoffState final {
+    bool holderReady = false;
+    bool generalStarted = false;
+    bool fixedStarted = false;
+    bool holderPrepared = false;
+    bool fixedRetainedPreparedSession = false;
+    std::vector<unsigned int> acquired;
+};
+
+asio::awaitable<void> generalModeWaiter(
+    pg::AsyncConnectionPool& pool, ModeHandoffState& state)
+{
+    asio::steady_timer tick{co_await asio::this_coro::executor};
+    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    while (!state.holderReady) {
+        if (std::chrono::steady_clock::now() >= deadline)
+            throw std::runtime_error{"Fixed holder did not acquire the test permit"};
+        tick.expires_after(1ms);
+        co_await tick.async_wait(asio::use_awaitable);
+    }
+    state.generalStarted = true;
+    auto lease = co_await pool.acquire();
+    state.acquired.push_back(1U);
+    const auto result = co_await lease.connection().query("SELECT 1::text", {}, 2s);
+    EXPECT_EQ(result.rows.size(), 1U);
+}
+
+asio::awaitable<void> fixedModeWaiter(
+    pg::AsyncConnectionPool& pool, ModeHandoffState& state)
+{
+    asio::steady_timer tick{co_await asio::this_coro::executor};
+    const auto deadline = std::chrono::steady_clock::now() + 2s;
+    while (!state.generalStarted) {
+        if (std::chrono::steady_clock::now() >= deadline)
+            throw std::runtime_error{"General waiter did not start"};
+        tick.expires_after(1ms);
+        co_await tick.async_wait(asio::use_awaitable);
+    }
+    state.fixedStarted = true;
+    auto lease = co_await pool.acquireFixed(std::chrono::steady_clock::now() + 2s);
+    state.acquired.push_back(2U);
+    state.fixedRetainedPreparedSession =
+        lease.connection().fixedMode() && lease.connection().preparedOperationCount() > 0U;
+    const auto result = co_await lease.connection().queryFixed(
+        pg::FixedOperation::Readiness, {}, 2s);
+    EXPECT_EQ(result.rows.size(), 1U);
+}
+
+asio::awaitable<void> fixedModeHolderReleasesToCompatibleWaiter(
+    pg::AsyncConnectionPool& pool, ModeHandoffState& state)
+{
+    asio::steady_timer tick{co_await asio::this_coro::executor};
+    {
+        auto holder = co_await pool.acquireFixed(std::chrono::steady_clock::now() + 2s);
+        const auto result = co_await holder.connection().queryFixed(
+            pg::FixedOperation::Readiness, {}, 2s);
+        EXPECT_EQ(result.rows.size(), 1U);
+        state.holderPrepared = holder.connection().preparedOperationCount() > 0U;
+        state.holderReady = true;
+        const auto deadline = std::chrono::steady_clock::now() + 2s;
+        while (!state.fixedStarted) {
+            if (std::chrono::steady_clock::now() >= deadline)
+                throw std::runtime_error{"Fixed waiter did not start"};
+            tick.expires_after(1ms);
+            co_await tick.async_wait(asio::use_awaitable);
+        }
+        tick.expires_after(20ms);
+        co_await tick.async_wait(asio::use_awaitable);
+    }
+}
+
 struct CancelledHandoff final {
     bool holderReady = false;
     bool firstStarted = false;
@@ -374,6 +445,29 @@ TEST(PostgresAsyncPoolTest, ReturnedSlotIsReservedForEarlierWaiter)
     ASSERT_NO_THROW(holder.get());
     ASSERT_NO_THROW(earlier.get());
     EXPECT_EQ(state.acquired, (std::vector<unsigned int>{1U, 2U}));
+}
+
+TEST(PostgresAsyncPoolTest, CompatibleModeWaiterRetainsPreparedLeaseUnderBoundedHandoff)
+{
+    const char* connectionString = disposableDatabase();
+    if (!connectionString || !*connectionString) {
+        requireDisposableDatabase();
+        GTEST_SKIP() << "No disposable PostgreSQL integration database configured";
+    }
+    asio::io_context io;
+    pg::AsyncConnectionPool pool{io.get_executor(), connectionString, 1U, 2s, 2s};
+    ModeHandoffState state;
+    auto holder = asio::co_spawn(io,
+        fixedModeHolderReleasesToCompatibleWaiter(pool, state), asio::use_future);
+    auto general = asio::co_spawn(io, generalModeWaiter(pool, state), asio::use_future);
+    auto fixed = asio::co_spawn(io, fixedModeWaiter(pool, state), asio::use_future);
+    io.run();
+    ASSERT_NO_THROW(holder.get());
+    ASSERT_NO_THROW(general.get());
+    ASSERT_NO_THROW(fixed.get());
+    EXPECT_TRUE(state.holderPrepared);
+    EXPECT_TRUE(state.fixedRetainedPreparedSession);
+    EXPECT_EQ(state.acquired, (std::vector<unsigned int>{2U, 1U}));
 }
 
 TEST(PostgresAsyncPoolTest, CancelledReservedSlotReachesFollowingWaiter)
