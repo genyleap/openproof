@@ -90,7 +90,11 @@ run_trial() (
         ;;
       candidate)
         binary="$CAND"; sha="$GITHUB_SHA"; legacy=0
-        if [[ "$mode" == postgres-cpu || "$mode" == native-mutation ]]; then
+        if [[ "$mode" == postgres-cpu ]]; then
+          # The 128-request trial must use the existing bounded 128-slot
+          # admission profile; single-handler defaults to only 64 pending.
+          overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler-admission-128 OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1 OPENPROOF_EXPERIMENTAL_PENDING_HANDLERS=128)
+        elif [[ "$mode" == native-mutation ]]; then
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=single-handler OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=1 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
         else
           overrides=(OPENPROOF_E2E_EXECUTION_PROFILE=minimal OPENPROOF_EXPERIMENTAL_REACTOR_THREADS=1 OPENPROOF_EXPERIMENTAL_HANDLER_THREADS=2 OPENPROOF_EXPERIMENTAL_REACTOR_PUBLIC_READS=1)
