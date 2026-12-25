@@ -95,10 +95,33 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("needs: [static, ldap-fixture]", self.ci)
         self.assertNotIn("actions: read", self.ci)
 
-    def test_release_has_only_validation_build_and_publish_stages(self):
+    def test_release_is_automatic_after_version_change_reaches_main(self):
+        trigger = self.release.split("permissions:", 1)[0]
+        self.assertIn("push:", trigger)
+        self.assertIn("branches:", trigger)
+        self.assertIn("- main", trigger)
+        self.assertIn("paths:", trigger)
+        for required_path in ("- VERSION", "- CHANGELOG.md", "- .github/workflows/release.yml"):
+            self.assertIn(required_path, trigger)
+        self.assertNotIn("workflow_dispatch:", trigger)
+        self.assertNotIn("tags:", trigger)
+
         jobs = re.findall(r"(?m)^  ([a-z][a-z0-9-]*):$", self.release.split("jobs:", 1)[1])
         self.assertEqual(jobs, ["validate", "build", "publish"])
         self.assertIn("needs: [validate, build]", self.release)
+        self.assertIn("should_release: ${{ steps.version.outputs.should_release }}", self.release)
+        self.assertIn("if: needs.validate.outputs.should_release == 'true'", self.release)
+        self.assertIn("CHANGELOG.md has no section for $version.", self.release)
+        self.assertIn("gh release view", self.release)
+        self.assertIn("tag_name: v${{ needs.validate.outputs.version }}", self.release)
+        self.assertIn("target_commitish: ${{ github.sha }}", self.release)
+        self.assertIn("uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1", self.release)
+        self.assertNotIn("softprops/action-gh-release@v2", self.release)
+        release_docs = (ROOT / "docs/RELEASING.md").read_text()
+        self.assertIn("No manual workflow dispatch, tag creation, package build or release publication is required.", release_docs)
+        self.assertNotIn("git tag -a", release_docs)
+        self.assertNotIn("git push origin v", release_docs)
+        self.assertIn("Do not create or push release tags manually.", release_docs)
         self.assertIn("arch: amd64", self.release)
         self.assertIn("arch: arm64", self.release)
         for obsolete in ("qualification_run", "verify-release-qualification.py", "FULL_PERFORMANCE", "full_performance", "actions: read"):
