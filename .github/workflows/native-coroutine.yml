@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 
-# Independent of the full release/benchmark pipeline: the full coroutine
+# Independent of release packaging: the full coroutine
 # acceptance gate remains mandatory before any merge or deployment.
 concurrency:
   group: native-coroutine-${{ github.ref }}

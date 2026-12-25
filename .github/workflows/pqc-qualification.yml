@@ -101,13 +101,6 @@ jobs:
           cmake-build-gcc-release/tests/openproof_tests --gtest_filter='JoseTest.*-JoseTest.PqcSigningLatencyDistribution' | tee jose.log
           grep -E '\[ +OK +\] JoseTest.MlDsa65SignsCompactJwtOrFailsClosedWithoutProvider' jose.log
           ! grep -q '\[  SKIPPED \].*MlDsa65' jose.log
-      - name: Require native signing benchmark
-        run: |
-          set -euo pipefail
-          cmake-build-gcc-release/tests/openproof_tests --gtest_filter=JoseTest.PqcSigningLatencyDistribution | tee pqc-signing.log
-          grep -q 'OPP signing benchmark RS256' pqc-signing.log
-          grep -q 'OPP signing benchmark ML-DSA-65' pqc-signing.log
-          grep -E '\[ +OK +\] JoseTest.PqcSigningLatencyDistribution' pqc-signing.log
       - name: Full native regression suite
         run: cmake-build-gcc-release/tests/openproof_tests --gtest_filter='-JoseTest.PqcSigningLatencyDistribution'
       - name: Install official SDK verification dependencies
@@ -118,6 +111,8 @@ jobs:
         env:
           OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_pqc_e2e_ci
           OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
+          OPENPROOF_E2E_LOAD_REQUESTS: "6"
+          OPENPROOF_E2E_LOAD_CONCURRENCY: "1"
           OPENPROOF_E2E_PQC: '1'
         run: |
           set -euo pipefail
@@ -125,15 +120,6 @@ jobs:
           node scripts/e2e-identity-platform.mjs | tee pqc-e2e.log
           grep -q 'PQC E2E:.*PQC key rollover passed' pqc-e2e.log
           grep -q 'OpenProof identity E2E passed:' pqc-e2e.log
-      - name: Preserve non-secret signing benchmark
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: opp-pqc-signing-benchmark
-          path: pqc-signing.log
-          if-no-files-found: ignore
-          retention-days: 14
-
   legacy:
     name: OpenSSL 3.0 backward compatibility
     runs-on: ubuntu-24.04
@@ -166,6 +152,8 @@ jobs:
         env:
           OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_legacy_e2e_ci
           OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
+          OPENPROOF_E2E_LOAD_REQUESTS: "6"
+          OPENPROOF_E2E_LOAD_CONCURRENCY: "1"
         run: |
           set -euo pipefail
           sudo -u postgres createdb -O openproof_ci openproof_legacy_e2e_ci

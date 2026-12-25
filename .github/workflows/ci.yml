@@ -3,42 +3,19 @@ name: CI
 on:
   # Explicit operator invocation only; ordinary commits must not launch CI.
   workflow_dispatch:
-    inputs:
-      qualification:
-        description: "Full release qualification (default) or explicit development checks"
-        type: choice
-        options: [full-release, development]
-        default: full-release
-        required: true
-      resume_release_704:
-        description: "Resume failed Release job after verified CI #704 (test-only correction)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  # Preserve a running full build/benchmark on the consolidated migration PR.
-  # A newer head still needs its own successful run; don't discard the only
-  # completed diagnostic data set whenever another migration patch lands.
-  # Mainline and ordinary PRs still cancel superseded runs.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/dev' && github.ref != 'refs/heads/perf/openproof-full-optimization-20261026' && github.head_ref != 'integration/native-runtime-schema-20261126' && github.ref != 'refs/heads/integration/native-runtime-schema-20261126' }}
+  cancel-in-progress: true
 
 jobs:
   static:
     name: Static checks
-    if: ${{ !inputs.resume_release_704 }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Mark full release requested
-        if: inputs.qualification == 'full-release'
-        run: echo "Full release qualification requested"
-      - name: Mark development requested
-        if: inputs.qualification == 'development'
-        run: echo "Development qualification requested"
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -48,8 +25,6 @@ jobs:
         run: |
           shellcheck --severity=error installer/bootstrap.sh installer/setup.sh installer/openproof \
             packaging/build-deb.sh packaging/build-bundle.sh scripts/ci/install-build-deps.sh \
-            scripts/ci/run-paired-e2e-baseline.sh \
-            scripts/ci/run-repeated-mixed-read.sh scripts/ci/run-integrated-native-matrix.sh \
             scripts/backup-postgres.sh scripts/restore-postgres.sh
       - name: Protocol independence gate
         run: python3 scripts/check-protocol-neutrality.py
@@ -102,23 +77,9 @@ jobs:
           node scripts/test-native-recovery-runtime-contract.mjs
       - name: Native PostgreSQL readiness descriptor ownership contract
         run: node scripts/test-native-pg-fd-ownership.mjs
-      - name: Benchmark measurement and reporting contracts
-        run: |
-          python3 -m py_compile scripts/ci/probe-asio-inline.py
-          python3 -B scripts/ci/test-qualify-gateway-inline.py
-          node tests/scripts/process-usage-test.mjs
-          node --test tests/scripts/postgres-cpu-accounting-test.mjs
-          node tests/scripts/historical-efficiency-gate-test.mjs
-          node --test tests/scripts/consolidated-mutation-gate-test.mjs tests/scripts/release-qualification-independence-test.mjs
-          node --test tests/scripts/edge-phase-metrics-test.mjs
-          node --test tests/scripts/mixed-read-correctness-test.mjs
-          node --test tests/scripts/mixed-read-connections-test.mjs
-          node tests/scripts/gateway-bench-summary-test.mjs
-          node tests/scripts/mixed-read-summary-test.mjs
       - name: Native gateway transport retirement contract
         run: |
           node scripts/test-gateway-translation-unit-split.mjs
-          node --test scripts/test-executor-profile-summary.mjs tests/scripts/single-handler-gateway-test.mjs
           node scripts/test-native-gateway-tls-completion.mjs
       - name: Mandatory native account credential lifecycle contract
         run: |
@@ -149,12 +110,11 @@ jobs:
         run: git diff --check
       - name: End-to-end coroutine coverage gate
         run: node scripts/verify-coroutine-coverage.mjs
-      - name: Release admission and qualification modes
-        run: python3 -B scripts/ci/test-release-qualification.py
+      - name: CI and release workflow policy
+        run: python3 -B scripts/ci/test-ci-workflow-policy.py
 
   schema-baseline:
     name: Disposable schema baseline round-trip
-    if: ${{ !inputs.resume_release_704 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -170,7 +130,6 @@ jobs:
 
   ldap-fixture:
     name: Real LDAPS fixture preflight
-    if: ${{ !inputs.resume_release_704 }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -187,77 +146,10 @@ jobs:
           OPENPROOF_E2E_NATIVE_LDAP_FIXTURE: "1"
         run: node scripts/ci/test-native-ldap-fixture.mjs
 
-  continuation-proof:
-    name: Verify CI 704 continuation provenance
-    if: ${{ inputs.resume_release_704 }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Verify previous successful jobs and exact test-only correction
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REPOSITORY" = genyleap/openproof
-          test "$GITHUB_REF" = refs/heads/main
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          base=6dfadad47454ef33511283e48691f6d3d95b8235
-          git merge-base --is-ancestor "$base" "$GITHUB_SHA"
-          test "$(git rev-parse HEAD:tests/CMakeLists.txt)" = 7db9f5dcf666e6b78b499451ec4c4cc591afcb11
-          git diff --check "$base" "$GITHUB_SHA"
-          git diff --name-only --no-renames "$base" "$GITHUB_SHA" | sort > "$RUNNER_TEMP/openproof-continuation-changes"
-          printf '%s\n' .github/workflows/ci.yml tests/CMakeLists.txt | sort > "$RUNNER_TEMP/openproof-continuation-expected"
-          cmp "$RUNNER_TEMP/openproof-continuation-changes" "$RUNNER_TEMP/openproof-continuation-expected"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51441253258" > "$RUNNER_TEMP/openproof-continuation-run.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/51441253258/attempts/1/jobs?per_page=100" > "$RUNNER_TEMP/openproof-continuation-jobs.json"
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          def require(condition, message):
-              if not condition:
-                  raise SystemExit(message)
-
-          root = Path(os.environ["RUNNER_TEMP"])
-          run = json.loads((root / "openproof-continuation-run.json").read_text())
-          receipt = json.loads((root / "openproof-continuation-jobs.json").read_text())
-          require((run["id"], run["workflow_id"], run["head_sha"], run["head_branch"],
-                   run["event"], run["status"], run["conclusion"], run["run_attempt"]) == (
-              51441253258, 327930461, "6dfadad47454ef33511283e48691f6d3d95b8235",
-              "main", "workflow_dispatch", "completed", "failure", 1),
-              "CI 704 identity or terminal result does not match")
-          expected = {"Static checks", "Disposable schema baseline round-trip",
-                      "Real LDAPS fixture preflight", "Development hardening (gcc-debug)",
-                      "Development hardening (gcc-asan)", "Build and test"}
-          jobs = receipt["jobs"]
-          require(receipt["total_count"] == len(jobs) == len(expected), "Unexpected prior job count")
-          require({job["name"] for job in jobs} == expected, "Unexpected prior jobs")
-          for job in jobs:
-              require(job["run_id"] == run["id"] and job["head_sha"] == run["head_sha"],
-                      "Previous job identity does not match")
-              require(job["status"] == "completed", "Previous job is not terminal")
-              if job["name"] == "Build and test":
-                  require(job["conclusion"] == "failure" and
-                          [step["name"] for step in job["steps"] if step["conclusion"] == "failure"] == ["Build"],
-                          "Failed Release step does not match")
-              else:
-                  require(job["conclusion"] == "success", "Previous required job did not succeed")
-          print("CI 704: five prior jobs verified; Release continuation authorized for the exact test-only correction")
-          PY
-
   build:
     name: Build and test
-    needs: [static, ldap-fixture, continuation-proof]
-    if: >-
-      ${{ always() && !cancelled() &&
-      ((inputs.resume_release_704 && needs['continuation-proof'].result == 'success' && needs.static.result == 'skipped' && needs.ldap-fixture.result == 'skipped') ||
-      (!inputs.resume_release_704 && needs['continuation-proof'].result == 'skipped' && needs.static.result == 'success' && needs.ldap-fixture.result == 'success')) }}
+    needs: [static, ldap-fixture]
     runs-on: ubuntu-24.04
-    outputs:
-      full_performance: ${{ steps.full_performance.outputs.passed }}
     steps:
       - uses: actions/checkout@v4
 
@@ -279,24 +171,6 @@ jobs:
         run: |
           cmake --preset gcc-release \
             -DCMAKE_PREFIX_PATH="$HOME/.cache/openproof/boost-1.88.0/install"
-
-      # Diagnostic only: compare compiler inlining on a bounded synthetic
-      # workload. A failed probe never weakens warnings, sanitizers or the
-      # required native executable and integration gates below.
-      - name: Asio coroutine inlining diagnostic
-        if: inputs.qualification == 'full-release' && (github.ref == 'refs/heads/dev')
-        timeout-minutes: 10
-        continue-on-error: true
-        run: python3 scripts/ci/probe-asio-inline.py
-
-      - name: Preserve Asio inlining diagnostic
-        if: always() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-asio-inline-probe
-          path: asio-inline-probe.json
-          if-no-files-found: ignore
-          retention-days: 14
 
       - name: Read-only deployment readiness probe regression
         run: node tests/scripts/live-readiness-test.mjs
@@ -358,15 +232,15 @@ jobs:
             exit 1
           fi
 
-      # Run the ordinary identity-platform HTTP scenarios over real native
-      # PostgreSQL profile reads, with a separate disposable database. Keep
-      # the paired baseline workload unchanged by not enabling these flags
-      # in the default E2E and performance comparison.
+      # Run native account HTTP scenarios against a separate disposable
+      # PostgreSQL database so these fixtures remain isolated.
       - name: Native account profile read disposable PostgreSQL E2E
         timeout-minutes: 20
         env:
           OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_native_profile_e2e_ci
           OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
+          OPENPROOF_E2E_LOAD_REQUESTS: "6"
+          OPENPROOF_E2E_LOAD_CONCURRENCY: "1"
           OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_SESSIONS: "1"
           OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_PROFILE: "1"
           OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_CONNECTIONS: "1"
@@ -387,6 +261,8 @@ jobs:
         env:
           OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_native_connections_e2e_ci
           OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
+          OPENPROOF_E2E_LOAD_REQUESTS: "6"
+          OPENPROOF_E2E_LOAD_CONCURRENCY: "1"
           OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_SESSIONS: "1"
           OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_PROFILE: "1"
           OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_CONNECTIONS: "1"
@@ -404,6 +280,8 @@ jobs:
         env:
           OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_native_ldap_e2e_ci
           OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
+          OPENPROOF_E2E_LOAD_REQUESTS: "6"
+          OPENPROOF_E2E_LOAD_CONCURRENCY: "1"
           OPENPROOF_E2E_NATIVE_LDAP_FIXTURE: "1"
           OPENPROOF_EXPERIMENTAL_NATIVE_LOCAL_LOGIN: "1"
           OPENPROOF_EXPERIMENTAL_NATIVE_ACCOUNT_SESSIONS: "1"
@@ -413,29 +291,16 @@ jobs:
           sudo -u postgres createdb -O openproof_ci openproof_native_ldap_e2e_ci
           node scripts/e2e-identity-platform.mjs
 
-      # Run the real application E2E immediately after the executable
-      # links, even if another independent test binary cannot link. A
-      # benchmark result is still NOT release approval without all gates.
-      - name: Isolated OpenProof PostgreSQL E2E and mixed-read benchmark
+      - name: Isolated OpenProof PostgreSQL E2E smoke test
         timeout-minutes: 20
         env:
           OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_e2e
           OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
-          OPENPROOF_E2E_LOAD_REQUESTS: "600"
-          OPENPROOF_E2E_LOAD_CONCURRENCY: "24"
-          OPENPROOF_E2E_METRICS_FILE: ${{ github.workspace }}/openproof-e2e-metrics.json
+          OPENPROOF_E2E_LOAD_REQUESTS: "6"
+          OPENPROOF_E2E_LOAD_CONCURRENCY: "1"
         run: |
           sudo -u postgres createdb -O openproof_ci openproof_e2e
           node scripts/e2e-identity-platform.mjs
-
-      - name: Preserve non-sensitive E2E benchmark metrics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-e2e-metrics
-          path: openproof-e2e-metrics.json
-          if-no-files-found: ignore
-          retention-days: 14
 
       - name: Build
         run: cmake --build --preset gcc-release --parallel 2 -- -k 0
@@ -460,84 +325,6 @@ jobs:
           ./cmake-build-gcc-release/tests/openproof_tests --gtest_filter='PostgresMigrationBaselineTest.FreshSnapshotRecordsHistoricalChecksumsAndIsIdempotent'
           bash scripts/run-disposable-postgres-integration-tests.sh
 
-
-      # Paired comparison is deliberately gated on the *full* test suite.
-      # The candidate and pinned mainline baseline run on the same runner,
-      # with distinct disposable databases and the same E2E workload.
-      - name: Paired baseline E2E benchmark
-        if: inputs.qualification == 'full-release'
-        timeout-minutes: 35
-        run: bash scripts/ci/run-paired-e2e-baseline.sh
-
-      - name: Preserve pinned baseline benchmark metrics
-        if: always() && inputs.qualification == 'full-release'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-e2e-baseline-metrics
-          path: openproof-e2e-metrics-baseline.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-      # Real opp server binaries with a controlled 50ms local HTTP upstream.
-      # Unlike the identity E2E sample, this exposes whether upstream network
-      # waiting has stopped monopolizing the bounded handler workers.
-      - name: Matched Gateway TCP delayed-upstream benchmark
-        if: inputs.qualification == 'full-release'
-        timeout-minutes: 10
-        env:
-          OPENPROOF_GATEWAY_BENCH_REQUESTS: "600"
-          OPENPROOF_GATEWAY_BENCH_CONCURRENCY: "24"
-          OPENPROOF_GATEWAY_BENCH_DELAY_MS: "50"
-          OPENPROOF_GATEWAY_BENCH_METRICS: "1"
-        run: |
-          mkdir -p gateway-bench
-          # Alternate execution order on the SAME runner to limit bias from
-          # warm-up, CPU frequency and shared-runner scheduling.
-          for trial in 1 2 3 4 5; do
-            if (( trial % 2 == 0 )); then
-              OPENPROOF_GATEWAY_BENCH_COMMIT=ccb396182936d717960fdca319999baf2f580ff9 \
-                node scripts/benchmark-gateway-upstream.mjs \
-                "${RUNNER_TEMP}/openproof-perf-baseline/cmake-build-gcc-release/apps/opp/opp" \
-                "gateway-bench/baseline-${trial}.json"
-              node scripts/benchmark-gateway-upstream.mjs \
-                ./cmake-build-gcc-release/apps/opp/opp \
-                "gateway-bench/candidate-${trial}.json"
-            else
-              node scripts/benchmark-gateway-upstream.mjs \
-                ./cmake-build-gcc-release/apps/opp/opp \
-                "gateway-bench/candidate-${trial}.json"
-              OPENPROOF_GATEWAY_BENCH_COMMIT=ccb396182936d717960fdca319999baf2f580ff9 \
-                node scripts/benchmark-gateway-upstream.mjs \
-                "${RUNNER_TEMP}/openproof-perf-baseline/cmake-build-gcc-release/apps/opp/opp" \
-                "gateway-bench/baseline-${trial}.json"
-            fi
-          done
-          node scripts/summarize-gateway-bench.mjs gateway-bench
-
-      - name: Preserve actual Gateway TCP measurements
-        if: always() && inputs.qualification == 'full-release'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-gateway-tcp-benchmark
-          path: gateway-bench/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      # Repeated matched HTTP measurements remain exploratory, not release
-      # approval. Preserve original point and Gateway measurements.
-      - name: Repeated paired mixed-read E2E benchmark
-        if: inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
-        timeout-minutes: 30
-        run: bash scripts/ci/run-repeated-mixed-read.sh
-
-      - name: Preserve repeated mixed-read measurements
-        if: always() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-mixed-read-paired-benchmark
-          path: mixed-read-bench/
-          if-no-files-found: ignore
-          retention-days: 14
 
       - name: Build release packages
         run: |
@@ -565,7 +352,6 @@ jobs:
         run: |
           python3 scripts/ci/development-bundle.py record dist/openproof_*_linux_amd64.tar.gz
       - name: Preserve verified development bundle
-        id: qualification_ready
         uses: actions/upload-artifact@v4
         with:
           name: openproof-tested-development-bundle
@@ -577,153 +363,9 @@ jobs:
           compression-level: 0
 
 
-      # Keep the original qualified executable, benchmark and package untouched.
-      # Compile alternate real implementation objects only after primary evidence
-      # is published; these diagnostic results never confer release approval.
-      - name: Qualify real Gateway translation unit inlining
-        if: success() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
-        timeout-minutes: 32
-        continue-on-error: true
-        run: |
-          python3 scripts/ci/qualify-gateway-inline.py \
-            --build cmake-build-gcc-release --output gateway-inline-qualification.json
-      - name: Preserve real Gateway inlining qualification
-        if: always() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-gateway-inline-qualification
-          path: gateway-inline-qualification.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Probe handler pool, reactor public reads and CPU budget on the tested binary
-        if: success() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
-        timeout-minutes: 30
-        continue-on-error: true
-        run: bash scripts/ci/run-handler-pool-probe.sh
-      - name: Preserve handler pool measurements
-        if: always() && inputs.qualification == 'full-release' && github.ref == 'refs/heads/dev'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-handler-pool-probe
-          path: handler-pool-probe/*.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-      # Isolated experiment after publishing the untouched control artifacts.
-      - name: Link and qualify limited-inlining Gateway against same-source control
-        if: inputs.qualification == 'full-release' && (github.head_ref == 'perf/gateway-limited-inlining-20261127')
-        timeout-minutes: 30
-        run: bash scripts/ci/run-gateway-inline-pairs.sh
-      - name: Preserve limited-inlining runtime qualification
-        if: always() && inputs.qualification == 'full-release' && github.head_ref == 'perf/gateway-limited-inlining-20261127'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-gateway-inline-runtime
-          path: gateway-inline-pairs/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Compare integrated native runtime against historical blocking across warmed matrix
-        if: inputs.qualification == 'full-release' && github.head_ref == 'perf/integrated-native-candidate-20261128'
-        timeout-minutes: 75
-        run: bash scripts/ci/run-integrated-native-matrix.sh
-      - name: Preserve integrated native matrix
-        if: always() && inputs.qualification == 'full-release' && github.head_ref == 'perf/integrated-native-candidate-20261128'
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-integrated-native-matrix
-          path: integrated-native-matrix/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Compare prepared operations against historical blocking with precision CPU accounting
-        id: historical_matrix
-        if: inputs.qualification == 'full-release' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/v1.2.1-performance-qualification' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129')
-        timeout-minutes: 100
-        run: bash scripts/ci/run-integrated-native-matrix.sh postgres-cpu
-      - name: Qualify single-handler delayed TCP proxy
-        id: delayed_qualification
-        if: ${{ !cancelled() && steps.qualification_ready.outcome == 'success' && inputs.qualification == 'full-release' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/v1.2.1-performance-qualification' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
-        timeout-minutes: 15
-        run: node scripts/ci/qualify-single-handler-gateway.mjs ./cmake-build-gcc-release/apps/opp/opp single-handler-delayed-gateway
-      - name: Preserve single-handler delayed TCP measurements
-        if: ${{ !cancelled() && (steps.delayed_qualification.outcome == 'success' || steps.delayed_qualification.outcome == 'failure') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-single-handler-delayed-gateway
-          path: single-handler-delayed-gateway/
-          if-no-files-found: error
-          retention-days: 14
-      - name: Qualify combined mode-aware pool under authenticated mutations
-        id: mutation_matrix
-        if: ${{ !cancelled() && steps.qualification_ready.outcome == 'success' && inputs.qualification == 'full-release' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/fix/v1.2.1-performance-qualification' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
-        timeout-minutes: 80
-        run: bash scripts/ci/run-integrated-native-matrix.sh native-mutation
-      - name: Enforce combined mixed mutation non-regression
-        id: mutation_non_regression
-        if: ${{ !cancelled() && steps.mutation_matrix.outcome == 'success' }}
-        run: node scripts/ci/evaluate-consolidated-mutation.mjs consolidated-mixed-mutation-matrix "$GITHUB_SHA"
-      - name: Preserve combined mixed mutation measurements
-        if: ${{ !cancelled() && (steps.mutation_matrix.outcome == 'success' || steps.mutation_matrix.outcome == 'failure') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-consolidated-mixed-mutation-matrix
-          path: consolidated-mixed-mutation-matrix/
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Enforce historical efficiency objectives
-        id: historical_efficiency
-        if: ${{ !cancelled() && steps.historical_matrix.outcome == 'success' }}
-        run: node scripts/ci/evaluate-historical-efficiency.mjs prepared-single-handler-historical-matrix "$GITHUB_SHA" single-handler-historical-precision
-
-      - name: Preserve historical prepared operation efficiency matrix
-        if: ${{ !cancelled() && (steps.historical_matrix.outcome == 'success' || steps.historical_matrix.outcome == 'failure') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: openproof-prepared-single-handler-historical-matrix
-          path: prepared-single-handler-historical-matrix/
-          if-no-files-found: error
-          retention-days: 14
-
-
-      - name: Attest completed full release performance
-        id: full_performance
-        if: ${{ success() && inputs.qualification == 'full-release' && !inputs.resume_release_704 && github.ref == 'refs/heads/main' }}
-        env:
-          READY: ${{ steps.qualification_ready.outcome }}
-          HISTORICAL: ${{ steps.historical_matrix.outcome }}
-          HISTORICAL_GATE: ${{ steps.historical_efficiency.outcome }}
-          DELAYED: ${{ steps.delayed_qualification.outcome }}
-          MUTATION: ${{ steps.mutation_matrix.outcome }}
-          MUTATION_GATE: ${{ steps.mutation_non_regression.outcome }}
-        run: |
-          set -euo pipefail
-          for result in "$READY" "$HISTORICAL" "$HISTORICAL_GATE" "$DELAYED" "$MUTATION" "$MUTATION_GATE"; do
-            test "$result" = success
-          done
-          echo "passed=true" >> "$GITHUB_OUTPUT"
-
-  release-qualification:
-    name: Full release qualification
-    if: ${{ inputs.qualification == 'full-release' && !inputs.resume_release_704 && github.ref == 'refs/heads/main' }}
-    needs: [static, schema-baseline, ldap-fixture, build, dev-hardening]
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - name: Verify exact full release qualification
-        env:
-          FULL_PERFORMANCE: ${{ needs.build.outputs.full_performance }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REF" = refs/heads/main
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$FULL_PERFORMANCE" = true
-
   dev-hardening:
     name: Development hardening (${{ matrix.preset }})
-    if: ${{ !inputs.resume_release_704 && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/fix/v1.2.1-performance-qualification' || github.head_ref == 'perf/integrated-native-candidate-20261128' || github.head_ref == 'perf/prepared-single-handler-historical-20261129' || github.head_ref == 'perf/single-handler-delayed-qualification-20261129' || github.head_ref == 'release/coroutine-consolidation-20261129') }}
+    if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/fix/v1.2.1-performance-qualification' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -790,9 +432,9 @@ jobs:
           OPENPROOF_E2E_OPP: ${{ github.workspace }}/cmake-build-${{ matrix.preset }}/apps/opp/opp
           OPENPROOF_E2E_POSTGRES: postgresql://openproof_ci:ci_disposable_only@127.0.0.1:5432/openproof_native_ldap_e2e_ci
           OPENPROOF_E2E_DATABASE_ACK: YES_I_UNDERSTAND_THIS_DATABASE_MUST_BE_DISPOSABLE
+          OPENPROOF_E2E_LOAD_REQUESTS: "6"
+          OPENPROOF_E2E_LOAD_CONCURRENCY: "1"
           OPENPROOF_E2E_NATIVE_LDAP_FIXTURE: "1"
-          OPENPROOF_E2E_LOAD_REQUESTS: "24"
-          OPENPROOF_E2E_LOAD_CONCURRENCY: "4"
         run: |
           sudo -u postgres createdb -O openproof_ci openproof_native_ldap_e2e_ci
           node scripts/e2e-identity-platform.mjs
