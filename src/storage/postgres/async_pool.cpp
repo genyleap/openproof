@@ -99,8 +99,6 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
                 return queue.try_send(boost::system::error_code{}, std::move(token));
             }
             auto selectedPosition = waiters.begin();
-            const auto* slot = static_cast<const Slot*>(token.get());
-            if (!slot) std::terminate();
             if (slot->connection) {
                 // Reuse a prepared/general session when a compatible waiter
                 // is nearby, but do not let affinity defeat FIFO indefinitely.
