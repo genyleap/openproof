@@ -2,12 +2,19 @@ name: Release
 
 on:
   push:
-    tags:
-      - "v*"
-  workflow_dispatch:
+    branches:
+      - main
+    paths:
+      - VERSION
+      - CHANGELOG.md
+      - .github/workflows/release.yml
 
 permissions:
   contents: write
+
+concurrency:
+  group: openproof-release-main
+  cancel-in-progress: false
 
 jobs:
   validate:
@@ -15,19 +22,52 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      should_release: ${{ steps.version.outputs.should_release }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - id: version
-        name: Match tag to VERSION
+        name: Determine whether VERSION needs a release
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           version="$(tr -d '[:space:]' < VERSION)"
-          expected="v$version"
-          if [[ "${{ github.event_name }}" == "push" && "${{ github.ref_name }}" != "$expected" ]]; then
-            echo "Tag ${{ github.ref_name }} does not match VERSION ($expected)." >&2
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "VERSION is not a supported semantic version: $version" >&2
             exit 1
           fi
+          if ! grep -Eq "^##[[:space:]]+$version([[:space:]]|$)" CHANGELOG.md; then
+            echo "CHANGELOG.md has no section for $version." >&2
+            exit 1
+          fi
+
+          tag="v$version"
+          latest_tag="$(git tag --list 'v*' --sort=-version:refname | head -n 1)"
+          if [[ -n "$latest_tag" && "$tag" != "$latest_tag" ]]; then
+            newest="$(printf '%s\n' "$latest_tag" "$tag" | sort -V | tail -n 1)"
+            if [[ "$newest" != "$tag" ]]; then
+              echo "VERSION $tag is older than the latest repository tag $latest_tag." >&2
+              exit 1
+            fi
+          fi
+
+          should_release=true
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            tag_sha="$(git rev-list -n 1 "$tag")"
+            if gh release view "$tag" --json tagName --jq .tagName >/dev/null 2>&1; then
+              should_release=false
+              echo "$tag already has a GitHub Release; skipping duplicate publication."
+            elif [[ "$tag_sha" != "$GITHUB_SHA" ]]; then
+              echo "$tag exists at $tag_sha but has no GitHub Release; refusing to move it." >&2
+              exit 1
+            fi
+          fi
+
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "should_release=$should_release" >> "$GITHUB_OUTPUT"
 
       - name: Protocol independence gate
         run: python3 scripts/check-protocol-neutrality.py
@@ -44,6 +84,7 @@ jobs:
   build:
     name: Package ${{ matrix.arch }}
     needs: validate
+    if: needs.validate.outputs.should_release == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -172,7 +213,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'push'
+    if: needs.validate.outputs.should_release == 'true'
     name: Publish GitHub Release
     needs: [validate, build]
     runs-on: ubuntu-24.04
@@ -197,9 +238,12 @@ jobs:
           test -f "dist/openproof_${{ needs.validate.outputs.version }}_linux_amd64.tar.gz"
           test -f "dist/openproof_${{ needs.validate.outputs.version }}_linux_arm64.tar.gz"
 
-      - name: Publish release
-        uses: softprops/action-gh-release@v2
+      - name: Publish release and create the version tag
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
+          tag_name: v${{ needs.validate.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          name: OpenProof ${{ needs.validate.outputs.version }}
           files: |
             dist/openproof_*.deb
             dist/openproof_*_linux_*.tar.gz

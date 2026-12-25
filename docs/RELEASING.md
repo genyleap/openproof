@@ -1,7 +1,6 @@
 # Release process
 
-OpenProof releases are built and published by GitHub Actions. Release assets are
-created from a tag only after the tag matches the repository \`VERSION\` file.
+OpenProof releases are built and published entirely by GitHub Actions. A release-preparation merge to `main` triggers validation, both architecture builds, automatic tag creation and publication.
 
 ## 1. Prepare the release
 
@@ -11,18 +10,11 @@ Update:
 - \`CHANGELOG.md\`;
 - public documentation when behavior or configuration changed.
 
-Then merge the release commit to \`main\` and wait for **CI** to pass.
+Then merge the release-preparation PR to `main`. The **Release** GitHub Actions workflow starts automatically because the release workflow, `VERSION` or `CHANGELOG.md` changed. No manual workflow dispatch, tag creation, package build or release publication is required.
 
-CI validates:
+The Release workflow validates the source and changelog, builds and tests the GCC 16 / C++26 runtime, runs the CTest and JavaScript SDK suites, and creates native AMD64 and ARM64 Debian packages and standalone runtime bundles. Only after both architecture jobs succeed does it create the matching `v$(cat VERSION)` tag on the exact `main` commit and publish the GitHub Release with checksums.
 
-- shell scripts;
-- the OpenAPI contract;
-- Developer Portal behavior;
-- the JavaScript SDK;
-- the GCC 16 / C++26 release build;
-- the CTest suite;
-- Debian package generation;
-- standalone runtime bundle generation.
+If that version already has a GitHub Release, subsequent `main` pushes skip duplicate publication. Performance benchmarks are not part of this workflow; run them separately on controlled server hardware.
 
 ## Stable schema consolidation (mandatory before coroutine migration release)
 
@@ -184,36 +176,26 @@ schema must be frozen, upgrade history and existing-data transformations
 must be tested, and the migrator, installation packaging and release gate
 must be updated together.
 
-## Stage packages before tagging
+## Automatic release publication
 
-Run the Release workflow manually on main to build and test both native
-architectures, including consolidated schema package parity. A manual run
-uploads Actions artifacts only; it does not publish a tag or release.
-The tagged workflow repeats the fresh native baseline, historical upgrade and package parity checks before public promotion. General CI and benchmark qualification remain separate and must not be reported as passed without evidence. Do not advertise an unpublished
-version in download links.
+A release-preparation PR must update `VERSION` and add a matching top-level
+`CHANGELOG.md` section. Once that PR reaches `main`, the Release workflow:
 
-## 2. Tag
+1. Checks that the version is valid, newer than the latest repository tag,
+   and has not already been published.
+2. Runs source, schema, coroutine, dependency-security and runtime tests.
+3. Builds and verifies both native architectures in parallel.
+4. Creates the `v<version>` tag at the exact triggering `main` commit and
+   publishes the GitHub Release with all packages and `SHA256SUMS`.
 
-For a release candidate:
+The tag is created only after the validation and both package builds succeed.
+A failed workflow therefore does not publish an incomplete release. Re-running
+or a later `main` update does not create a duplicate release for an already
+published version. Do not create or push release tags manually.
 
-\`\`\`bash
-version="$(tr -d '[:space:]' < VERSION)"
-git tag -a "v${version}" -m "OpenProof ${version}"
-git push origin "v${version}"
-\`\`\`
+## 2. GitHub Release artifacts
 
-For a stable release:
-
-\`\`\`bash
-git tag -a v1.1.0 -m "OpenProof 1.1.0"
-git push origin v1.1.0
-\`\`\`
-
-The Release workflow refuses a tag whose name does not equal \`v$(cat VERSION)\`.
-
-## 3. GitHub Release artifacts
-
-The tag workflow builds on native AMD64 and ARM64 GitHub runners and publishes:
+The automatic Release workflow builds on native AMD64 and ARM64 GitHub runners and publishes:
 
 \`\`\`text
 openproof_<version>_amd64.deb
@@ -230,7 +212,7 @@ The public bootstrap endpoint at
 \`https://genyleap.com/install/openproof\` resolves releases from GitHub and
 verifies the selected prebuilt runtime bundle against \`SHA256SUMS\` before installation.
 
-## 4. Verify after publishing
+## 3. Verify after publishing
 
 On a clean supported VM:
 
