@@ -64,10 +64,11 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
     // Membership and the reserved token are protected by waitersMutex;
     // the timer and notification flag remain on the waiter's strand.
     struct Waiter final {
-        explicit Waiter(asio::any_io_executor executorValue)
-            : executor(std::move(executorValue)), timer(executor) {}
+        explicit Waiter(asio::any_io_executor executorValue, bool fixedValue)
+            : executor(std::move(executorValue)), timer(executor), fixed(fixedValue) {}
         const asio::any_io_executor executor;
         asio::steady_timer timer;
+        const bool fixed;
         std::optional<std::list<std::shared_ptr<Waiter>>::iterator> position;
         SlotToken reserved;
         bool notified = false;
@@ -97,9 +98,27 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
                     ? fixedSlots : slots;
                 return queue.try_send(boost::system::error_code{}, std::move(token));
             }
-            selected = std::move(waiters.front());
+            auto selectedPosition = waiters.begin();
+            const auto* slot = static_cast<const Slot*>(token.get());
+            if (!slot) std::terminate();
+            if (slot->connection) {
+                // Reuse a prepared/general session when a compatible waiter
+                // is nearby, but do not let affinity defeat FIFO indefinitely.
+                constexpr std::size_t maximumModeAffinitySkips = 8U;
+                const bool fixed = slot->connection->fixedMode();
+                auto candidate = waiters.begin();
+                for (std::size_t skipped = 0U;
+                     candidate != waiters.end() && skipped <= maximumModeAffinitySkips;
+                     ++candidate, ++skipped) {
+                    if ((*candidate)->fixed == fixed) {
+                        selectedPosition = candidate;
+                        break;
+                    }
+                }
+            }
+            selected = std::move(*selectedPosition);
             selected->position.reset();
-            waiters.pop_front();
+            waiters.erase(selectedPosition);
             if (selected->reserved) std::terminate();
             selected->reserved = std::move(token);
         }
@@ -201,7 +220,7 @@ struct AsyncConnectionPool::State final : std::enable_shared_from_this<State> {
         auto executor = co_await asio::this_coro::executor;
         if (std::chrono::steady_clock::now() >= deadline)
             throw std::runtime_error{"Async PostgreSQL pool acquisition timed out"};
-        auto waiter = std::make_shared<Waiter>(executor);
+        auto waiter = std::make_shared<Waiter>(executor, fixed);
         waiter->timer.expires_at(deadline);
         Registration registration{*state, waiter, fixed};
         // Registration atomically observes idle capacity or joins the FIFO.
