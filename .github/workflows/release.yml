@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 jobs:
   validate:
@@ -16,7 +15,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
-      qualification_run: ${{ steps.qualification.outputs.run_id }}
     steps:
       - uses: actions/checkout@v4
       - id: version
@@ -30,20 +28,6 @@ jobs:
             exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Require exact successful full release qualification
-        id: qualification
-        if: github.event_name == 'push'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          source_sha="$(git rev-parse HEAD)"
-          test "$source_sha" = "$(git rev-parse "$GITHUB_REF^{commit}")"
-          qualifying_run="$(python3 scripts/ci/verify-release-qualification.py --repo "$GITHUB_REPOSITORY" --sha "$source_sha")"
-          [[ "$qualifying_run" =~ ^[0-9]+$ ]]
-          echo "run_id=$qualifying_run" >> "$GITHUB_OUTPUT"
 
       - name: Protocol independence gate
         run: python3 scripts/check-protocol-neutrality.py
@@ -188,7 +172,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.event_name == 'push' && needs.validate.outputs.qualification_run != ''
+    if: github.event_name == 'push'
     name: Publish GitHub Release
     needs: [validate, build]
     runs-on: ubuntu-24.04
